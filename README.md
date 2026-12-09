@@ -1,5 +1,6 @@
 # Math Raccoon
 
+Designed around US Grade 3–4 math with neurodiverse children in mind.<br>
 A gentle, offline-friendly learning app for kids. Four math books — Arithmetic, Measurement, Geometry, Data — plus a Reading Raccoon module for vocabulary, grammar, phonics, figurative language, and comprehension. Each module has story chapters, arcade games, and a Teaching Corner. No ads. No tracking. No accounts.
 
 <p align="center">
