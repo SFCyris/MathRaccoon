@@ -289,12 +289,20 @@
 }
 .dd-lp-board {
   position: relative;
-  height: 200px;
+  height: 236px;
   margin: 0 auto;
   background: rgba(167,139,250,0.05);
   border-radius: 10px;
-  overflow-x: auto;
-  max-width: 100%;
+}
+/* The number line itself: ticks sit on it, X's stack above, numbers below. */
+.dd-lp-board::before {
+  content: "";
+  position: absolute;
+  left: 10px; right: 10px; bottom: 41px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(#e6dcfb, #bfaee8);
+  box-shadow: 0 3px 0 #8f7cc0;
 }
 .dd-lp-col {
   position: absolute;
@@ -303,18 +311,17 @@
   background: transparent;
   border: 0;
   cursor: pointer;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  padding: 0 0 28px 0;
+  padding: 0;
 }
 .dd-lp-col:hover { background: rgba(255, 217, 61, 0.18); }
 .dd-lp-tick {
-  display: block;
-  width: 2px;
-  height: 8px;
-  background: var(--c-ink-soft, #6b5b95);
-  margin: 4px auto;
+  position: absolute;
+  bottom: 38px;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--c-ink);
 }
 .dd-lp-num {
   position: absolute;
@@ -325,14 +332,15 @@
   font-family: var(--font-display);
   font-weight: 800;
   color: var(--c-ink);
-  font-size: 0.95rem;
+  font-size: 1.2rem;
 }
 .dd-lp-stack {
+  position: absolute;
+  left: 0; right: 0; bottom: 58px;
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
   align-items: center;
-  padding-bottom: 28px;
 }
 .dd-lp-x {
   display: block;
@@ -588,6 +596,7 @@
   color: var(--c-berry);
   padding: 0 6px;
 }
+.dd-bal-part { display: inline-flex; align-items: center; gap: 4px; }
 .dd-bal-side {
   display: inline-flex;
   align-items: center;
@@ -755,60 +764,21 @@
 }
 
 /* ========================================================== */
-/*  SHAPE COMPOSE                                               */
+/*  SHAPE COMPOSE (rows of tiles) and the number to say after   */
 /* ========================================================== */
-.dd-shapecompose { align-items: center; gap: 12px; }
-.dd-sc-grid {
-  display: grid;
-  gap: 2px;
-  padding: 4px;
-  background: var(--c-ink);
-  border-radius: 6px;
-  margin: 0 auto;
-}
-.dd-sc-cell {
-  aspect-ratio: 1 / 1;
-  min-width: 44px;
-  max-width: 60px;
-  background: #fff;
-  border: none;
-  cursor: pointer;
-  transition: background 0.1s;
-}
-.dd-sc-cell:hover { background: rgba(167, 139, 250, 0.2); }
-.dd-sc-cell.is-filled {
-  background: linear-gradient(135deg, var(--c-mint, #6ee7b7), #5ed4a8);
-}
-.dd-sc-bar {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  align-items: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-}
-.dd-sc-counter {
-  color: var(--c-ink);
-  background: var(--c-cream, #fff8ed);
-  border: 2px solid var(--c-ink-soft);
-  border-radius: 10px;
-  padding: 4px 10px;
-}
-.dd-sc-n { color: var(--c-berry, #ff7a93); font-weight: 900; }
-.dd-sc-clear {
-  background: #fff;
-  border: 2px solid var(--c-ink-soft);
-  border-radius: 10px;
-  padding: 6px 12px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  cursor: pointer;
-}
+.dd-shapecompose { align-items: center; gap: 14px; }
+.dd-sc-grid { --cell: min(48px, calc((100vw - 110px) / var(--cols))); display: grid; gap: 6px; width: max-content; max-width: 100%; margin: 0 auto; }
+.dd-sc-row { display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); gap: 4px; padding: 4px; border: 0; cursor: pointer; touch-action: manipulation; }
+.dd-sc-cell { aspect-ratio: 1; }
+.dd-ask { display: grid; justify-items: center; gap: 10px; }
+.dd-ask-q { font: 700 1.15rem/1.3 var(--font-display); color: var(--c-ink); text-align: center; }
+.dd-ask-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dd-ask-btn { min-width: 64px; min-height: 48px; padding: 6px 14px 8px; border: 0; border-radius: 14px; cursor: pointer; font: 700 1.25rem/1.2 var(--font-display); color: var(--c-ink); }
 
 /* ========================================================== */
 /*  BAR GRAPH                                                   */
 /* ========================================================== */
-.dd-bargraph { align-items: center; gap: 10px; }
+.dd-bargraph { align-items: center; gap: 6px; }
 .dd-bg-unit {
   text-align: center;
   font-family: var(--font-display);
@@ -819,7 +789,7 @@
 .dd-bg-board {
   position: relative;
   width: 95%;
-  height: 240px;
+  height: 232px;
   margin: 0 auto;
   background: rgba(167, 139, 250, 0.05);
   border-left: 3px solid var(--c-ink);
@@ -871,12 +841,14 @@
      interactive" cue without competing with the bar visual itself. */
   transition: background 0.12s ease;
 }
+/* A tap on the top line, or just above it, counts as the highest number. */
+.dd-bg-col::before { content: ""; position: absolute; inset: -12px 0 auto; height: 12px; }
 .dd-bg-col:hover {
   background: rgba(167, 139, 250, 0.07);
   border-radius: 4px;
 }
 .dd-bg-col:focus-visible {
-  outline: 3px solid var(--c-berry, #ff7a93);
+  outline: 3px solid #5b3fd0;
   outline-offset: -2px;
   border-radius: 4px;
 }
@@ -941,7 +913,7 @@ body.calm-mode .dd-bg-col { transition: none !important; }
 */
 .dd-bg-steppers {
   width: 95%;
-  margin: 36px auto 0;            /* 36px top gap so labels clear the bars */
+  margin: 32px auto 0;            /* 32px top gap so labels clear the bars */
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -966,8 +938,8 @@ body.calm-mode .dd-bg-col { transition: none !important; }
 }
 .dd-bg-minus,
 .dd-bg-plus {
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   background: var(--c-lilac, #c4b5fd);
   color: var(--c-ink, #3a2e5f);
@@ -988,7 +960,7 @@ body.calm-mode .dd-bg-col { transition: none !important; }
 /* Visible focus ring for keyboard nav */
 .dd-bg-minus:focus-visible,
 .dd-bg-plus:focus-visible {
-  outline: 3px solid var(--c-berry, #ff7a93);
+  outline: 3px solid #5b3fd0;
   outline-offset: 2px;
 }
 .dd-bg-value {

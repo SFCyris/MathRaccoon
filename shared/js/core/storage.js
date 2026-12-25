@@ -15,19 +15,44 @@
     CRITTERS:     `${NS}:critters`,
     FRIENDS:      `${NS}:friends`,
     DAILY:        `${NS}:daily`,
+    CHALLENGE:    `${NS}:dailyChallenge`,
+    TEACH:        `${NS}:teach`,
     ADMIN:        `${NS}:admin`,
     V1_IMPORTED:  `${NS}:v1Imported`,
   };
   const SCHEMA_VERSION = 2;
   const UNLOCK_THRESHOLD = 0.75;
 
+  const DEFAULT_SETTINGS = {
+    calmMode: false, highContrast: false,
+    musicOn: false, voiceOn: false, volume: 0.4,
+    playerName: "Ava", hasOnboarded: false,
+    locale: "en",
+  };
+
+  // Is v the same kind of value as the fallback (list, object, text, number …)?
+  function sameKind(v, fallback) {
+    if (fallback == null) return true;
+    return v != null && typeof v === typeof fallback && Array.isArray(v) === Array.isArray(fallback);
+  }
+  // A saved value of the wrong kind (a damaged or hand-edited save) counts as
+  // missing, so one bad entry can never leave the app on a blank page.
+  // What the browser refuses to store (switched off, or full) is kept here until
+  // the page is closed, so Calm mode and trophies still count for this visit.
+  const memory = new Map();
   function safeRead(key, fallback) {
-    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
-    catch (e) { return fallback; }
+    try {
+      const raw = memory.has(key) ? memory.get(key) : localStorage.getItem(key);
+      const v = raw ? JSON.parse(raw) : fallback;
+      return sameKind(v, fallback) ? v : fallback;
+    } catch (e) { return fallback; }
   }
   function safeWrite(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    const raw = JSON.stringify(value);
+    try { localStorage.setItem(key, raw); memory.delete(key); } catch (e) { memory.set(key, raw); }
   }
+  // A count from a save file: a whole number, never text.
+  const count = (v) => Math.max(0, Math.floor(Number(v)) || 0);
   function unionInto(key, arr) {
     if (!Array.isArray(arr) || !arr.length) return;
     const cur = safeRead(key, []);
@@ -76,16 +101,17 @@
   })();
 
   const Storage = {
+    isBlocked: () => memory.size > 0,   // the browser refuses to store something
+    // One stored value as it is, or null: for the save file.
+    dump(key) { return safeRead(key, null); },
+
     UNLOCK_THRESHOLD,
 
     // ----- settings -----
     getSettings() {
-      return safeRead(KEY.SETTINGS, {
-        calmMode: false, highContrast: false,
-        musicOn: false, voiceOn: false, volume: 0.4,
-        playerName: "Ava", hasOnboarded: false,
-        locale: "en",
-      });
+      const saved = safeRead(KEY.SETTINGS, {}), out = { ...DEFAULT_SETTINGS };
+      for (const k of Object.keys(saved)) if (sameKind(saved[k], DEFAULT_SETTINGS[k])) out[k] = saved[k];
+      return out;
     },
     setSettings(patch) {
       const next = { ...this.getSettings(), ...patch };
@@ -94,7 +120,11 @@
     },
 
     // ----- progress -----
-    getAllProgress() { return safeRead(KEY.PROGRESS, {}); },
+    getAllProgress() {
+      const all = safeRead(KEY.PROGRESS, {});
+      for (const id of Object.keys(all)) if (!sameKind(all[id], {})) delete all[id];
+      return all;
+    },
     getProgress(id) {
       return this.getAllProgress()[id] || {
         runs: 0, correct: 0, total: 0, bestStreak: 0, bestRoundPct: 0,
@@ -141,6 +171,7 @@
 
     // ----- chapters (story) -----
     getChapters() { return safeRead(KEY.CHAPTERS, []); },
+    forgetChapter(id) { safeWrite(KEY.CHAPTERS, this.getChapters().filter((x) => x !== id)); },
     isChapterComplete(id) { return this.getChapters().includes(id); },
     markChapterComplete(id) {
       const list = this.getChapters();
@@ -176,7 +207,15 @@
     },
 
     // ----- daily -----
-    getDaily() { return safeRead(KEY.DAILY, { lastDate: null, streak: 0, todayCount: 0, todayCorrect: 0 }); },
+    getDaily() {
+      const d = safeRead(KEY.DAILY, {});
+      return { lastDate: d.lastDate || null, streak: count(d.streak), todayCount: count(d.todayCount), todayCorrect: count(d.todayCorrect) };
+    },
+    // Days in a row up to today or yesterday. After a missed day it starts again.
+    dailyStreak() {
+      const d = this.getDaily();
+      return d.lastDate === this.todayKey() || d.lastDate === this.yesterdayKey() ? d.streak : 0;
+    },
     todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; },
     yesterdayKey() {
       const d = new Date(); d.setDate(d.getDate() - 1);
@@ -206,47 +245,53 @@
       return d;
     },
 
+    // ----- daily challenge, lessons tried -----
+    getChallenge() {
+      const c = safeRead(KEY.CHALLENGE, {});
+      return { lastDate: c.lastDate || null, streak: count(c.streak), todayId: typeof c.todayId === "string" ? c.todayId : null, todayDone: c.todayDone === true };
+    },
+    setChallenge(c) { safeWrite(KEY.CHALLENGE, c); },
+    getLessonsTried() {
+      const t = safeRead(KEY.TEACH, {});
+      return Array.isArray(t.completed) ? t.completed : [];
+    },
+    addLessonTried(id) { safeWrite(KEY.TEACH, { completed: [...new Set([...this.getLessonsTried(), id])] }); },
+
     // ----- admin -----
-    getAdmin() { return safeRead(KEY.ADMIN, { disabledGames: [], forceUnlocked: [], forceChapterUnlocks: [] }); },
+    getAdmin() {
+      const a = safeRead(KEY.ADMIN, {});
+      for (const k of ["disabledGames", "forceUnlocked", "forceChapterUnlocks"]) if (!Array.isArray(a[k])) a[k] = [];
+      return a;
+    },
     setGameEnabled(id, enabled) {
       const a = this.getAdmin();
-      a.disabledGames = a.disabledGames || [];
       if (enabled) a.disabledGames = a.disabledGames.filter((x) => x !== id);
       else if (!a.disabledGames.includes(id)) a.disabledGames.push(id);
       safeWrite(KEY.ADMIN, a);
     },
-    isGameEnabled(id) { return !(this.getAdmin().disabledGames || []).includes(id); },
+    isGameEnabled(id) { return !this.getAdmin().disabledGames.includes(id); },
     forceUnlock(id, on = true) {
       const a = this.getAdmin();
-      a.forceUnlocked = a.forceUnlocked || [];
       if (on) { if (!a.forceUnlocked.includes(id)) a.forceUnlocked.push(id); }
       else    { a.forceUnlocked = a.forceUnlocked.filter((x) => x !== id); }
       safeWrite(KEY.ADMIN, a);
     },
-    isForceUnlocked(id) { return (this.getAdmin().forceUnlocked || []).includes(id); },
+    isForceUnlocked(id) { return this.getAdmin().forceUnlocked.includes(id); },
     forceChapter(id, on = true) {
       const a = this.getAdmin();
-      a.forceChapterUnlocks = a.forceChapterUnlocks || [];
       if (on) { if (!a.forceChapterUnlocks.includes(id)) a.forceChapterUnlocks.push(id); }
       else    { a.forceChapterUnlocks = a.forceChapterUnlocks.filter((x) => x !== id); }
       safeWrite(KEY.ADMIN, a);
     },
-    isChapterForceUnlocked(id) { return (this.getAdmin().forceChapterUnlocks || []).includes(id); },
+    isChapterForceUnlocked(id) { return this.getAdmin().forceChapterUnlocks.includes(id); },
 
     // ----- reset -----
     resetAll() {
-      // Keep settings so Calm / HC prefs survive a reset.
-      try {
-        localStorage.removeItem(KEY.PROGRESS);
-        localStorage.removeItem(KEY.ACHIEVEMENTS);
-        localStorage.removeItem(KEY.CHAPTERS);
-        localStorage.removeItem(KEY.JOURNAL);
-        localStorage.removeItem(KEY.CRITTERS);
-        localStorage.removeItem(KEY.FRIENDS);
-        localStorage.removeItem(KEY.DAILY);
-        const cur = this.getSettings();
-        safeWrite(KEY.SETTINGS, { ...cur, playerName: "Ava", hasOnboarded: false });
-      } catch (e) {}
+      // Settings stay: name, sound, Calm mode and high contrast.
+      for (const k of ["PROGRESS", "ACHIEVEMENTS", "CHAPTERS", "JOURNAL", "CRITTERS", "FRIENDS", "DAILY", "CHALLENGE", "TEACH"]) {
+        memory.delete(KEY[k]);
+        try { localStorage.removeItem(KEY[k]); } catch (e) {}
+      }
     },
 
     // ----- totals -----

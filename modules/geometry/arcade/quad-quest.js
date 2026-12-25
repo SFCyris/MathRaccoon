@@ -7,8 +7,8 @@
     id: "arc-quad-quest",
     moduleId: "geometry",
     title: "Quad Quest",
-    description: "Drag each shape into the correct quadrilateral family bucket.",
-    emoji: "🔷",
+    description: "Sort shapes with 4 sides, and tell them apart.",
+    emoji: "quads",
     accent: "#a78bfa",
     engine: "dragDrop",
     engineConfig: {

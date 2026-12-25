@@ -26,12 +26,10 @@
     engine: "mixed",
     engineConfig: {
       problemsPerRound: 8,
-      engines: ["arithmetic", "wordProblem"],
-      arithmeticOps: ["-", "+"],
-      engineConfigs: {
-        arithmetic:  { digits: 2, regroup: false },
-        wordProblem: { topics: ["compare", "equal-groups"] },
-      },
+      sources: [
+        { engine: "wordProblem", topics: ["bar-compare"], learnOp: "dat-op-graphs" },
+        { engine: "wordProblem", poolId: "dat-arcade-picto-pop", learnOp: "dat-op-pictograph" },
+      ],
     },
     rewards: { critterOnPass: null, journalEntry: "dat-ch-04" },
   });

@@ -2,7 +2,7 @@
  * rewards.js — central "award X" helpers with toast UI.
  *
  * Exposes:
- *   MR.Rewards.toast({emoji,title,name})
+ *   MR.Rewards.toast({emoji,art,title,name})   — art: sprite id, shown instead of the emoji
  *   MR.Rewards.earnAchievement(def)        — shows toast if newly earned
  *   MR.Rewards.earnFriend(friend)          — ditto
  *   MR.Rewards.earnCritter(critter)        — ditto
@@ -22,14 +22,21 @@
   let toastQueue = [];
   let toastBusy = false;
 
+  // On a phone a toast covers the hint of the question being worked on. There the
+  // rewards wait until the round is over or left.
+  // And nobody wants a party while the screen says "Not quite".
+  const inTheWay = () => !!document.querySelector(".feedback-banner.oops") ||
+    (window.matchMedia("(max-width: 700px)").matches && !!document.querySelector(".game-body .answer-btn"));
+
   function runToast() {
-    if (toastBusy || !toastQueue.length) return;
+    if (toastBusy || !toastQueue.length || inTheWay()) return;
     toastBusy = true;
     const t = toastQueue.shift();
     const el = document.createElement("div");
     el.className = "reward-toast";
+    el.setAttribute("role", "status");
     el.innerHTML = `
-      <div class="reward-toast-emoji">${t.emoji || "🎉"}</div>
+      <div class="reward-toast-emoji">${t.art ? window.MR.Art.img(t.art) : window.MR.Art.glyph(t.emoji || "🎉")}</div>
       <div>
         <div class="reward-toast-title">${t.title || "Unlocked!"}</div>
         <div class="reward-toast-name">${t.name || ""}</div>
@@ -45,6 +52,9 @@
     }, TOAST_MS);
   }
 
+  window.addEventListener("hashchange", () => setTimeout(runToast, TOAST_GAP));
+  document.addEventListener("click", () => setTimeout(runToast, TOAST_GAP));   // "Got it" was tapped
+
   function toast(opts) {
     toastQueue.push(opts || {});
     runToast();
@@ -59,13 +69,13 @@
   function earnFriend(friend) {
     if (!friend) return false;
     const newly = S.earnFriend(friend.id);
-    if (newly) toast({ emoji: friend.emoji, title: "New valley friend!", name: friend.name });
+    if (newly) toast({ art: window.MR.Art && window.MR.Art.forFriend(friend), emoji: friend.emoji, title: "New valley friend!", name: friend.name });
     return newly;
   }
   function earnCritter(critter) {
     if (!critter) return false;
     const newly = S.earnCritter(critter.id);
-    if (newly) toast({ emoji: "🐾", title: "Critter spotted!", name: critter.name });
+    if (newly) toast({ art: critter.art, emoji: "🐾", title: "Critter spotted!", name: critter.name });
     return newly;
   }
   function unlockJournal(entry) {
@@ -91,7 +101,7 @@
     for (const c of all) {
       if (!owned.has(c.id)) {
         if (S.earnCritter(c.id)) {
-          toast({ emoji: "🐾", title: "Critter spotted!", name: c.name });
+          toast({ art: c.art, emoji: "🐾", title: "Critter spotted!", name: c.name });
           return c;
         }
       }
@@ -136,6 +146,7 @@
 
   window.MR = window.MR || {};
   window.MR.Rewards = {
+    showWaiting: runToast,
     toast, earnAchievement, earnFriend, earnCritter, unlockJournal,
     checkAchievements, dripCritter, maybeDripAfterAnswer, onChapterPassed,
   };

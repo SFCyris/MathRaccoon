@@ -14,7 +14,7 @@
  *     ],
  *     "tokens": [
  *       { "text": "raccoon", "bucket": "noun" },
- *       { "text": "runs",    "bucket": "verb" },
+ *       { "text": "eats",    "bucket": "verb" },
  *       { "text": "furry",   "bucket": "adj" }
  *     ],
  *     "hint": "Noun = names, Verb = acts, Adjective = describes."
@@ -34,66 +34,66 @@ MR.Pools.register({
   "askedPerRound": 5,
   "questions": [
     { "kind": "categorize",
-      "prompt": "Sort the words by part of speech.",
+      "prompt": "Which job does each word do? Sort the words.",
       "buckets": [
-        { "id": "noun", "label": "🧺 Noun"      },
-        { "id": "verb", "label": "🏃 Verb"      },
-        { "id": "adj",  "label": "🎨 Adjective" }
+        { "id": "noun", "label": "🧺 Noun (names something)"      },
+        { "id": "verb", "label": "🏃 Verb (an action)"      },
+        { "id": "adj",  "label": "🎨 Adjective (what it is like)" }
       ],
       "tokens": [
         { "text": "raccoon", "bucket": "noun" },
-        { "text": "runs",    "bucket": "verb" },
+        { "text": "eats",    "bucket": "verb" },
         { "text": "furry",   "bucket": "adj"  },
         { "text": "tree",    "bucket": "noun" },
-        { "text": "jumps",   "bucket": "verb" },
+        { "text": "sings",   "bucket": "verb" },
         { "text": "tiny",    "bucket": "adj"  }
       ],
-      "hint": "Noun = names a thing, Verb = an action, Adjective = describes." },
+      "hint": "A noun names a thing. A verb is an action. An adjective describes." },
 
     { "kind": "categorize",
-      "prompt": "Sort the words by part of speech.",
+      "prompt": "Which job does each word do? Sort the words.",
       "buckets": [
-        { "id": "noun", "label": "🧺 Noun"      },
-        { "id": "verb", "label": "🏃 Verb"      },
-        { "id": "adj",  "label": "🎨 Adjective" }
+        { "id": "noun", "label": "🧺 Noun (names something)"      },
+        { "id": "verb", "label": "🏃 Verb (an action)"      },
+        { "id": "adj",  "label": "🎨 Adjective (what it is like)" }
       ],
       "tokens": [
         { "text": "owl",     "bucket": "noun" },
-        { "text": "hoots",   "bucket": "verb" },
-        { "text": "quiet",   "bucket": "adj"  },
+        { "text": "listens",   "bucket": "verb" },
+        { "text": "noisy",   "bucket": "adj"  },
         { "text": "forest",  "bucket": "noun" },
         { "text": "bright",  "bucket": "adj"  },
-        { "text": "flies",   "bucket": "verb" }
+        { "text": "brings",   "bucket": "verb" }
       ],
       "hint": "Does the word name, act, or describe?" },
 
     { "kind": "categorize",
-      "prompt": "Sort the words by part of speech.",
+      "prompt": "Which job does each word do? Sort the words.",
       "buckets": [
-        { "id": "noun", "label": "🧺 Noun"      },
-        { "id": "verb", "label": "🏃 Verb"      },
-        { "id": "adj",  "label": "🎨 Adjective" }
+        { "id": "noun", "label": "🧺 Noun (names something)"      },
+        { "id": "verb", "label": "🏃 Verb (an action)"      },
+        { "id": "adj",  "label": "🎨 Adjective (what it is like)" }
       ],
       "tokens": [
-        { "text": "sparkles", "bucket": "verb" },
+        { "text": "follows", "bucket": "verb" },
         { "text": "brook",    "bucket": "noun" },
-        { "text": "cold",     "bucket": "adj"  },
+        { "text": "muddy",     "bucket": "adj"  },
         { "text": "pebble",   "bucket": "noun" },
-        { "text": "swims",    "bucket": "verb" },
-        { "text": "clear",    "bucket": "adj"  }
+        { "text": "grows",    "bucket": "verb" },
+        { "text": "shiny",    "bucket": "adj"  }
       ],
-      "hint": "Try replacing the word with a similar-class word to test it." },
+      "hint": "Ask: Is it a thing? Is it an action? Or does it tell what something is like?" },
 
     { "kind": "categorize",
-      "prompt": "Sort the words by part of speech.",
+      "prompt": "Which job does each word do? Sort the words.",
       "buckets": [
-        { "id": "noun", "label": "🧺 Noun"      },
-        { "id": "verb", "label": "🏃 Verb"      },
-        { "id": "adv",  "label": "🌬 Adverb"     }
+        { "id": "noun", "label": "🧺 Noun (names something)"      },
+        { "id": "verb", "label": "🏃 Verb (an action)"      },
+        { "id": "adv",  "label": "🌬 Adverb (how it is done)"     }
       ],
       "tokens": [
         { "text": "rabbit",   "bucket": "noun" },
-        { "text": "hops",     "bucket": "verb" },
+        { "text": "listened",     "bucket": "verb" },
         { "text": "quickly",  "bucket": "adv"  },
         { "text": "whispered","bucket": "verb" },
         { "text": "softly",   "bucket": "adv"  },
@@ -102,7 +102,8 @@ MR.Pools.register({
       "hint": "Adverbs often end in '-ly' and describe HOW a verb happens." },
 
     { "kind": "categorize",
-      "prompt": "Group the synonyms.",
+      "learn": "rd-op-vocabulary",
+      "prompt": "Put the words with the same meaning together.",
       "buckets": [
         { "id": "big",   "label": "🐘 Means 'big'"   },
         { "id": "small", "label": "🐜 Means 'small'" }
@@ -118,7 +119,8 @@ MR.Pools.register({
       "hint": "Which words replace 'big'? Which replace 'small'?" },
 
     { "kind": "categorize",
-      "prompt": "Group the synonyms.",
+      "learn": "rd-op-vocabulary",
+      "prompt": "Put the words with the same meaning together.",
       "buckets": [
         { "id": "happy", "label": "🙂 Means 'happy'"  },
         { "id": "sad",   "label": "😢 Means 'sad'"    }
@@ -129,11 +131,12 @@ MR.Pools.register({
         { "text": "gloomy",   "bucket": "sad"   },
         { "text": "joyful",   "bucket": "happy" },
         { "text": "miserable","bucket": "sad"   },
-        { "text": "blue",     "bucket": "sad"   }
+        { "text": "unhappy",     "bucket": "sad"   }
       ],
       "hint": "Think: could this word replace 'happy' or 'sad' in a sentence?" },
 
     { "kind": "categorize",
+      "learn": "rd-op-phonics",
       "prompt": "Sort the words by vowel sound.",
       "buckets": [
         { "id": "long-a",  "label": "Long A (cake)" },
@@ -150,6 +153,7 @@ MR.Pools.register({
       "hint": "Long-A says the LETTER's name; Short-A says /a/ as in 'cat'." },
 
     { "kind": "categorize",
+      "learn": "rd-op-phonics",
       "prompt": "Sort by ending sound (rhymes).",
       "buckets": [
         { "id": "at", "label": "rhymes with -at" },
@@ -167,6 +171,7 @@ MR.Pools.register({
       "hint": "Listen to the last two letters of each word." },
 
     { "kind": "categorize",
+      "learn": "rd-op-figurative",
       "prompt": "Literal or figurative?",
       "buckets": [
         { "id": "literal",    "label": "📖 Literal (real)"       },
@@ -180,27 +185,28 @@ MR.Pools.register({
         { "text": "I'm so hungry I could eat a horse", "bucket": "figurative" },
         { "text": "The mouse ate the cheese", "bucket": "literal" }
       ],
-      "hint": "Literal = actually true. Figurative = just a picture in your mind." },
+      "hint": "Literal: the words mean exactly what they say. Figurative: the words mean something else." },
 
     { "kind": "categorize",
-      "prompt": "Sort the words by part of speech.",
+      "prompt": "Which job does each word do? Sort the words.",
       "buckets": [
-        { "id": "noun", "label": "🧺 Noun"      },
-        { "id": "verb", "label": "🏃 Verb"      },
-        { "id": "adj",  "label": "🎨 Adjective" }
+        { "id": "noun", "label": "🧺 Noun (names something)"      },
+        { "id": "verb", "label": "🏃 Verb (an action)"      },
+        { "id": "adj",  "label": "🎨 Adjective (what it is like)" }
       ],
       "tokens": [
         { "text": "meadow",  "bucket": "noun" },
-        { "text": "dances",  "bucket": "verb" },
+        { "text": "sings",  "bucket": "verb" },
         { "text": "golden",  "bucket": "adj"  },
         { "text": "petal",   "bucket": "noun" },
         { "text": "shimmers","bucket": "verb" },
         { "text": "soft",    "bucket": "adj"  }
       ],
-      "hint": "Noun = thing. Verb = action. Adjective = describes." },
+      "hint": "A noun names a thing. A verb is an action. An adjective describes." },
 
     { "kind": "categorize",
-      "prompt": "Group the antonyms.",
+      "learn": "rd-op-vocabulary",
+      "prompt": "Sort the words. Do they mean hot or cold?",
       "buckets": [
         { "id": "hot",  "label": "🔥 Means HOT"  },
         { "id": "cold", "label": "❄️ Means COLD" }
@@ -216,10 +222,10 @@ MR.Pools.register({
       "hint": "Which feel warm to touch? Which feel cold?" },
 
     { "kind": "categorize",
-      "prompt": "Subject or verb?",
+      "prompt": "Is it WHO, or is it what they DO?",
       "buckets": [
-        { "id": "subj", "label": "👉 Who / What" },
-        { "id": "verb", "label": "🏃 Action"      }
+        { "id": "subj", "label": "👉 Who" },
+        { "id": "verb", "label": "🏃 What they do"      }
       ],
       "tokens": [
         { "text": "Raccoon",   "bucket": "subj" },
@@ -229,6 +235,6 @@ MR.Pools.register({
         { "text": "My sister", "bucket": "subj" },
         { "text": "reads",     "bucket": "verb" }
       ],
-      "hint": "The subject tells WHO; the verb tells WHAT they do." }
+      "hint": "Who-words name a person or an animal. Do-words are actions." }
   ]
 });

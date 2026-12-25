@@ -1,9 +1,10 @@
 /*!
  * engines/dragDrop.js — interactive drag-and-drop questions.
  *
- * Supports 10 interaction shapes (decided per-question via `kind`):
+ * Supports 11 interaction shapes (decided per-question via `kind`):
  *   "arrange"      — order tokens in ONE target row
- *   "categorize"   — drop tokens into N labeled buckets
+ *   "categorize"   — drop tokens into N labeled buckets (or tap card, then bucket)
+ *   "functionTable"— fill the missing INs and OUTs of a rule table (3.OA.9)
  *   "linePlot"     — stack X's over a numeric scale (3.MD.B.4)
  *   "numberLine"   — drop a marker at a target position (3.NBT.1, 3.NF.3, 4.NF)
  *   "partition"    — click cells to shade a pre-partitioned shape (3.G.2)
@@ -75,6 +76,7 @@
     return {
       ...q,
       _dragId,
+      _learnOp: q.learn || null,   // the lesson "Learn more" opens, if not the game's own
       interactive: true,
       options: ["✓ Check my answer"],
     };
@@ -95,8 +97,19 @@
   // ------------------------------------------------------------------
   // Render
   // ------------------------------------------------------------------
+  // "Count by 2s. Fill in: 2, __, __, __, 10." → the numbers and gaps are drawn
+  // as one row of tiles, so the child fills the gap exactly where it is.
+  const SEQ = /(?:(?:Fill in|Fill):\s*|(:)\s+)((?:\d+|__)(?:,\s*(?:\d+|__))+)\.?\s*$/;
+  function sequenceOf(p) {
+    if (p.kind !== "arrange") return null;
+    const m = SEQ.exec(p.prompt || ""), cells = m && m[2].split(/,\s*/);
+    return cells && cells.filter((c) => c === "__").length === (p.answer || []).length ? { cells, at: m.index } : null;
+  }
+
   function renderPrompt(p) {
-    return `<div class="dd-prompt">${p.prompt || ""}</div>`;
+    const seq = sequenceOf(p);
+    const text = seq ? `${p.prompt.slice(0, seq.at).replace(/[:.\s]+$/, "")}. Fill in the missing numbers.` : p.prompt || "";
+    return `<div class="dd-prompt">${text}</div>`;
   }
 
   function renderVisual(p) {
@@ -115,6 +128,13 @@
     return "";
   }
 
+  // `pics`: what the sentence or question is about, as a small row of pictures.
+  // `sceneShape`: the shape it is about.
+  function sceneOf(p) {
+    if (p.sceneShape) return `<div class="dd-scene">${cardPicture({ shape: p.sceneShape })}</div>`;
+    return p.pics ? `<div class="dd-scene" aria-hidden="true">${p.pics.map((x) => `<span>${window.MR.Viz.picture(x)}</span>`).join("")}</div>` : "";
+  }
+
   function renderArrange(p) {
     const shuffledTokens = shuffle((p.tokens || []).slice());
     const tokensHtml = shuffledTokens.map((t, i) =>
@@ -123,17 +143,26 @@
          ${escapeHtml(t)}
        </button>`
     ).join("");
-    const slotCount = (p.answer || []).length;
-    const slotsHtml = Array.from({ length: slotCount }).map((_, i) =>
-      `<div class="dd-slot dd-slot-arrange" data-slot-index="${i}"
-            aria-label="Slot ${i + 1}"></div>`
+    const seq = sequenceOf(p);
+    const cells = seq ? seq.cells : (p.answer || []).map(() => "__");
+    let slot = 0;
+    const spare = (p.tokens || []).length - (p.answer || []).length;
+    const slotsHtml = cells.map((c) => c === "__"
+      ? `<div class="dd-slot dd-slot-arrange" role="group" data-slot-index="${slot++}" aria-label="Box ${slot}"></div>`
+      : `<div class="dd-given">${escapeHtml(c)}</div>`
     ).join("");
     return `
-      <div class="dd-widget dd-arrange" id="${p._dragId}" data-kind="arrange">
+      <div class="dd-widget dd-arrange${seq ? " is-sequence" : ""}" id="${p._dragId}" data-kind="arrange">
+        ${sceneOf(p)}
         <div class="dd-slots-row">${slotsHtml}</div>
-        <div class="dd-bank-label">Word bank</div>
+        <div class="dd-bank-label">${dragHelp(spare)}</div>
         <div class="dd-bank" data-bank="true">${tokensHtml}</div>
       </div>`;
+  }
+
+  function dragHelp(spare) {
+    if (spare <= 0) return "Drag each card into a box, or tap it.";
+    return `Drag the right cards into the boxes, or tap them. ${spare === 1 ? "One card is" : `${spare} cards are`} left over.`;
   }
 
   // ---- functionTable -----------------------------------------------------
@@ -173,36 +202,14 @@
       </div>`;
     }
 
-    // Machine SVG — simplified vs the teach viz: just the rule box + arrows.
-    // Each table row already carries its own IN/OUT, so the machine here only
-    // needs to declare the rule, not animate a single I/O pair.
-    const machineSvg = `
-      <svg viewBox="0 0 200 150" role="img" aria-label="Function machine showing rule ${ruleText}"
-           class="dd-ft-machine-svg">
-        <rect x="6" y="32" width="188" height="14" rx="6"
-              fill="#efeafd" stroke="${C_INK}" stroke-width="1.5"/>
-        <g>
-          <line x1="14" y1="39" x2="48" y2="39" stroke="${C_INK}" stroke-width="3"/>
-          <polygon points="48,33 58,39 48,45" fill="${C_INK}"/>
-        </g>
-        <g>
-          <line x1="142" y1="39" x2="180" y2="39" stroke="${C_INK}" stroke-width="3"/>
-          <polygon points="180,33 190,39 180,45" fill="${C_INK}"/>
-        </g>
-        <g>
-          <rect x="60" y="14" width="80" height="100" rx="14"
-                fill="${C_RULE}" stroke="${C_INK}" stroke-width="3"/>
-          <circle cx="78" cy="8"  r="6" fill="${C_INK}"/>
-          <circle cx="100" cy="4" r="7" fill="${C_INK}"/>
-          <circle cx="122" cy="8" r="6" fill="${C_INK}"/>
-          <text x="100" y="74" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="28"
-                font-weight="900" fill="${C_INK}">${escapeHtml(ruleText)}</text>
-          <text x="100" y="134" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="13"
-                font-weight="800" fill="${C_INK}">RULE</text>
-        </g>
-      </svg>`;
+    // The same machine as in the lesson. Each table row carries its own IN and
+    // OUT, so here it only has to show the rule.
+    const K = window.MR.Solid;
+    const arrow = (x) => `<path d="M${x} 104h16" stroke="${C_INK}" stroke-width="7" stroke-linecap="round"/><polygon points="${x + 14},93 ${x + 31},104 ${x + 14},115" fill="${C_INK}"/>`;
+    const machineSvg = K.svg(252, 196, `${K.shadow(124, 178, 120, 11)}
+      ${K.tile({ x: 6, y: 146, w: 240, h: 13, c: K.COL.slate, t: 5, r: 7 })}
+      ${arrow(14)}${K.machineBox(58, 20, escapeHtml(ruleText), C_RULE)}${arrow(204)}`,
+      `Function machine showing rule ${ruleText}`, { max: 270, cls: "dd-ft-machine-svg" });
 
     // Table — HTML (not SVG) so the drop slots can be real DOM nodes that
     // accept tokens. Slot indices increase in DOM order so the existing
@@ -212,14 +219,14 @@
       const inIsSlot  = r.in  === null || r.in  === undefined;
       const outIsSlot = r.out === null || r.out === undefined;
       const inCell = inIsSlot
-        ? `<div class="dd-slot dd-slot-ft dd-slot-ft-in" data-slot-index="${slotIdx++}"
+        ? `<div class="dd-slot dd-slot-ft dd-slot-ft-in" data-slot-index="${slotIdx++}" role="cell"
                 aria-label="Drop IN for row ${rowI + 1}"></div>`
-        : `<div class="dd-ft-cell dd-ft-cell-in" style="--ft-cell:${C_IN};">${escapeHtml(String(r.in))}</div>`;
+        : `<div class="dd-ft-cell dd-ft-cell-in" role="cell" style="--ft-cell:${C_IN};">${escapeHtml(String(r.in))}</div>`;
       const outCell = outIsSlot
-        ? `<div class="dd-slot dd-slot-ft dd-slot-ft-out" data-slot-index="${slotIdx++}"
+        ? `<div class="dd-slot dd-slot-ft dd-slot-ft-out" data-slot-index="${slotIdx++}" role="cell"
                 aria-label="Drop OUT for row ${rowI + 1}"></div>`
-        : `<div class="dd-ft-cell dd-ft-cell-out" style="--ft-cell:${C_OUT};">${escapeHtml(String(r.out))}</div>`;
-      return `<div class="dd-ft-row">${inCell}${outCell}</div>`;
+        : `<div class="dd-ft-cell dd-ft-cell-out" role="cell" style="--ft-cell:${C_OUT};">${escapeHtml(String(r.out))}</div>`;
+      return `<div class="dd-ft-row" role="row">${inCell}${outCell}</div>`;
     }).join("");
 
     const shuffledTokens = shuffle((p.tokens || []).slice());
@@ -242,33 +249,58 @@
             ${rowsHtml}
           </div>
         </div>
-        <div class="dd-bank-label">Drop the right number into each blank</div>
+        <div class="dd-bank-label">${dragHelp((p.tokens || []).length - (p.answer || []).length)}</div>
         <div class="dd-bank" data-bank="true">${tokensHtml}</div>
       </div>`;
   }
 
+  // Picture for a card or bucket, so sorting is done by looking, not by recalling
+  // a word: `shape: "kite"` draws that shape; "3/4", "= 3/4" and "= 1" get their
+  // bar ("Smaller than 3/4" does not: a bar there would show the wrong amount).
+  const OPEN = { c: "M38 14A17 17 0 1 0 38 38", u: "M11 9V26A15 15 0 0 0 41 26V9", arc: "M7 40A19 19 0 0 1 45 40" };
+  function cardPicture(o) {
+    const K = window.MR.Solid;
+    if (!K) return "";
+    const draw = (w, h, inner) => K.svg(w, h, inner, "", { cls: "dd-pic", role: 'aria-hidden="true"' });
+    if (o.icon) return `<span class="dd-pic dd-thing" aria-hidden="true">${window.MR.Viz.picture(o.icon)}</span>`;
+    if (o.shape && OPEN[o.shape]) return draw(52, 54, K.tube(OPEN[o.shape], K.COL.berry, 6));
+    if (o.shape) return draw(52, 54, K.shape(o.shape, 3, 1, 46, K.COL.berry, { t: 4, sw: 2.5 }));
+    const m = /^(?:= |Same size as )?(\d+)(?:\/(\d+)|(?: \(whole\)| whole)?)$/.exec(String(o.text || o.label || ""));
+    if (!m || (!m[2] && (m[1] !== "1" || !o.label))) return "";
+    const top = Number(m[1]), bottom = Number(m[2] || 1), w = 88 / bottom;
+    return draw(92, 24, Array.from({ length: bottom }, (_, i) =>
+      `<rect x="${K.n(2 + i * w)}" y="2" width="${K.n(w)}" height="20" fill="${i < top ? K.COL.coral : "#fff"}" stroke="${K.INK}" stroke-width="2"/>`).join(""));
+  }
+
+  const SORT_HELP = "Drag a card to its box. Or tap the card, then tap the box.";
   function renderCategorize(p) {
     const buckets = p.buckets || [];
     const bucketsHtml = buckets.map((b) =>
       `<div class="dd-bucket" data-bucket-id="${encodeAttr(b.id)}">
-         <div class="dd-bucket-label">${escapeHtml(b.label)}</div>
-         <div class="dd-bucket-drop" data-bucket-drop="${encodeAttr(b.id)}"
+         <button type="button" class="dd-bucket-label">${escapeHtml(b.label)}${cardPicture(b)}</button>
+         <div class="dd-bucket-drop" data-bucket-drop="${encodeAttr(b.id)}" role="group"
               aria-label="Drop zone for ${escapeHtml(b.label)}"></div>
        </div>`
     ).join("");
+    // "Bigger or smaller than 3/6?" with no "Same size as 3/6" box: its bar stands above
+    // the boxes, drawn at the size of the cards' bars.
+    const than = buckets.some((b) => /^Same size as/.test(b.label)) ? null
+      : buckets.map((b) => /^(?:Smaller|Bigger) than (\d+\/\d+)$/.exec(b.label)).find(Boolean);
+    const refHtml = than ? `<div class="dd-ref">${cardPicture({ text: than[1] })}<b>${than[1]}</b></div>` : "";
     const tokens = shuffle((p.tokens || []).slice());
     const tokensHtml = tokens.map((t) =>
-      `<button type="button" class="dd-token" draggable="true"
+      `<button type="button" class="dd-token${cardPicture(t) ? " has-pic" : ""}" draggable="true"
                data-token="${encodeAttr(t.text)}"
                data-bucket="${encodeAttr(t.bucket)}"
                data-home="bank">
-         ${escapeHtml(t.text)}
+         ${cardPicture(t)}${escapeHtml(t.text)}
        </button>`
     ).join("");
     return `
       <div class="dd-widget dd-categorize" id="${p._dragId}" data-kind="categorize">
+        ${sceneOf(p)}${refHtml}
         <div class="dd-buckets">${bucketsHtml}</div>
-        <div class="dd-bank-label">Drag each word into its bucket</div>
+        <div class="dd-bank-label" aria-live="polite">${SORT_HELP}</div>
         <div class="dd-bank" data-bank="true">${tokensHtml}</div>
       </div>`;
   }
@@ -277,25 +309,23 @@
     const scale = p.scale || { min: 1, max: 10, step: 1, unit: "" };
     const ticks = [];
     for (let v = scale.min; v <= scale.max; v += (scale.step || 1)) ticks.push(v);
-    const colW = 40;
-    const pad = 24;
     const ticksHtml = ticks.map((v, i) => `
       <button type="button" class="dd-lp-col" data-value="${v}"
               aria-label="Plot X at ${v}"
-              style="left:${pad + i * colW}px; width:${colW}px;">
+              style="left:${(i + .5) / (ticks.length + 1) * 100}%; width:${100 / (ticks.length + 1)}%;">
         <span class="dd-lp-stack" data-stack="${v}"></span>
         <span class="dd-lp-tick"></span>
         <span class="dd-lp-num">${v}</span>
       </button>`).join("");
-    const total = ticks.length * colW + pad * 2;
     const marksHint = (p.marks || []).length
-      ? `<div class="dd-lp-count">Plot <strong>${p.marks.length}</strong> X's total.</div>`
+      ? `<div class="dd-lp-count"><strong>${p.marks.length}</strong> X's in all.</div>`
       : "";
     return `
       <div class="dd-widget dd-lineplot" id="${p._dragId}" data-kind="linePlot"
            data-unit="${encodeAttr(scale.unit || "")}">
+        <div class="dd-bank-label">Tap a number to put an X above it.</div>
         ${marksHint}
-        <div class="dd-lp-board" style="width:${total}px;">${ticksHtml}</div>
+        <div class="dd-lp-board" style="width:min(100%, ${(ticks.length + 1) * 58}px);">${ticksHtml}</div>
         <div class="dd-lp-axis">${escapeHtml(scale.unit || "")}</div>
         <div class="dd-lp-controls">
           <button type="button" class="dd-lp-undo">↶ Undo last</button>
@@ -311,6 +341,14 @@
   // NUMBER LINE — drop markers at target positions on a scale.
   //   { kind: "numberLine", prompt, scale: {min, max, step, majorEvery?},
   //     markers: [{ id, label, target }], hint }
+  const NL_HELP = "Drag a card to its spot. Or tap the card, then tap the spot.";
+  const ROUND_TO = { 10: "ten", 100: "hundred", 1000: "thousand" };
+  // On a rounding board the card goes to the nearest ten, not to its own place.
+  function lineHelp(p) {
+    const to = isRounding(p) && ROUND_TO[(p.scale || {}).step];
+    return to ? `Drag each number to the ${to} it is nearest to. Or tap the card, then tap the ${to}.` : NL_HELP;
+  }
+  const isRounding = (p) => (p.markers || []).some((m) => !isNaN(Number(m.label)) && Number(m.label) !== Number(m.target));
   function renderNumberLine(p) {
     const s = p.scale || { min: 0, max: 100, step: 10 };
     const ticks = [];
@@ -320,15 +358,20 @@
     const ticksHtml = ticks.map((v) => {
       const isMajor = ((v - s.min) % majorEvery) === 0;
       const label = isMajor ? `<span class="dd-nl-label">${v}</span>` : "";
-      return `<button type="button" class="dd-nl-tick ${isMajor ? "is-major" : ""}"
+      return `<button type="button" class="dd-nl-tick ${isMajor ? "is-major" : ""}${ticks.length < 9 ? " is-roomy" : ""}"
                 data-value="${v}" style="left:${pct(v)}%;"
-                aria-label="Tick at ${v}">
+                aria-label="${v}">
                 <span class="dd-nl-mark"></span>${label}
               </button>`;
     }).join("");
     const markers = p.markers || [];
+    // Rounding is a question of distance, so each number's own place on the line
+    // is marked too. The halfway mark shows which end is nearer.
+    const between = ticks.slice(0, -1).map((v) => `<i class="dd-nl-half" style="left:${pct(v + (s.step || 1) / 2)}%"></i>`).join("");
+    const homes = markers.filter((m) => !isNaN(Number(m.label)) && Number(m.label) !== Number(m.target)).map((m) =>
+      `<i class="dd-nl-home" data-at="${Number(m.label)}" style="left:${pct(Number(m.label))}%"><b>${escapeHtml(m.label)}</b></i>`).join("");
     const chipsHtml = markers.map((m) =>
-      `<button type="button" class="dd-nl-chip" draggable="true"
+      `<button type="button" class="dd-nl-chip"
                data-marker-id="${encodeAttr(m.id)}"
                data-home="bank">
          ${escapeHtml(m.label != null ? m.label : m.id)}
@@ -339,13 +382,16 @@
       <div class="dd-widget dd-numberline" id="${p._dragId}" data-kind="numberLine">
         <div class="dd-nl-rail">
           <div class="dd-nl-line"></div>
-          ${ticksHtml}
+          ${between}${homes}${ticksHtml}
         </div>
         ${unit}
-        <div class="dd-bank-label">Drag each card to its spot</div>
+        ${markers.some((m) => isHalfway(m.label, s)) ? '<div class="dd-rule">A number that is exactly halfway goes up.</div>' : ""}
+        <div class="dd-bank-label" aria-live="polite">${lineHelp(p)}</div>
         <div class="dd-bank" data-bank="true">${chipsHtml}</div>
       </div>`;
   }
+
+  const isHalfway = (label, s) => (Number(label) - (s.min || 0)) % (s.step || 1) === (s.step || 1) / 2;
 
   // PARTITION — shade N equal parts of a pre-cut shape.
   //   { kind: "partition", prompt, shape: "rect"|"circle",
@@ -361,7 +407,7 @@
         return `<button type="button" class="dd-pt-part"
                   data-index="${i}"
                   style="left:${x}%;width:${w}%;"
-                  aria-label="Piece ${i + 1}"></button>`;
+                  aria-pressed="false" aria-label="Part ${i + 1}"></button>`;
       }).join("");
       partsHtml = `<div class="dd-pt-shape dd-pt-rect">${parts}</div>`;
     } else if (shape === "circle") {
@@ -374,19 +420,22 @@
         const large = (a1 - a0) > Math.PI ? 1 : 0;
         const d = `M${cx},${cy} L${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 ${large} 1 ${x1.toFixed(2)},${y1.toFixed(2)} Z`;
         return `<path class="dd-pt-part dd-pt-wedge" data-index="${i}" d="${d}" tabindex="0"
-                       aria-label="Piece ${i + 1}"></path>`;
+                       role="button" aria-pressed="false" aria-label="Part ${i + 1}"></path>`;
       }).join("");
       partsHtml = `
-        <svg class="dd-pt-shape dd-pt-circle" viewBox="0 0 180 180"
+        <svg class="dd-pt-shape dd-pt-circle" viewBox="0 0 180 194"
              preserveAspectRatio="xMidYMid meet">
+          <circle cx="90" cy="101" r="86" fill="#b98a5b"/><circle cx="90" cy="90" r="86" fill="#e9b872"/>
           ${wedges}
+          <path class="dd-pt-ring" d=""></path>
         </svg>`;
     }
-    const counter = `<div class="dd-pt-counter"><span class="dd-pt-n">0</span> / ${p.shade || 0} shaded</div>`;
+    const counter = `<div class="dd-pt-counter"><span class="dd-pt-n">0</span> of ${cuts} parts shaded</div>`;
     const clear = `<button type="button" class="dd-pt-clear">🧹 Clear</button>`;
     return `
       <div class="dd-widget dd-partition" id="${p._dragId}"
            data-kind="partition" data-shade="${p.shade || 0}">
+        <div class="dd-bank-label">Tap a part to shade it. Tap it again to clear it.</div>
         ${partsHtml}
         <div class="dd-pt-bar">${counter}${clear}</div>
       </div>`;
@@ -397,17 +446,43 @@
   //     rightTemplate: "(7 × __) + (7 × __)", slots: 2, answer: [3, 3],
   //     bank: [1,2,3,4,5,6], hint }
   //   rightTemplate uses __ as slot placeholders, filled in order.
+  // "7 × 8" with "(7 × 5) + (7 × __)" → the 7-by-8 array this equation cuts, and
+  // the columns in each part ("__" until the child fills it). Else null.
+  function splitOf(p) {
+    const whole = /^\s*(\d+)\s*×\s*(\d+)\s*$/.exec(p.leftLabel || "");
+    const parts = [...String(p.rightTemplate || "").matchAll(/\((\d+)\s*×\s*(\d+|__)\)/g)];
+    if (!whole || parts.length < 2 || !parts.every((m) => m[1] === whole[1])) return null;
+    return { rows: Number(whole[1]), cols: Number(whole[2]), parts: parts.map((m) => m[2]) };
+  }
+
+  // Colour the array's columns with whatever the slots hold right now. Columns no
+  // part covers stay grey; a split that needs more columns than there are says so.
+  function paintSplit(host) {
+    const key = host.querySelector(".dd-array-key");
+    if (!key) return;
+    const cols = Number(host.dataset.cols), slots = [...host.querySelectorAll(".dd-slot-bal")];
+    const vals = host.dataset.parts.split(",").map((v) => {
+      if (v !== "__") return Number(v);
+      const tok = slots.shift().querySelector(".dd-token");
+      return tok ? Number(tok.dataset.token) : 0;
+    });
+    const owner = vals.flatMap((v, i) => Array(v).fill(i)), used = owner.length;
+    host.querySelectorAll(".dd-array i").forEach((d) => {
+      const part = owner[Number(d.dataset.col)];
+      d.className = part == null ? "" : `part-${part}`;
+      d.classList.toggle("is-cut", part > 0 && owner[Number(d.dataset.col) - 1] !== part);
+    });
+    key.textContent = !used ? `Split these ${cols} columns.` : used === cols ? `All ${cols} columns are used.`
+      : used < cols ? "Some columns are still grey. How many?" : `That needs ${used} columns. There are only ${cols}.`;
+  }
+
   function renderBalance(p) {
-    const parts = (p.rightTemplate || "__").split("__");
-    const slots = Math.max(0, parts.length - 1);
-    let rightHtml = "";
-    for (let i = 0; i < parts.length; i++) {
-      rightHtml += `<span class="dd-bal-txt">${escapeHtml(parts[i])}</span>`;
-      if (i < slots) {
-        rightHtml += `<div class="dd-slot dd-slot-bal" data-slot-index="${i}"
-                           aria-label="Equation slot ${i + 1}"></div>`;
-      }
-    }
+    // A line may break before "+ (6 × __)", never inside it.
+    let slots = 0;
+    const rightHtml = (p.rightTemplate || "__").split(/\s(?=[+−–-]\s(?![^(]*\)))/).map((term) =>
+      `<span class="dd-bal-part">${term.split(/(__)/).map((s) => s === "__"
+        ? `<div class="dd-slot dd-slot-bal" data-slot-index="${slots++}" role="group" aria-label="Equation slot ${slots}"></div>`
+        : s.trim() ? `<span class="dd-bal-txt">${escapeHtml(s.trim())}</span>` : "").join("")}</span>`).join("");
     const bank = (p.bank || []);
     // Bank tokens are REUSABLE templates — dragging one into a slot creates a
     // copy and leaves the original in the bank. That way equations like
@@ -417,14 +492,19 @@
                data-token="${encodeAttr(v)}" data-home="bank">${escapeHtml(v)}</button>`
     ).join("");
     const leftTxt = p.leftLabel != null ? p.leftLabel : (p.left || "");
+    const split = splitOf(p);
     return `
-      <div class="dd-widget dd-balance" id="${p._dragId}" data-kind="balance">
+      <div class="dd-widget dd-balance" id="${p._dragId}" data-kind="balance"
+           ${split ? `data-cols="${split.cols}" data-parts="${split.parts.join(",")}"` : ""}>
+        ${split ? `<div class="dd-array-side"><div class="dd-array" style="--cols:${split.cols}" role="img" aria-label="${split.rows} rows of ${split.cols}">${
+          Array.from({ length: split.rows * split.cols }, (_, i) => `<i data-col="${i % split.cols}"></i>`).join("")}</div>
+        <div class="dd-array-key" aria-live="polite"></div></div>` : ""}
         <div class="dd-bal-eq">
           <span class="dd-bal-side dd-bal-left">${escapeHtml(leftTxt)}</span>
           <span class="dd-bal-equals">=</span>
           <span class="dd-bal-side dd-bal-right">${rightHtml}</span>
         </div>
-        <div class="dd-bank-label">Drag a number into each blank (reuse as needed)</div>
+        <div class="dd-bank-label">Drag or tap a number for each box. You can use a number more than once.</div>
         <div class="dd-bank" data-bank="true" data-reusable="true">${tokensHtml}</div>
       </div>`;
   }
@@ -453,8 +533,8 @@
                data-token="${encodeAttr(v)}" data-home="bank">${escapeHtml(v)}</button>`
     ).join("");
     const label = reusable
-      ? "Drag a digit into each column (reuse as needed)"
-      : "Drag a digit into each column";
+      ? "Drag or tap a digit for each box. You can use a digit more than once."
+      : "Drag or tap a digit for each box.";
     return `
       <div class="dd-widget dd-digittiles" id="${p._dragId}" data-kind="digitTiles">
         <div class="dd-dt-row">${colsHtml}</div>
@@ -463,66 +543,84 @@
       </div>`;
   }
 
-  // RULER — drag the end marker to the end of a colored segment.
+  // Second step of a board: after building it, the child says the number. All
+  // choices are there from the start, so nothing jumps when the board is done.
+  // nears: sets of two wrong numbers. Which set is used depends on the question,
+  // so the right number is not always the one in the middle.
+  function askRow(question, answer, nears, unit) {
+    const near = nears[(answer * 7 + nears[0][0]) % nears.length], extra = [answer + 2, answer + 3];
+    const list = Array.from(new Set([answer, ...near.filter((n) => n > 0), ...extra])).slice(0, 3).sort((a, b) => a - b);
+    return `<div class="dd-ask"><div class="dd-ask-q">${question}</div><div class="dd-ask-row">${list.map((n) =>
+      `<button type="button" class="dd-ask-btn" data-n="${n}" aria-pressed="false">${n}${unit ? ` ${escapeHtml(unit)}` : ""}</button>`).join("")}</div></div>`;
+  }
+  function wireAsk(host) {
+    const btns = Array.from(host.querySelectorAll(".dd-ask-btn"));
+    btns.forEach((b) => b.addEventListener("click", () => btns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)))));
+  }
+  const asked = (host) => { const b = host.querySelector('.dd-ask-btn[aria-pressed="true"]'); return b ? Number(b.dataset.n) : null; };
+
+  // RULER — drag the end marker to the end of a colored segment, then say how
+  // long it is. The end and the length differ when it does not start at 0.
   //   { kind: "ruler", prompt, scale: { min:0, max:20, step:1, unit:"cm" },
-  //     segment: { start: 3, end: 11 }, answer: 8, hint }
+  //     segment: { start: 3, end: 11 }, answer: 8, thing: "straw", hint }
   function renderRuler(p) {
     const s = p.scale || { min: 0, max: 20, step: 1, unit: "cm" };
     const seg = p.segment || { start: 0, end: 5 };
     const pct = (v) => ((v - s.min) / (s.max - s.min)) * 100;
     const ticks = [];
     for (let v = s.min; v <= s.max; v += (s.step || 1)) ticks.push(v);
+    const long = s.max - s.min > 12;   // no room for every number on a phone
     const ticksHtml = ticks.map((v) =>
       `<div class="dd-ru-tick ${v % 5 === 0 ? "is-major" : ""}"
             style="left:${pct(v)}%;"
             data-value="${v}">
-         ${v % 5 === 0 ? `<span class="dd-ru-num">${v}</span>` : ""}
+         <span class="dd-ru-num${long && v % 5 ? " is-minor" : ""}">${v}</span>
        </div>`
     ).join("");
     const segLeft = pct(seg.start);
     const segWidth = pct(seg.end) - pct(seg.start);
     return `
-      <div class="dd-widget dd-ruler" id="${p._dragId}" data-kind="ruler"
+      <div class="dd-widget dd-ruler${s.max > 10 ? " is-tight" : ""}" id="${p._dragId}" data-kind="ruler"
            data-scale-min="${s.min}" data-scale-max="${s.max}" data-scale-step="${s.step || 1}">
         <div class="dd-ru-object">
-          <div class="dd-ru-bar" style="left:${segLeft}%;width:${segWidth}%;"></div>
+          <div class="dd-ru-bar${p.color ? ` is-${encodeAttr(p.color)}` : ""}" style="left:${segLeft}%;width:${segWidth}%;"></div>
         </div>
         <div class="dd-ru-ruler">
           ${ticksHtml}
           <div class="dd-ru-marker-start" style="left:${pct(seg.start)}%;"
-               aria-label="Start mark (fixed)">↑</div>
+               role="img" aria-label="Start mark (fixed)">↑</div>
           <div class="dd-ru-marker dd-ru-marker-end"
                data-value="${seg.start}" style="left:${pct(seg.start)}%;"
-               role="slider"
+               role="slider" aria-valuemin="${s.min}" aria-valuemax="${s.max}" aria-valuenow="${seg.start}"
                aria-label="End mark (drag me)"
-               tabindex="0">✋</div>
+               tabindex="0"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M11 8L4 15L11 22M19 8L26 15L19 22M5 15H25" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         </div>
-        <div class="dd-ru-readout">End mark at:
+        <div class="dd-ru-unit">${escapeHtml(s.unit || "")}</div>
+        <div class="dd-bank-label">Drag the pink handle to the end of the ${escapeHtml(p.thing || "ribbon")}. Or tap there.</div>
+        <div class="dd-ru-readout">From
+          <strong>${seg.start}</strong> to
           <strong class="dd-ru-readval">${seg.start}</strong>
-          <span>${escapeHtml(s.unit || "")}</span>
         </div>
+        ${askRow(`How long is the ${escapeHtml(p.thing || "ribbon")}?`, p.answer,
+          seg.start ? [[seg.end, p.answer + 1], [seg.end, p.answer - 1]] : [[p.answer - 1, p.answer + 1], [p.answer + 1, p.answer + 2], [p.answer - 2, p.answer - 1]], s.unit)}
       </div>`;
   }
 
-  // SHAPE COMPOSE — tile a rows×cols grid by clicking cells.
+  // SHAPE COMPOSE — tile a rows×cols grid row by row, then say how many tiles.
   //   { kind: "shapeCompose", prompt, rows: 3, cols: 4, answer: 12, hint }
   function renderShapeCompose(p) {
     const rows = p.rows || 3;
     const cols = p.cols || 4;
-    const cells = Array.from({ length: rows * cols }).map((_, i) =>
-      `<button type="button" class="dd-sc-cell" data-index="${i}"
-               aria-label="Cell ${i + 1}"></button>`
+    const cells = Array.from({ length: rows }, (_, r) =>
+      `<button type="button" class="dd-sc-row" aria-pressed="false" aria-label="Row ${r + 1} of ${rows}: ${cols} squares">${
+        `<i class="dd-sc-cell"></i>`.repeat(cols)}</button>`
     ).join("");
     return `
       <div class="dd-widget dd-shapecompose" id="${p._dragId}" data-kind="shapeCompose"
            data-rows="${rows}" data-cols="${cols}">
-        <div class="dd-sc-grid" style="grid-template-columns:repeat(${cols}, 1fr);">
-          ${cells}
-        </div>
-        <div class="dd-sc-bar">
-          <div class="dd-sc-counter"><span class="dd-sc-n">0</span> tiles</div>
-          <button type="button" class="dd-sc-clear">🧹 Clear</button>
-        </div>
+        <div class="dd-bank-label">Tap each row to fill it with tiles.</div>
+        <div class="dd-sc-grid" style="--cols:${cols}">${cells}</div>
+        ${askRow("How many tiles in all?", p.answer, [[p.answer - cols, p.answer + cols], [p.answer + cols, p.answer + 2 * cols], [rows + cols, p.answer - 1]], "")}
       </div>`;
   }
 
@@ -583,6 +681,7 @@
     return `
       <div class="dd-widget dd-bargraph" id="${p._dragId}" data-kind="barGraph"
            data-max="${max}">
+        <div class="dd-bank-label">Tap a column at the height you want. Use + and − to change it by 1.</div>
         ${unitHtml}
         <div class="dd-bg-board">
           <div class="dd-bg-grid">${gridHtml}</div>
@@ -605,8 +704,9 @@
     if (kind === "arrange" || kind === "functionTable" || kind === "categorize" || kind === "balance" || kind === "digitTiles") {
       wirePointerDrag(host);
     }
-    if (kind === "numberLine")   wireNumberLine(host);
-    if (kind === "linePlot")     wireLinePlot(host);
+    if (kind === "balance")      paintSplit(host);
+    if (kind === "numberLine")   wireNumberLine(host, p);
+    if (kind === "linePlot")     wireLinePlot(host, p);
     if (kind === "partition")    wirePartition(host);
     if (kind === "ruler")        wireRuler(host);
     if (kind === "shapeCompose") wireShapeCompose(host);
@@ -619,8 +719,17 @@
     const bank = host.querySelector("[data-bank]");
     const slots = Array.from(host.querySelectorAll(".dd-slot, [data-bucket-drop]"));
 
-    // Click-to-cycle fallback (keyboard + taps that skip native DnD).
+    // Clicks, taps and Enter. Taps come through here only: handling them on
+    // pointerup as well made one tap place two cards.
+    let dragged = false;
     host.addEventListener("click", (e) => {
+      if (dragged) { dragged = false; return; }
+      const picked = host.querySelector(".dd-token.is-picked"), bucket = e.target.closest(".dd-bucket");
+      if (picked && bucket) {
+        pickToken(host, null);
+        placeTokenIn(bucket.querySelector("[data-bucket-drop]"), picked);
+        return;
+      }
       const tok = e.target.closest(".dd-token");
       if (!tok || e.defaultPrevented) return;
       cycleTokenHome(tok, host);
@@ -651,12 +760,14 @@
     const dropZones = [...slots, bank];
     dropZones.forEach((z) => {
       if (!z) return;
-      z.addEventListener("dragover", (e) => {
+      // The whole box takes the card, its name too, as it does for a finger.
+      const area = z.closest(".dd-bucket") || z;
+      area.addEventListener("dragover", (e) => {
         e.preventDefault();
         z.classList.add("dd-droptarget");
       });
-      z.addEventListener("dragleave", () => z.classList.remove("dd-droptarget"));
-      z.addEventListener("drop", (e) => {
+      area.addEventListener("dragleave", () => z.classList.remove("dd-droptarget"));
+      area.addEventListener("drop", (e) => {
         e.preventDefault();
         z.classList.remove("dd-droptarget");
         const tok = host.__activeTok;
@@ -665,16 +776,33 @@
       });
     });
 
-    // Pointer-based drag (mobile touch + pen). Uses absolute-position clone.
+    // Pointer-based drag (touch + pen): the card itself follows the finger.
+    // It is always the top element under the finger, so look past it for the box.
+    const zoneAt = (x, y, tok) => {
+      const el = document.elementsFromPoint(x, y).find((n) => !tok.contains(n));
+      const zone = el && el.closest(".dd-slot, .dd-bucket, [data-bank]");
+      const drop = zone && (zone.querySelector("[data-bucket-drop]") || zone);
+      return drop && dropZones.includes(drop) ? drop : null;
+    };
     let touchActive = null;
+    const mine = (e) => !!touchActive && e.pointerId === touchActive.id;
+    const putBack = () => {
+      const { tok } = touchActive;
+      touchActive = null;
+      tok.style.transform = tok.style.position = tok.style.zIndex = "";
+      tok.classList.remove("dd-dragging");
+      dropZones.forEach((z) => z && z.classList.remove("dd-droptarget"));
+    };
     host.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse") return; // let native DnD handle mouse
+      dragged = false;
       const tok = e.target.closest(".dd-token");
-      if (!tok) return;
+      if (!tok || touchActive) return;   // one card at a time: a second finger waits
       tok.setPointerCapture && tok.setPointerCapture(e.pointerId);
       const rect = tok.getBoundingClientRect();
       touchActive = {
         tok,
+        id: e.pointerId,
         offsetX: e.clientX - rect.left,
         offsetY: e.clientY - rect.top,
         startX: e.clientX,
@@ -686,33 +814,25 @@
       tok.style.zIndex = "30";
     });
     host.addEventListener("pointermove", (e) => {
-      if (!touchActive) return;
+      if (!mine(e)) return;
       const dx = e.clientX - touchActive.startX;
       const dy = e.clientY - touchActive.startY;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) touchActive.moved = true;
       touchActive.tok.style.transform = `translate(${dx}px, ${dy}px)`;
       // Highlight zone under the pointer.
       dropZones.forEach((z) => z && z.classList.remove("dd-droptarget"));
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const zone = el && el.closest(".dd-slot, [data-bucket-drop], [data-bank]");
-      if (zone && dropZones.includes(zone)) zone.classList.add("dd-droptarget");
+      const zone = zoneAt(e.clientX, e.clientY, touchActive.tok);
+      if (zone) zone.classList.add("dd-droptarget");
     });
     host.addEventListener("pointerup", (e) => {
-      if (!touchActive) return;
+      if (!mine(e)) return;
       const t = touchActive;
-      touchActive = null;
-      t.tok.style.transform = "";
-      t.tok.style.position = "";
-      t.tok.style.zIndex = "";
-      t.tok.classList.remove("dd-dragging");
-      dropZones.forEach((z) => z && z.classList.remove("dd-droptarget"));
-      if (!t.moved) {
-        cycleTokenHome(t.tok, host);
-        return;
-      }
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const zone = el && el.closest(".dd-slot, [data-bucket-drop], [data-bank]");
-      if (zone && dropZones.includes(zone)) {
+      putBack();
+      if (!t.moved) return;   // a tap: the click event that follows handles it
+      dragged = true;         // a pen also sends a click after a drag: not a tap
+      setTimeout(() => { dragged = false; }, 0);
+      const zone = zoneAt(e.clientX, e.clientY, t.tok);
+      if (zone) {
         // Template tokens: place a clone so the template stays in the bank.
         let placeTok = t.tok;
         if (t.tok.classList.contains("dd-token-template")) {
@@ -722,22 +842,29 @@
         placeTokenIn(zone, placeTok);
       }
     });
-    host.addEventListener("pointercancel", () => {
-      if (!touchActive) return;
-      touchActive.tok.style.transform = "";
-      touchActive.tok.style.position = "";
-      touchActive.tok.classList.remove("dd-dragging");
-      touchActive = null;
-    });
+    host.addEventListener("pointercancel", (e) => { if (mine(e)) putBack(); });
   }
 
-  // Click-to-cycle: tap a token in bank → goes to first empty single-token slot;
-  // tap a placed token → goes home (next matching bucket or back to bank).
+  // Sorting without dragging: the picked card waits for its box to be tapped.
+  // Picking it again, or passing null, puts it down.
+  function pickToken(host, tok) {
+    const on = !!tok && !tok.classList.contains("is-picked");
+    host.querySelectorAll(".dd-token.is-picked").forEach((t) => t.classList.remove("is-picked"));
+    if (on) tok.classList.add("is-picked");
+    host.querySelectorAll(".dd-bank .dd-token").forEach((t) => t.setAttribute("aria-pressed", String(t.classList.contains("is-picked"))));
+    host.classList.toggle("has-pick", on);
+    const label = host.querySelector(".dd-bank-label");
+    if (label) label.textContent = on ? "Now tap its box." : SORT_HELP;
+  }
+
+  // Tap a card in the bank → it goes to the first empty slot, or, when sorting,
+  // it is picked up. Tap a placed card → it goes back to the bank.
   const SINGLE_TOKEN_SLOT = ".dd-slot-arrange, .dd-slot-ft, .dd-slot-bal, .dd-slot-digit";
   function cycleTokenHome(tok, host) {
     const kind = host.dataset.kind;
     const parent = tok.parentElement;
     if (parent && parent.hasAttribute("data-bank")) {
+      if (kind === "categorize") { pickToken(host, tok); return; }
       let target = null;
       if (kind === "arrange" || kind === "functionTable" || kind === "balance" || kind === "digitTiles") {
         target = Array.from(host.querySelectorAll(SINGLE_TOKEN_SLOT))
@@ -761,6 +888,13 @@
     }
   }
 
+  // What just happened on the board, for screen readers only.
+  function say(host, text) {
+    let live = host.querySelector(".dd-live");
+    if (!live) { live = document.createElement("div"); live.className = "dd-live sr-only"; live.setAttribute("role", "status"); host.appendChild(live); }
+    live.textContent = text;
+  }
+
   function placeTokenIn(zone, tok) {
     if (!zone || !tok) return;
     // Single-token slots swap: move any existing occupant back to the bank, or
@@ -782,96 +916,148 @@
     if (zone.hasAttribute && zone.hasAttribute("data-bank") &&
         zone.getAttribute("data-reusable") === "true" &&
         !tok.classList.contains("dd-token-template")) {
+      const widget = tok.closest(".dd-widget"), had = document.activeElement === tok, text = tok.dataset.token;
       tok.remove();
+      if (had) Array.from(zone.querySelectorAll(".dd-token")).find((t) => t.dataset.token === text)?.focus({ preventScroll: true });
+      if (widget) { say(widget, `${text}: back with the cards.`); paintSplit(widget); }
       return;
     }
+    const focused = document.activeElement === tok, board = zone.closest(".dd-widget");
+    // A picked card that is dragged instead: the board stops waiting for a tap.
+    if (board && board.classList.contains("has-pick")) pickToken(board, null);
+    tok.classList.remove("is-picked");
     zone.appendChild(tok);
+    if (focused) tok.focus({ preventScroll: true });   // moving a node drops its focus
+    tok.removeAttribute("aria-pressed");
+    const box = zone.closest(".dd-bucket"), name = tok.textContent.trim();
+    say(board, zone.hasAttribute("data-bank") ? `${name}: back with the cards.`
+      : `${name}: in ${box ? `the box ${box.querySelector(".dd-bucket-label").textContent.trim()}` : `box ${Array.from(board.querySelectorAll(".dd-slot")).indexOf(zone) + 1}`}.`);
+    paintSplit(zone.closest(".dd-widget"));
   }
 
   // ------------------------------------------------------------------
   // Line-plot wiring
   // ------------------------------------------------------------------
-  function wireLinePlot(host) {
-    const history = [];
-    host.__lpHistory = history;
+  function wireLinePlot(host, p) {
+    const count = (col) => { const n = col.querySelectorAll(".dd-lp-x").length; col.setAttribute("aria-label", `${col.dataset.value}: ${n} X${n === 1 ? "" : "'s"}. Add one`); };
+    host.querySelectorAll(".dd-lp-col").forEach(count);
+    const history = [], all = (p.marks || []).length, label = host.querySelector(".dd-bank-label"), help = label.textContent;
     host.querySelectorAll(".dd-lp-col").forEach((col) => {
       col.addEventListener("click", () => {
+        if (all && history.length >= all) { label.textContent = `You have used all ${all} X's. Tap “Undo last” to move one.`; return; }
         const stack = col.querySelector(".dd-lp-stack");
         const mark = document.createElement("span");
         mark.className = "dd-lp-x";
         mark.textContent = "✕";
         stack.appendChild(mark);
         history.push({ value: col.dataset.value, node: mark });
+        count(col);
       });
     });
     host.querySelector(".dd-lp-undo").addEventListener("click", () => {
       const last = history.pop();
-      if (last && last.node && last.node.parentNode) last.node.parentNode.removeChild(last.node);
+      label.textContent = help;
+      if (!last) return;
+      const col = last.node.closest(".dd-lp-col");
+      last.node.remove();
+      count(col);
     });
     host.querySelector(".dd-lp-clear").addEventListener("click", () => {
       host.querySelectorAll(".dd-lp-stack").forEach((s) => (s.innerHTML = ""));
+      host.querySelectorAll(".dd-lp-col").forEach(count);
       history.length = 0;
+      label.textContent = help;
     });
   }
 
   // ------------------------------------------------------------------
   // Number-line wiring — markers snap to ticks (via click OR drag).
   // ------------------------------------------------------------------
-  function wireNumberLine(host) {
+  function wireNumberLine(host, p) {
     const bank = host.querySelector("[data-bank]");
     const rail = host.querySelector(".dd-nl-rail");
     host.__nlPlacements = {}; // markerId → value
 
-    // Click a tick to pin the first unplaced chip from bank onto it.
-    host.querySelectorAll(".dd-nl-tick").forEach((tick) => {
-      tick.addEventListener("click", () => {
-        const unplaced = bank.querySelector(".dd-nl-chip");
-        if (!unplaced) return;
-        placeChipOnTick(host, tick, unplaced);
-      });
-    });
-
-    // Click a placed chip to return it to bank.
+    // Without dragging: tap a card, then its spot. With one card left there is
+    // nothing to choose, so a tap on the spot is enough. A placed card goes back
+    // to the others when tapped.
+    let dragged = false;   // a click also follows every drag
+    const label = host.querySelector(".dd-bank-label");
+    const pick = (chip) => {
+      const on = !!chip && !chip.classList.contains("is-picked");
+      host.querySelectorAll(".is-picked").forEach((c) => c.classList.remove("is-picked"));
+      if (on) chip.classList.add("is-picked");
+      bank.querySelectorAll(".dd-nl-chip").forEach((c) => c.setAttribute("aria-pressed", String(c.classList.contains("is-picked"))));
+      const to = isRounding(p) && ROUND_TO[p.scale.step];
+      label.textContent = on ? (to ? `Now tap the ${to} it is nearest to.` : "Now tap its spot on the line.") : lineHelp(p);
+    };
+    // The pink dot shows where a number lives. Letting go there is not rounding
+    // yet: ask the question the child has to answer.
+    const atHome = (chip, x) => {
+      const home = Number(chip.textContent.trim()), dot = host.querySelector(`.dd-nl-home[data-at="${home}"]`), tick = nearestTick(host, x);
+      if (!dot || !tick) return false;
+      const mid = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      const px = rail.getBoundingClientRect().width / ((p.scale.max - p.scale.min) / p.scale.step);
+      const toTick = Math.abs(mid(tick) - x);
+      if (toTick <= Math.max(px * .15, 6) || Math.abs(mid(dot) - x) >= toTick) return false;
+      const low = Math.floor(home / p.scale.step) * p.scale.step;
+      label.textContent = isHalfway(home, p.scale) ? `This is where ${home} is: exactly halfway. Halfway goes up.`
+        : `This is where ${home} is. Is it nearer to ${low} or to ${low + p.scale.step}?`;
+      return true;
+    };
     host.addEventListener("click", (e) => {
-      const chip = e.target.closest(".dd-nl-chip");
-      if (!chip) return;
-      if (!chip.classList.contains("dd-nl-placed")) return;
-      returnChipToBank(host, chip);
+      if (dragged) { dragged = false; return; }
+      const chip = e.target.closest(".dd-nl-chip"), hit = e.target.closest(".dd-nl-tick");
+      const tick = hit && e.detail ? nearestTick(host, e.clientX) : hit;   // detail 0: pressed by keyboard
+      if (chip) {
+        if (chip.classList.contains("dd-nl-placed")) returnChipToBank(host, chip); else pick(chip);
+        return;
+      }
+      const left = bank.querySelectorAll(".dd-nl-chip"), card = host.querySelector(".is-picked") || (left.length === 1 ? left[0] : null);
+      if (!tick) { if (card && e.target.closest(".dd-nl-rail")) atHome(card, e.clientX); return; }
+      if (card) { pick(null); placeChipOnTick(host, tick, card); }
+      else if (left.length) label.textContent = "First tap a card. Then tap its spot.";
     });
 
     // Pointer drag: chip follows finger/mouse, drops on nearest tick.
     let active = null;
     host.addEventListener("pointerdown", (e) => {
+      dragged = false;
       const chip = e.target.closest(".dd-nl-chip");
-      if (!chip) return;
+      if (!chip || active) return;   // one card at a time: a second finger waits
       chip.setPointerCapture && chip.setPointerCapture(e.pointerId);
-      const rect = chip.getBoundingClientRect();
-      active = { chip, startX: e.clientX, startY: e.clientY, moved: false,
-                 originX: rect.left, originY: rect.top };
+      active = { chip, id: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, from: chip.parentElement };
       chip.classList.add("dd-dragging");
-      chip.style.position = "fixed";
-      chip.style.left = rect.left + "px";
-      chip.style.top = rect.top + "px";
-      chip.style.zIndex = "40";
+      if (!chip.classList.contains("dd-nl-placed")) chip.style.position = "relative";
+      active.from.style.zIndex = chip.style.zIndex = "40";   // above the other marks and cards
     });
     host.addEventListener("pointermove", (e) => {
-      if (!active) return;
+      if (!active || e.pointerId !== active.id) return;
       const dx = e.clientX - active.startX, dy = e.clientY - active.startY;
       if (Math.abs(dx) + Math.abs(dy) > 4) active.moved = true;
-      active.chip.style.left = (active.originX + dx) + "px";
-      active.chip.style.top  = (active.originY + dy) + "px";
+      active.chip.style.translate = `${dx}px ${dy}px`;   // from wherever it lies: cards or line
     });
-    host.addEventListener("pointerup", (e) => {
-      if (!active) return;
-      const chip = active.chip;
-      chip.classList.remove("dd-dragging");
-      chip.style.position = ""; chip.style.left = ""; chip.style.top = ""; chip.style.zIndex = "";
-      const moved = active.moved;
+    const letGo = () => {
+      const { chip, moved, from } = active;
       active = null;
-      if (!moved) return;
-      const tick = nearestTick(host, e.clientX);
-      if (tick) placeChipOnTick(host, tick, chip);
+      chip.classList.remove("dd-dragging");
+      from.style.zIndex = chip.style.position = chip.style.zIndex = chip.style.translate = "";
+      return moved ? chip : null;
+    };
+    host.addEventListener("pointerup", (e) => {
+      if (!active || e.pointerId !== active.id) return;
+      const chip = letGo();
+      if (!chip) return;
+      dragged = true;
+      setTimeout(() => { dragged = false; }, 0);   // the click of this drag comes at once, or never
+      pick(null);
+      // Let go over the line: the nearest spot. Anywhere else: back to the cards.
+      const r = rail.getBoundingClientRect(), tick = nearestTick(host, e.clientX);
+      if (!tick || e.clientY < r.top - 70 || e.clientY > r.bottom + 30) returnChipToBank(host, chip);
+      else if (atHome(chip, e.clientX)) returnChipToBank(host, chip);
+      else placeChipOnTick(host, tick, chip);
     });
+    host.addEventListener("pointercancel", (e) => { if (active && e.pointerId === active.id) letGo(); });
 
     function placeChipOnTick(host, tick, chip) {
       const v = tick.dataset.value;
@@ -884,17 +1070,30 @@
         existing.style.left = "";
         delete host.__nlPlacements[existing.dataset.markerId];
       }
+      const was = chip.closest(".dd-nl-tick");
       tick.appendChild(chip);
       chip.classList.add("dd-nl-placed");
       chip.style.left = "50%";
+      chip.removeAttribute("aria-pressed");
       host.__nlPlacements[mid] = v;
+      [was, tick].forEach(nameTick);
+      say(host, `${chip.textContent.trim()}: placed at ${v}.`);
+    }
+
+    function nameTick(tick) {
+      const on = tick && tick.querySelector(".dd-nl-placed");
+      if (tick) tick.setAttribute("aria-label", on ? `${tick.dataset.value}, holds ${on.textContent.trim()}` : tick.dataset.value);
     }
 
     function returnChipToBank(host, chip) {
+      const focused = document.activeElement === chip, was = chip.closest(".dd-nl-tick");
       bank.appendChild(chip);
+      if (focused) chip.focus({ preventScroll: true });
       chip.classList.remove("dd-nl-placed");
       chip.style.left = "";
       delete host.__nlPlacements[chip.dataset.markerId];
+      nameTick(was);
+      if (was) say(host, `${chip.textContent.trim()}: back with the cards.`);
     }
 
     function nearestTick(host, clientX) {
@@ -917,6 +1116,7 @@
     const counter = host.querySelector(".dd-pt-n");
     function update() {
       const shaded = host.querySelectorAll(".dd-pt-part.dd-pt-shaded").length;
+      host.querySelectorAll(".dd-pt-part").forEach((x) => x.setAttribute("aria-pressed", String(x.classList.contains("dd-pt-shaded"))));
       if (counter) counter.textContent = String(shaded);
     }
     host.querySelectorAll(".dd-pt-part").forEach((part) => {
@@ -926,6 +1126,12 @@
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
       });
     });
+    // The focused slice is outlined on top of its neighbours, which would cover it.
+    const ring = host.querySelector(".dd-pt-ring");
+    if (ring) {
+      host.addEventListener("focusin", (e) => ring.setAttribute("d", e.target.matches(".dd-pt-wedge:focus-visible") ? e.target.getAttribute("d") : ""));
+      host.addEventListener("focusout", () => ring.setAttribute("d", ""));
+    }
     const clear = host.querySelector(".dd-pt-clear");
     if (clear) clear.addEventListener("click", () => {
       host.querySelectorAll(".dd-pt-part").forEach((p) => p.classList.remove("dd-pt-shaded"));
@@ -952,21 +1158,24 @@
     function setMarker(v) {
       marker.dataset.value = String(v);
       marker.style.left = pct(v) + "%";
+      marker.setAttribute("aria-valuenow", String(v));
       if (readout) readout.textContent = String(v);
     }
-    let active = null;
+    wireAsk(host);
+    let finger = null;   // the one that holds the handle; a second one waits
+    const follow = (e) => setMarker(snapVal(e.clientX, ruler.getBoundingClientRect()));
     marker.addEventListener("pointerdown", (e) => {
+      if (finger != null) return;
       marker.setPointerCapture && marker.setPointerCapture(e.pointerId);
-      active = true;
+      finger = e.pointerId;
       marker.classList.add("dd-dragging");
     });
-    host.addEventListener("pointermove", (e) => {
-      if (!active) return;
-      const rect = ruler.getBoundingClientRect();
-      setMarker(snapVal(e.clientX, rect));
-    });
-    host.addEventListener("pointerup", () => { active = false; marker.classList.remove("dd-dragging"); });
-    host.addEventListener("pointercancel", () => { active = false; marker.classList.remove("dd-dragging"); });
+    host.addEventListener("pointermove", (e) => { if (e.pointerId === finger) follow(e); });
+    const letGo = (e) => { if (e.pointerId === finger) { finger = null; marker.classList.remove("dd-dragging"); } };
+    host.addEventListener("pointerup", letGo);
+    host.addEventListener("pointercancel", letGo);
+    // Without dragging: a tap on the ruler or on the ribbon brings the handle there.
+    [ruler, host.querySelector(".dd-ru-object")].forEach((el) => el.addEventListener("click", (e) => { if (!e.target.closest(".dd-ru-marker-end")) follow(e); }));
     // Keyboard support
     marker.addEventListener("keydown", (e) => {
       const v = Number(marker.dataset.value);
@@ -976,22 +1185,12 @@
   }
 
   // ------------------------------------------------------------------
-  // Shape-compose wiring — click cells to toggle tile.
+  // Shape-compose wiring — a tap fills a row or empties it.
   // ------------------------------------------------------------------
   function wireShapeCompose(host) {
-    const counter = host.querySelector(".dd-sc-n");
-    function update() {
-      const n = host.querySelectorAll(".dd-sc-cell.is-filled").length;
-      if (counter) counter.textContent = String(n);
-    }
-    host.querySelectorAll(".dd-sc-cell").forEach((cell) => {
-      cell.addEventListener("click", () => { cell.classList.toggle("is-filled"); update(); });
-    });
-    const clear = host.querySelector(".dd-sc-clear");
-    if (clear) clear.addEventListener("click", () => {
-      host.querySelectorAll(".dd-sc-cell").forEach((c) => c.classList.remove("is-filled"));
-      update();
-    });
+    host.querySelectorAll(".dd-sc-row").forEach((row) => row.addEventListener("click", () =>
+      row.setAttribute("aria-pressed", String(row.classList.toggle("is-filled")))));
+    wireAsk(host);
   }
 
   // ------------------------------------------------------------------
@@ -1035,6 +1234,8 @@
       updateValue(cat);
     }
 
+    host.__setBar = (cat, n) => setBarTo(cat, n);   // for showSolution()
+
     // setBarTo(cat, n) clears the stack and rebuilds it with N bricks. Used
     // by the click-to-set-height interaction below — most powerful affordance
     // because it lets the kid jump straight to the value they want.
@@ -1068,6 +1269,7 @@
         // y=0 is the top of the column (= max value); y=height is the
         // baseline (= 0). Round to nearest integer so the bar snaps to a
         // grid line, which is what the kid was aiming at anyway.
+        if (y > rect.height) return;   // the name below the line is not the bar
         const ratio = (rect.height - y) / rect.height;
         const value = Math.round(ratio * max);
         setBarTo(cat, value);
@@ -1096,11 +1298,7 @@
 
     // Clear all — still useful for a fresh restart.
     host.querySelector(".dd-bg-clear").addEventListener("click", () => {
-      host.querySelectorAll(".dd-bg-stack").forEach((s) => {
-        s.innerHTML = "";
-        s.style.height = "0%";
-      });
-      host.querySelectorAll(".dd-bg-value").forEach((v) => { v.textContent = "0"; });
+      host.querySelectorAll(".dd-bg-col").forEach((col) => setBarTo(col.dataset.cat, 0));
     });
   }
 
@@ -1232,8 +1430,12 @@
       if (!t) return false;
       values.push(t.dataset.token);
     }
-    // Evaluate the equation mathematically — any fill that balances is
-    // correct, not just the canonical `answer` stored on the question.
+    return balances(p, values);
+  }
+
+  // Evaluate the equation mathematically — any fill that balances is
+  // correct, not just the canonical `answer` stored on the question.
+  function balances(p, values) {
     const leftVal = (p.leftValue != null)
       ? Number(p.leftValue)
       : evalBalanceExpr(p.leftLabel || p.left || "");
@@ -1244,7 +1446,19 @@
     });
     const rightVal = evalBalanceExpr(rightExpr);
     if (!Number.isFinite(leftVal) || !Number.isFinite(rightVal)) return false;
+    // "Split into two equal parts": the same number has to go in every blank.
+    if (p.equal && values.some((v) => v !== values[0])) return false;
     return leftVal === rightVal;
+  }
+
+  // Can other numbers from the cards be right too? A card can be used twice;
+  // the same numbers in another order do not count as others.
+  function hasOtherFill(p) {
+    const key = (list) => list.map(String).sort().join(), mine = key(p.answer);
+    const search = (chosen) => chosen.length === p.answer.length
+      ? balances(p, chosen) && key(chosen) !== mine
+      : p.bank.some((card) => search([...chosen, card]));
+    return search([]);
   }
 
   function validateDigitTiles(p, host) {
@@ -1262,15 +1476,13 @@
   function validateRuler(p, host) {
     const marker = host.querySelector(".dd-ru-marker-end");
     if (!marker) return false;
-    const got = Number(marker.dataset.value);
-    const seg = p.segment || {};
-    const answer = p.answer != null ? Number(p.answer) : Number(seg.end);
-    return got === answer;
+    // The handle marks WHERE the ribbon ends. `answer` is its length, which is a
+    // different number whenever the ribbon does not start at 0.
+    return Number(marker.dataset.value) === Number((p.segment || {}).end) && asked(host) === Number(p.answer);
   }
 
   function validateShapeCompose(p, host) {
-    const filled = host.querySelectorAll(".dd-sc-cell.is-filled").length;
-    return filled === Number(p.answer || 0);
+    return !host.querySelector(".dd-sc-row:not(.is-filled)") && asked(host) === Number(p.answer);
   }
 
   function validateBarGraph(p, host) {
@@ -1287,55 +1499,206 @@
   }
 
   // ------------------------------------------------------------------
-  // Reveal answer — called by runner on a wrong submit.
+  // Unfinished boards — "Check" on these is a slip, not a wrong answer.
   // ------------------------------------------------------------------
+  function unfinished(p) {
+    const host = document.getElementById(p._dragId);
+    if (!host) return "";
+    const count = (sel) => host.querySelectorAll(sel).length;
+    if (["arrange", "functionTable", "balance", "digitTiles"].includes(p.kind)) {
+      const empty = Array.from(host.querySelectorAll(".dd-slot")).filter((s) => !s.querySelector(".dd-token")).length;
+      return empty ? `Not finished yet. ${empty === 1 ? "One box is" : `${empty} boxes are`} still empty.` : "";
+    }
+    if (p.kind === "categorize" || p.kind === "numberLine") {
+      const left = count(".dd-bank .dd-token, .dd-bank .dd-nl-chip");
+      return left ? `Not finished yet. ${left === 1 ? "One card is" : `${left} cards are`} still waiting.` : "";
+    }
+    if (p.kind === "linePlot") {
+      const have = count(".dd-lp-x"), all = (p.marks || []).length;
+      if (!have) return "Tap a number to put an X above it.";
+      return have < all ? `Not finished yet. The list has ${all} numbers. You have ${have === 1 ? "1 X" : `${have} X's`}.` : "";
+    }
+    if (p.kind === "partition")    return count(".dd-pt-shaded") ? "" : "Tap the parts to shade them.";
+    if (p.kind === "shapeCompose") {
+      if (!count(".is-filled")) return "Tap each row to fill it with tiles.";
+      if (count(".dd-sc-row:not(.is-filled)")) return "Not finished yet. Some rows have no tiles.";
+      return asked(host) == null ? "Now tap how many tiles there are." : "";
+    }
+    if (p.kind === "barGraph") {
+      const flat = Array.from(host.querySelectorAll(".dd-bg-col")).filter((c) => (p.answer || {})[c.dataset.cat] > 0 && !c.querySelector(".dd-bg-unit-brick")).length;
+      if (!count(".dd-bg-unit-brick")) return "Tap + to build the bars.";
+      return flat ? `Not finished yet. ${flat === 1 ? "One bar is" : `${flat} bars are`} still missing.` : "";
+    }
+    if (p.kind === "ruler") {
+      return Number(host.querySelector(".dd-ru-marker-end").dataset.value) === Number((p.segment || {}).start) ? "Drag the pink handle first."
+        : asked(host) == null ? "Now tap how long it is." : "";
+    }
+    return "";
+  }
+
+  // What went wrong first, in the child's own work. Called before the board is
+  // put right. "" → the runner shows the hint of the question instead.
+  function mistake(p, rootEl) {
+    const host = rootEl.querySelector(`#${p._dragId}`);
+    if (!host) return "";
+    if (p.kind === "numberLine" && isRounding(p)) {
+      const m = p.markers.find((x) => {
+        const chip = host.querySelector(`.dd-nl-chip[data-marker-id="${CSS.escape(x.id)}"]`), tick = chip && chip.closest(".dd-nl-tick");
+        return !tick || Number(tick.dataset.value) !== Number(x.target);
+      });
+      if (!m) return "";
+      const n = Number(m.label), step = p.scale.step, low = Math.floor(n / step) * step;
+      return n - low === step / 2 ? `${n} is exactly halfway between ${low} and ${low + step}. Halfway goes up.`
+        : `${n} is between ${low} and ${low + step}. It is nearer to ${m.target}.`;
+    }
+    if (p.kind === "categorize") {
+      const tok = Array.from(host.querySelectorAll("[data-bucket-drop] .dd-token")).find((t) =>
+        !t.dataset.bucket.split(",").map((s) => s.trim()).includes(t.closest("[data-bucket-drop]").dataset.bucketDrop));
+      if (!tok) return "";
+      const home = p.buckets.find((b) => b.id === tok.dataset.bucket.split(",")[0].trim());
+      // The box by its words: "📏 Centimeters" and "= 1/2" → "Centimeters" and "1/2".
+      return `<b>${escapeHtml(tok.dataset.token)}</b> goes into the box “${escapeHtml(home.label.replace(/^[^\p{L}\d]+/u, ""))}”. ${p.hint || ""}`;
+    }
+    if (p.kind === "barGraph") {
+      const cat = Object.keys(p.answer || {}).find((c) =>
+        Number(host.querySelector(`.dd-bg-value[data-cat="${CSS.escape(c)}"]`).textContent) !== p.answer[c]);
+      return cat ? `Look at <b>${escapeHtml(cat)}</b>. That bar goes up to ${p.answer[cat]}.` : "";
+    }
+    if (p.kind === "linePlot") {
+      const times = (v) => p.marks.filter((x) => String(x) === v).length;
+      const col = Array.from(host.querySelectorAll(".dd-lp-col")).find((c) => c.querySelectorAll(".dd-lp-x").length !== times(c.dataset.value));
+      if (!col) return "";
+      const v = col.dataset.value, n = times(v);
+      return n ? `Look at <b>${v}</b>. It is in the list ${n === 1 ? "one time" : `${n} times`}, so it gets ${n === 1 ? "1 X" : `${n} X's`}.`
+        : `Look at <b>${v}</b>. It is not in the list, so it gets no X.`;
+    }
+    if (p.kind === "ruler" && Number(host.querySelector(".dd-ru-marker-end").dataset.value) !== Number(p.segment.end)) {
+      return "The pink handle was not at the end. Look where the color stops.";
+    }
+    return "";
+  }
+
+  // ------------------------------------------------------------------
+  // Reveal answer — called by runner on a wrong submit. The child's own board
+  // is put right, so the answer is seen where the work was done. What had to
+  // move gets the class is-fixed (bars do not); what was right already stays as it is.
+  // ------------------------------------------------------------------
+  function showAsked(host, n) {
+    host.querySelectorAll(".dd-ask-btn").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === n)));
+  }
+  function showSolution(p, host) {
+    const slots = Array.from(host.querySelectorAll(".dd-slot"));
+    if (slots.length && Array.isArray(p.answer)) {
+      slots.forEach((slot, i) => {
+        const tok = slot.querySelector(".dd-token"), want = String(p.answer[i]);
+        if (tok && tok.dataset.token === want) return;
+        slot.innerHTML = `<span class="dd-token is-fixed" data-token="${encodeAttr(want)}">${escapeHtml(want)}</span>`;
+      });
+      paintSplit(host);
+    } else if (p.kind === "categorize") {
+      host.querySelectorAll(".dd-token").forEach((tok) => {
+        const homes = tok.dataset.bucket.split(",").map((s) => s.trim()), now = tok.closest("[data-bucket-drop]");
+        if (now && homes.includes(now.dataset.bucketDrop)) return;
+        host.querySelector(`[data-bucket-drop="${CSS.escape(homes[0])}"]`).appendChild(tok);
+        tok.classList.remove("is-picked");
+        tok.classList.add("is-fixed");
+      });
+    } else if (p.kind === "numberLine") {
+      (p.markers || []).forEach((m) => {
+        const chip = host.querySelector(`.dd-nl-chip[data-marker-id="${CSS.escape(m.id)}"]`);
+        const tick = host.querySelector(`.dd-nl-tick[data-value="${CSS.escape(String(m.target))}"]`);
+        if (!chip || !tick || chip.parentElement === tick) return;
+        tick.appendChild(chip);
+        chip.style.left = "50%";
+        chip.classList.remove("is-picked");
+        chip.classList.add("dd-nl-placed", "is-fixed");
+      });
+    } else if (p.kind === "linePlot") {
+      host.querySelectorAll(".dd-lp-col").forEach((col) => {
+        const want = (p.marks || []).filter((v) => String(v) === col.dataset.value).length, stack = col.querySelector(".dd-lp-stack");
+        while (stack.children.length > want) stack.lastChild.remove();
+        while (stack.children.length < want) stack.insertAdjacentHTML("beforeend", `<span class="dd-lp-x is-fixed">✕</span>`);
+      });
+    } else if (p.kind === "partition") {
+      const parts = Array.from(host.querySelectorAll(".dd-pt-part")), on = parts.filter((x) => x.classList.contains("dd-pt-shaded"));
+      const off = parts.filter((x) => !on.includes(x)), need = p.shade || 0;
+      while (on.length > need) on.pop().classList.remove("dd-pt-shaded");
+      for (let n = on.length; n < need; n++) off.shift().classList.add("dd-pt-shaded", "is-fixed");
+      host.querySelector(".dd-pt-n").textContent = String(need);
+    } else if (p.kind === "ruler") {
+      const m = host.querySelector(".dd-ru-marker-end"), min = Number(host.dataset.scaleMin), max = Number(host.dataset.scaleMax);
+      m.dataset.value = String(p.segment.end);
+      m.style.left = ((p.segment.end - min) / (max - min)) * 100 + "%";
+      host.querySelector(".dd-ru-readval").textContent = String(p.segment.end);
+      showAsked(host, p.answer);
+    } else if (p.kind === "shapeCompose") {
+      host.querySelectorAll(".dd-sc-row:not(.is-filled)").forEach((r) => r.classList.add("is-filled", "is-fixed"));
+      showAsked(host, p.answer);
+    } else if (p.kind === "barGraph" && host.__setBar) {
+      Object.entries(p.answer || {}).forEach(([cat, n]) => host.__setBar(cat, n));
+    }
+    host.classList.add("is-solved");
+    host.inert = true;
+  }
+
   function revealAnswer(p, rootEl) {
     const host = rootEl.querySelector(`#${p._dragId}`) || rootEl;
     if (!host) return;
+    showSolution(p, host);
     const panel = document.createElement("div");
     panel.className = "dd-reveal";
     if (p.kind === "arrange") {
-      panel.innerHTML = `<strong>Correct order:</strong> ${(p.answer || []).map(escapeHtml).join(" ")}`;
+      panel.innerHTML = `<strong>Right order:</strong> ${(p.answer || []).map(escapeHtml).join(" ")}`;
+    } else if (p.kind === "functionTable") {
+      let i = 0;
+      const next = (v) => v == null ? (p.answer || [])[i++] : v;
+      panel.innerHTML = `<strong>Right table:</strong> ${(p.rows || []).map((r) => `${escapeHtml(next(r.in))} → ${escapeHtml(next(r.out))}`).join(" · ")}`;
     } else if (p.kind === "categorize") {
       const by = {};
-      (p.tokens || []).forEach((t) => { (by[t.bucket] = by[t.bucket] || []).push(t.text); });
+      (p.tokens || []).forEach((t) => { const home = t.bucket.split(",")[0].trim(); (by[home] = by[home] || []).push(t.text); });
       const lines = (p.buckets || []).map((b) =>
-        `<div><strong>${escapeHtml(b.label)}:</strong> ${(by[b.id] || []).map(escapeHtml).join(", ") || "—"}</div>`
+        `<div><strong>${escapeHtml(b.label.replace(/^= /, ""))}:</strong> ${(by[b.id] || []).map(escapeHtml).join(", ") || "—"}</div>`
       ).join("");
-      panel.innerHTML = `<strong>Correct groups:</strong>${lines}`;
+      panel.innerHTML = `<strong>Right boxes:</strong>${lines}`;
     } else if (p.kind === "linePlot") {
       const counts = {};
       (p.marks || []).forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
       const summary = Object.keys(counts).sort((a, b) => Number(a) - Number(b))
-        .map((v) => `${v}: ${counts[v]}×`).join(" · ");
-      panel.innerHTML = `<strong>Correct marks:</strong> ${summary}`;
+        .map((v) => `Above ${v}: ${counts[v] === 1 ? "1 X" : `${counts[v]} X's`}.`).join(" ");
+      panel.innerHTML = summary;
     } else if (p.kind === "numberLine") {
       const lines = (p.markers || []).map((m) =>
         `<div><strong>${escapeHtml(m.label || m.id)}</strong> → ${escapeHtml(m.target)}</div>`
       ).join("");
-      panel.innerHTML = `<strong>Correct placements:</strong>${lines}`;
+      panel.innerHTML = `<strong>Right places:</strong>${lines}`;
     } else if (p.kind === "partition") {
       const txt = p.answer && Array.isArray(p.answer)
         ? `Shade parts ${p.answer.map((n) => Number(n) + 1).join(", ")}`
         : `Shade ${p.shade || 0} of ${p.cuts || 0} equal parts`;
-      panel.innerHTML = `<strong>Correct answer:</strong> ${escapeHtml(txt)}`;
+      panel.innerHTML = `<strong>Right answer:</strong> ${escapeHtml(txt)}`;
     } else if (p.kind === "balance") {
       const ans = (p.answer || []).map(escapeHtml).join(", ");
-      panel.innerHTML = `<strong>One correct fill:</strong> ${ans} <em>(any fill that balances works)</em>`;
+      panel.innerHTML = `<strong>Right answer:</strong> ${ans} ${hasOtherFill(p) ? "<em>(Other numbers can be right too.)</em>" : ""}`;
     } else if (p.kind === "digitTiles") {
       const ans = (p.columns || []).map((c, i) => `${c}: ${(p.answer || [])[i]}`).join(" · ");
-      panel.innerHTML = `<strong>Correct digits:</strong> ${escapeHtml(ans)}`;
+      panel.innerHTML = `<strong>Right digits:</strong> ${escapeHtml(ans)}`;
     } else if (p.kind === "ruler") {
-      panel.innerHTML = `<strong>Correct length:</strong> ${escapeHtml(p.answer)} ${escapeHtml((p.scale && p.scale.unit) || "")}`;
+      const seg = p.segment || {};
+      panel.innerHTML = `<strong>It goes from ${escapeHtml(seg.start)} to ${escapeHtml(seg.end)}.</strong> ${seg.start ? `${escapeHtml(seg.end)} − ${escapeHtml(seg.start)} = ${escapeHtml(p.answer)}. ` : ""}It is ${escapeHtml(p.answer)} ${escapeHtml((p.scale && p.scale.unit) || "")} long.`;
     } else if (p.kind === "shapeCompose") {
-      panel.innerHTML = `<strong>Tiles needed:</strong> ${escapeHtml(p.answer)} (${p.rows || 0} × ${p.cols || 0})`;
+      panel.innerHTML = `<strong>${p.rows} ${p.rows === 1 ? "row" : "rows"} of ${p.cols}:</strong> ${p.rows} × ${p.cols} = ${escapeHtml(p.answer)} tiles`;
     } else if (p.kind === "barGraph") {
       const lines = Object.keys(p.answer || {}).map((k) =>
         `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(p.answer[k])}</div>`
       ).join("");
-      panel.innerHTML = `<strong>Correct bars:</strong>${lines}`;
+      panel.innerHTML = `<strong>Right bars:</strong>${lines}`;
     }
     host.appendChild(panel);
+    // Two colours on the solved board: say what they mean.
+    if (host.querySelector(".is-fixed:is(.dd-token, .dd-nl-chip)")) {
+      host.insertAdjacentHTML("beforeend", `<div class="dd-legend">${host.querySelector(":is(.dd-token, .dd-nl-chip):not(.is-fixed)")
+        ? `<span class="is-right">you had it right</span>` : ""}<span class="is-moved">put right for you</span></div>`);
+    }
   }
 
   // ------------------------------------------------------------------
@@ -1365,6 +1728,6 @@
   window.MR.Engines = window.MR.Engines || {};
   window.MR.Engines.dragDrop = {
     generate, planRound, renderPrompt, renderVisual,
-    hintFor, formatOption, optionsEqual, wireInteractive, revealAnswer,
+    hintFor, formatOption, optionsEqual, unfinished, mistake, wireInteractive, revealAnswer, hasOtherFill,
   };
 })();

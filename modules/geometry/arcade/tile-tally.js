@@ -1,5 +1,5 @@
 /*!
- * Geometry · Arcade — Tangram Tally (formerly Tile Tally).
+ * Geometry · Arcade — Tile Tally.
  * Click cells to fill a rows×cols grid and count the tiles.
  * Practices area as multiplication (3.MD.7) and unit-square counting.
  * Uses dragDrop engine, kind: "shapeCompose".
@@ -8,7 +8,7 @@
   MR.Content.registerGame({
     id: "arc-tile-tally",
     moduleId: "geometry",
-    title: "Tangram Tally",
+    title: "Tile Tally",
     description: "Fill the grid — then count the tiles.",
     emoji: "🟦",
     accent: "#6ee7b7",

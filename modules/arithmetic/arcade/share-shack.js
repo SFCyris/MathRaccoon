@@ -6,7 +6,7 @@
     id: "arc-share-shack",
     moduleId: "arithmetic",
     title: "Share Shack",
-    description: "Share snacks evenly with fact-family division.",
+    description: "Share snacks into equal groups.",
     emoji: "🍪",
     accent: "#ffd93d",
     engine: "arithmetic",

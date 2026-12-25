@@ -9,8 +9,8 @@
     id: "arc-shape-sleuth",
     moduleId: "geometry",
     title: "Shape Sleuth",
-    description: "Tally sides, count corners, spot the quadrilateral.",
-    emoji: "🔷",
+    description: "Count sides and corners. Which shape is it?",
+    emoji: "shapes",
     accent: "#7dd3fc",
     engine: "wordProblem",
     engineConfig: {

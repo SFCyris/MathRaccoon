@@ -6,7 +6,7 @@
     id: "arc-multiply-mountain",
     moduleId: "arithmetic",
     title: "Multiply Mountain",
-    description: "Equal groups and arrays up to 10 × 10.",
+    description: "Equal groups, up to 10 × 10.",
     emoji: "🏔️",
     accent: "#ff7a93",
     engine: "arithmetic",

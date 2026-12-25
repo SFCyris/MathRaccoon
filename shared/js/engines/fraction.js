@@ -3,7 +3,7 @@
  * Ported from v1 fractionEngine.js.
  */
 (function () {
-  const { pick, buildFractionOptions } = window.MR.Engines.Util;
+  const { pick, shuffle, buildFractionOptions } = window.MR.Engines.Util;
 
   function gcd(a, b) { return b ? gcd(b, a % b) : a; }
   function simplify(n, d) { const g = gcd(n, d); return { n: n / g, d: d / g }; }
@@ -40,22 +40,32 @@
     if (mode === "equivalent") {
       const mult = q.mult || 2;
       const equiv = q.equiv || { n: f.n * mult, d: f.d * mult };
-      const fakes = [
-        { n: f.n + 1, d: equiv.d },
-        { n: equiv.n, d: equiv.d + 1 },
-        pick(COMMON.filter((c) => !eq(c, f))),
-      ];
-      const options = buildFractionOptions(equiv, fakes);
+      const options = equalOptions(equiv);
       return { mode, f, answer: equiv, options, visualKind: "bar-compare", equiv, _hint: q.hint || "" };
     }
     // compare
     const other = q.other;
-    const bigger = (f.n / f.d) > (other.n / other.d) ? f : other;
+    return compareProblem(f, other, q.hint || "");
+  }
+
+  // The bigger one is on top, and first among the answers, only half the time.
+  // Only the two fractions in the picture: any third one could be a repeat, or
+  // bigger than both.
+  function compareProblem(x, y, hint) {
+    const [f, other] = shuffle([x, y]);
     return {
-      mode, f, other, answer: bigger, visualKind: "bar-compare",
-      options: [f, other, { n: f.n, d: other.d }, { n: other.n, d: f.d }],
-      _hint: q.hint || "",
+      mode: "compare", f, other, answer: f.n / f.d > other.n / other.d ? f : other,
+      visualKind: "bar-compare", options: [f, other], _hint: hint,
     };
+  }
+
+  // The equal fraction and three that are not: first those with the same number
+  // of parts, so counting the parts alone does not give it away.
+  function equalOptions(answer) {
+    const wrong = COMMON.filter((c) => !eq(c, answer));
+    const near = shuffle(wrong.filter((c) => c.d === answer.d)).slice(0, 2);
+    const rest = shuffle(wrong.filter((c) => !near.includes(c)));
+    return shuffle([answer, ...near, ...rest].slice(0, 4));
   }
 
   function generate(cfg = {}, qIndex = 0) {
@@ -63,64 +73,57 @@
     const mode = modes[qIndex % modes.length];
     const f = pick(COMMON);
 
-    if (mode === "name") {
+    // Grade 3 stays with halves, thirds, fourths, sixths and eighths.
+    if (mode === "equivalent") {
+      const [base, mult] = pick([[{ n: 1, d: 2 }, 2], [{ n: 1, d: 2 }, 3], [{ n: 1, d: 2 }, 4], [{ n: 1, d: 3 }, 2],
+        [{ n: 2, d: 3 }, 2], [{ n: 1, d: 4 }, 2], [{ n: 3, d: 4 }, 2]]);
+      const small = base, big = { n: base.n * mult, d: base.d * mult };
+      const [shown, equiv] = shuffle([small, big]);
+      return { mode, f: shown, answer: equiv, options: equalOptions(equiv), visualKind: "bar-compare", equiv,
+        _hint: shown === small ? `Cut each part in ${mult}. Now how many parts are shaded? How many parts in all?`
+          : `Join the parts in groups of ${mult}. How many groups are shaded? How many groups in all?` };
+    }
+
+    // … and compares fractions that share their top or their bottom number.
+    if (mode === "compare") {
+      const other = pick(COMMON.filter((c) => (c.n === f.n) !== (c.d === f.d)));
+      return compareProblem(f, other, f.d === other.d ? "The parts are the same size. Which bar has more parts shaded?"
+        : `Both have ${f.n} part${f.n === 1 ? "" : "s"} shaded. Which bar has bigger parts?`);
+    }
+
+    // "name", and anything unknown.
+    {
       const options = buildFractionOptions(f, [
         { n: (f.n % f.d) + 1, d: f.d },
         { n: f.n, d: f.d + 1 },
         pick(COMMON.filter((c) => !eq(c, f))),
       ]);
-      return { mode, f, answer: f, options, visualKind: "pie" };
+      return { mode: "name", f, answer: f, options, visualKind: "pie" };
     }
-
-    if (mode === "equivalent") {
-      const mult = pick([2, 3, 4]);
-      const equiv = { n: f.n * mult, d: f.d * mult };
-      const fakes = [
-        { n: f.n + 1, d: f.d * mult },
-        { n: f.n * mult, d: f.d * mult + 1 },
-        pick(COMMON.filter((c) => !eq(c, f))),
-      ];
-      const options = buildFractionOptions(equiv, fakes);
-      return { mode, f, answer: equiv, options, visualKind: "bar-compare", equiv };
-    }
-
-    let other;
-    do { other = pick(COMMON); } while (eq(other, f) || (f.n / f.d) === (other.n / other.d));
-    const bigger = (f.n / f.d) > (other.n / other.d) ? f : other;
-    return {
-      mode, f, other, answer: bigger, visualKind: "bar-compare",
-      options: [f, other, { n: f.n, d: other.d }, { n: other.n, d: f.d }],
-    };
   }
 
-  function renderPie(f, size = 140) {
-    const slices = [];
-    const cx = size / 2, cy = size / 2, r = size / 2 - 4;
-    const step = (2 * Math.PI) / f.d;
+  // A thick round cake seen from above: the top is a true circle, so every
+  // slice really is the same size. Thickness only shows below it.
+  function renderPie(f, size = 230) {
+    const K = window.MR.Solid, c = 100, r = 88, step = (2 * Math.PI) / f.d, slices = [];
     for (let i = 0; i < f.d; i++) {
-      const a0 = -Math.PI / 2 + i * step;
-      const a1 = a0 + step;
-      const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
-      const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
-      const large = step > Math.PI ? 1 : 0;
-      const fill = i < f.n ? "#ff7a93" : "#fff4d6";
-      slices.push(`<path d="M${cx} ${cy} L${x0} ${y0} A${r} ${r} 0 ${large} 1 ${x1} ${y1} Z" fill="${fill}" stroke="#3a2e5f" stroke-width="2"/>`);
+      const a0 = -Math.PI / 2 + i * step, a1 = a0 + step;
+      const p = (a) => `${K.n(c + r * Math.cos(a))} ${K.n(c + r * Math.sin(a))}`;
+      const d = f.d === 1 ? `M${c} ${c - r}a${r} ${r} 0 1 1 -.01 0Z` : `M${c} ${c}L${p(a0)}A${r} ${r} 0 ${step > Math.PI ? 1 : 0} 1 ${p(a1)}Z`;
+      slices.push(`<path d="${d}" fill="${i < f.n ? K.COL.coral : "#fff1cf"}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`);
     }
-    return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${slices.join("")}</svg>`;
+    return K.svg(200, 226, `${K.shadow(c, 208, 92, 14)}<circle cx="${c}" cy="${c + 13}" r="${r + 7}" fill="#b98a5b"/>
+      <circle cx="${c}" cy="${c}" r="${r + 7}" fill="${K.paint("face", "#e9b872")}"/>${slices.join("")}`,
+      `Circle cut into ${f.d} equal parts, ${f.n} shaded`, { max: size });
   }
 
-  function renderBar(f, color = "#ff7a93", width = 220, height = 28) {
-    const segW = width / f.d;
-    const segs = [];
-    for (let i = 0; i < f.d; i++) {
-      const fill = i < f.n ? color : "#fff4d6";
-      segs.push(`<rect x="${i * segW}" y="0" width="${segW}" height="${height}" fill="${fill}" stroke="#3a2e5f" stroke-width="2"/>`);
-    }
-    return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${segs.join("")}</svg>`;
+  function renderBar(f, color = "#ff7a93") {
+    const K = window.MR.Solid;
+    return K.svg(440, 100, K.fractionTray(16, 20, 402, 50, f.n, f.d, color), `Bar cut into ${f.d} equal parts, ${f.n} shaded`, { max: 440 });
   }
 
   function fracLabel(f) {
-    return `<span style="display:inline-flex;flex-direction:column;align-items:center;font-family:var(--font-display);font-weight:800;color:var(--c-berry);font-size:1.1rem;line-height:1">
+    return `<span style="display:inline-flex;flex-direction:column;align-items:center;font-family:var(--font-display);font-weight:700;color:var(--c-ink);font-size:1.7rem;line-height:1.1">
       <span style="border-bottom:3px solid currentColor;padding:0 6px">${f.n}</span>
       <span style="padding:0 6px">${f.d}</span>
     </span>`;
@@ -133,23 +136,9 @@
   }
 
   function renderVisual(p) {
-    if (p.mode === "name") {
-      return `<div style="display:flex;flex-direction:column;align-items:center;gap:12px">${renderPie(p.f)}</div>`;
-    }
-    if (p.mode === "equivalent") {
-      return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
-          <div style="display:flex;align-items:center;gap:14px">
-            ${fracLabel(p.f)}
-            ${renderBar(p.f, "#ff7a93")}
-          </div>
-        </div>`;
-    }
-    return `
-      <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
-        <div style="display:flex;align-items:center;gap:14px">${fracLabel(p.f)}${renderBar(p.f, "#ff7a93")}</div>
-        <div style="display:flex;align-items:center;gap:14px">${fracLabel(p.other)}${renderBar(p.other, "#7dd3fc")}</div>
-      </div>`;
+    if (p.mode === "name") return `<div class="fx-solo teach-viz teach-fraction">${renderPie(p.f)}</div>`;
+    const row = (f, color) => `<div class="fx-row">${fracLabel(f)}${renderBar(f, color)}</div>`;
+    return `<div class="fx-rows teach-viz teach-fraction">${row(p.f, "#ff7a93")}${p.mode === "equivalent" ? "" : row(p.other, "#7dd3fc")}</div>`;
   }
 
   function hintFor(p) {
@@ -160,7 +149,7 @@
   }
 
   function formatOption(opt) {
-    return `<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1">
+    return `<span role="img" aria-label="${opt.n}/${opt.d}" style="display:inline-flex;flex-direction:column;align-items:center;line-height:1">
       <span style="border-bottom:3px solid currentColor;padding:0 6px">${opt.n}</span>
       <span style="padding:0 6px">${opt.d}</span>
     </span>`;

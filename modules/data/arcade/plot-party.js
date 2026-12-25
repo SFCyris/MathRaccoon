@@ -7,8 +7,8 @@
     id: "arc-plot-party",
     moduleId: "data",
     title: "Plot Party",
-    description: "Click a number to stack an X. Build the line plot from the list.",
-    emoji: "📈",
+    description: "Tap a number to stack an X. Build the line plot from the list.",
+    emoji: "line-plot",
     accent: "#ff7a93",
     engine: "dragDrop",
     engineConfig: {

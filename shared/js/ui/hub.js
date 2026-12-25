@@ -1,5 +1,5 @@
 /*!
- * ui/hub.js — renders the hub (4 module tiles) and module home screens.
+ * ui/hub.js — renders the hub (one tile per book) and the book pages.
  */
 (function () {
   const { h } = window.MR.Viz;
@@ -19,8 +19,16 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  const Art = window.MR.Art;
+  const lastTab = {};   // book id → the tab that was open there
+  // <tag class="cls">html</tag> as a node — for trusted sprite markup.
+  function box(tag, cls, html) {
+    const el = h(tag, { class: cls });
+    el.innerHTML = html;
+    return el;
+  }
+
   function mount(node) {
-    const app = document.getElementById("app");
     const screen = document.getElementById("screen");
     screen.innerHTML = "";
     screen.appendChild(node);
@@ -40,25 +48,26 @@
 
     const greet = timeGreeting();
     const raccoonSvg = (window.MR.Raccoon && window.MR.Raccoon.render)
-      ? window.MR.Raccoon.render("wave", { size: 110 })
+      ? window.MR.Raccoon.render("wave", { size: 190 })
       : "🦝";
     const greetCard = h("div", { class: "hub-greet card" });
     greetCard.innerHTML = `
       <div class="greet-raccoon">${raccoonSvg}</div>
       <div class="greet-bubble">
-        ${greet.emoji} <strong>${greet.phrase}, <span class="greet-name">${escapeHtml(name)}</span>!</strong>
+        <h1 class="greet-title"><span aria-hidden="true">${Art.glyph(greet.emoji)}</span> ${greet.phrase}, <span class="greet-name">${escapeHtml(name)}</span>!</h1>
         I'm Math Raccoon. Pick a book and let's have fun learning together! 💜
       </div>`;
 
-    const children = [greetCard];
+    // Both daily cards share one row, so the books stay in view.
+    const daily = h("div", { class: "hub-daily" });
+    const children = [greetCard, daily];
 
     if (!S.hasSeenDailyToday() && !S.getSettings().calmMode) {
-      const d = S.getDaily();
-      const streak = d.streak || 0;
+      const streak = S.dailyStreak();
       const banner = h("div", { class: "daily-banner" });
       banner.innerHTML = `
         <div class="db-left">
-          <span class="db-icon mr-raccoon">🦝</span>
+          <span class="db-icon">${Art.img("raccoon-head")}</span>
           <div>
             <div class="db-title">Daily Raccoon Visit</div>
             <div class="db-sub">${streak >= 1
@@ -72,7 +81,7 @@
           window.MR.DailyVisit.show(() => renderHub());
         }
       };
-      children.push(banner);
+      daily.appendChild(banner);
     }
 
     // ---- Daily Challenge card ----
@@ -96,12 +105,12 @@
           : (done ? "First day on the board!" : "Start your streak today.");
         card.innerHTML = `
           <div class="dc-head">
-            <span class="dc-icon">🎯</span>
+            <span class="dc-icon">${Art.glyph("🎯")}</span>
             <div class="dc-title">Daily Challenge</div>
             <span class="dc-streak" title="Consecutive days">🔥 ${cStreak}</span>
           </div>
           <div class="dc-body">
-            <span class="dc-emoji">${game.emoji || "🎮"}</span>
+            <span class="dc-emoji">${Art.glyph(game.emoji || "🎮")}</span>
             <div>
               <div class="dc-game">${game.title}</div>
               <div class="dc-sub">${modTitle} · ${game.description || "Quick 5-question round"}</div>
@@ -114,16 +123,9 @@
           if (done) return;
           R.go(R.arcadeHash(game.moduleId, game.id));
         };
-        children.push(card);
+        daily.appendChild(card);
       }
     }
-
-    const header = h("div", { class: "hub-header card" }, [
-      h("h1", {}, T("hub.title")),
-      h("p", { style: "margin:6px 0 0;color:var(--c-ink-soft)" },
-        T("hub.subtitle", { name })),
-    ]);
-    children.push(header);
 
     function makeTile(m) {
       const prog = P.moduleProgress(m.id);
@@ -134,7 +136,7 @@
         style: `--tile-accent: ${m.accent}; --progress-color: ${m.accent};`,
         onclick: () => R.go(R.moduleHash(m.id)),
       }, [
-        h("div", { class: "tile-emoji" }, m.emoji),
+        box("div", "tile-emoji", Art.moduleIcon(m)),
         h("div", { class: "tile-title" }, m.title),
         h("div", { class: "tile-sub" }, m.subtitle || m.grade),
         isStub
@@ -150,8 +152,8 @@
     }
 
     const SECTION_META = {
-      math:    { title: "Math Raccoon",            emoji: "🦝", sub: "Numbers, shapes & measurement" },
-      reading: { title: "Reading Raccoon's Visit", emoji: "📚", sub: "Words, stories & meaning" },
+      math:    { title: "Math Raccoon",    art: "raccoon-happy",   sub: "Numbers, shapes & measurement" },
+      reading: { title: "Reading Raccoon", art: "raccoon-reading", sub: "Words, stories & meaning" },
     };
     const ORDER = ["math", "reading"];
 
@@ -164,12 +166,9 @@
     ORDER.forEach((key) => {
       const list = bySection[key];
       if (!list || !list.length) return;
-      const meta = SECTION_META[key] || { title: key, emoji: "", sub: "" };
-      // Mirror + grow the raccoon when this is the math section header.
-      // Other section emojis (📚 etc.) render normally.
-      const sectionEmojiClass = "hub-section-emoji" + (meta.emoji === "🦝" ? " mr-raccoon" : "");
+      const meta = SECTION_META[key];
       const heading = h("div", { class: "hub-section-heading" }, [
-        h("span", { class: sectionEmojiClass }, meta.emoji),
+        box("span", "hub-section-emoji", Art.img(meta.art)),
         h("div", { class: "hub-section-text" }, [
           h("h2", { class: "hub-section-title" }, meta.title),
           h("p",  { class: "hub-section-sub" },  meta.sub),
@@ -221,7 +220,9 @@
     const acc  = prog.bestRoundPct ? Math.round(prog.bestRoundPct * 100) : 0;
     const accent = item.accent || fallbackAccent;
 
-    const badge = done ? "✨ Done" : (unlocked ? "Play!" : "🔒 Locked");
+    // What opens a closed chapter or game: the one before it, by name.
+    const before = unlocked ? null : kind === "arcade" ? window.MR.Progress.gameGate(item) : C.getChapter(item.requires);
+    const badge = done ? "✨ Done" : unlocked ? "Play!" : before ? `🔒 First: ${interp(cleanChapterTitle(before.title))}` : "🔒 Locked";
     const statusCls = done ? "done" : (unlocked ? "open" : "locked");
     const chipLabel = kind === "arcade"
       ? "Arcade"
@@ -236,7 +237,7 @@
 
     const children = [
       h("div", { class: "story-chip" }, chipLabel),
-      h("span", { class: "story-emoji" }, item.emoji || (kind === "arcade" ? "🎮" : "📖")),
+      box("span", "story-emoji", Art.glyph(item.emoji || (kind === "arcade" ? "🎮" : "📖"), "", moduleId)),
       h("div", { class: "story-title" }, displayTitle),
       desc ? h("div", { class: "story-desc" }, desc) : h("div", { class: "story-desc" }, ""),
       h("div", { class: "story-meta" }, [
@@ -255,7 +256,7 @@
 
   function renderModule({ moduleId }) {
     const m = C.getModule(moduleId);
-    if (!m) { R.go(R.hubHash()); return; }
+    if (!m) { R.redirect(R.hubHash()); return; }
 
     const back = h("button", { class: "hero-back", onclick: () => R.go(R.hubHash()) }, [
       h("span", { class: "hero-back-arrow", "aria-hidden": "true" }, "←"),
@@ -264,7 +265,7 @@
 
     const badge = h("div", { class: "hero-badge", "aria-hidden": "true" }, [
       h("span", { class: "hero-badge-glow" }),
-      h("span", { class: "hero-emoji" }, m.emoji),
+      box("span", "hero-emoji", Art.moduleIcon(m)),
       h("span", { class: "hero-spark spark-1" }, "✦"),
       h("span", { class: "hero-spark spark-2" }, "✧"),
       h("span", { class: "hero-spark spark-3" }, "✦"),
@@ -298,11 +299,20 @@
     ]);
 
     // ---- Build tab panes ----
-    const games = C.gamesForModule(moduleId);
+    const isReading = m.section === "reading";
+    // Games a parent has switched off are not shown at all.
+    const games = C.gamesForModule(moduleId).filter((g) => S.isGameEnabled(g.id));
     const chapters = C.chaptersForModule(moduleId);
     const ops = C.opsForModule(moduleId);
 
     function renderArcadePane() {
+      if (!games.length && C.gamesForModule(moduleId).length) {
+        return h("div", { class: "learn-empty" }, [
+          h("div", { class: "learn-emoji" }, "🎮"),
+          h("h2", { class: "learn-title" }, "The games are switched off"),
+          h("p", { class: "learn-sub" }, "A grown-up can switch them on again. The stories and lessons are open."),
+        ]);
+      }
       if (!games.length) {
         return h("div", { class: "learn-empty" }, [
           h("div", { class: "learn-emoji" }, "🎮"),
@@ -315,7 +325,7 @@
       );
       return h("div", { class: "pane-section" }, [
         h("p", { class: "pane-hint" },
-          "Warm up with quick rounds — no story, just math."),
+          "Quick rounds. Pick a game."),
         h("section", { class: "story-map" }, nodes),
       ]);
     }
@@ -332,8 +342,9 @@
         renderStoryNode({ moduleId, item: c, kind: "chapter", fallbackAccent: m.accent })
       );
       return h("div", { class: "pane-section" }, [
+        h("h2", { class: "pane-story" }, `${m.story || m.title}: ${chapters.length} chapters`),
         h("p", { class: "pane-hint" },
-          "Step into the story — each chapter unlocks at 75% accuracy."),
+          "Step into the story. Get 3 out of every 4 right to open the next chapter."),
         h("section", { class: "story-map" }, nodes),
       ]);
     }
@@ -347,11 +358,7 @@
         ]);
       }
 
-      let completed = [];
-      try {
-        const raw = localStorage.getItem("mathRaccoon::v2:teach");
-        completed = raw ? (JSON.parse(raw).completed || []) : [];
-      } catch (e) { completed = []; }
+      const completed = S.getLessonsTried();
 
       const cards = ops.map((op) => {
         const accent = op.accent || m.accent;
@@ -370,7 +377,7 @@
           style: `--card-accent:${accent};`,
           onclick: () => R.go(R.teachHash(moduleId, op.id)),
         }, [
-          h("span", { class: "teach-op-emoji" }, op.emoji || "🎓"),
+          box("span", "teach-op-emoji", Art.glyph(op.emoji || "🎓")),
           h("h3", { class: "teach-op-title" }, op.label),
           h("p", { class: "teach-op-tagline" }, op.tagline || ""),
           h("div", { class: "teach-op-meta" }, [
@@ -382,7 +389,7 @@
 
       return h("div", { class: "pane-section teach-home-pane" }, [
         h("p", { class: "pane-hint" },
-          "No scores, no timer — just Math Raccoon walking you through different ways to think about math. Pick a topic to explore."),
+          `No scores, no timer. ${isReading ? "Reading Raccoon shows you how words and stories work." : "Math Raccoon shows you different ways to think about math."} Pick a topic to explore.`),
         h("div", { class: "teach-op-grid" }, cards),
         h("p", { class: "teach-footnote" },
           "💜 Every path is the right path. Try any way — the one that clicks is the right one for you."),
@@ -395,25 +402,29 @@
       { key: "learn",     emoji: "📚", label: T("module.tab.learn"),  render: renderLearnPane     },
     ];
 
-    // Default tab: arcade if present, otherwise adventure, otherwise learn
-    let activeKey = games.length ? "arcade" : (chapters.length ? "adventure" : "learn");
+    // The tab the child was on last time. At first: arcade if there is one,
+    // otherwise adventure, otherwise learn.
+    let activeKey = lastTab[moduleId] || (games.length ? "arcade" : (chapters.length ? "adventure" : "learn"));
 
-    const paneMount = h("div", { class: "module-pane" });
+    const paneMount = h("div", { class: "module-pane", role: "tabpanel" });
 
     function tabBtn(def) {
       return h("button", {
         class: "module-tab" + (def.key === activeKey ? " active" : ""),
+        role: "tab",
+        "aria-selected": String(def.key === activeKey),
         onclick: () => {
           if (activeKey === def.key) return;
-          activeKey = def.key;
+          activeKey = lastTab[moduleId] = def.key;
           paneMount.innerHTML = "";
           paneMount.appendChild(def.render());
           Array.from(tabsRow.children).forEach((b, i) => {
             b.classList.toggle("active", tabDefs[i].key === activeKey);
+            b.setAttribute("aria-selected", String(tabDefs[i].key === activeKey));
           });
         },
       }, [
-        h("span", { class: "tab-emoji", "aria-hidden": "true" }, def.emoji),
+        box("span", "tab-emoji", Art.glyph(def.emoji)),
         h("span", {}, def.label),
       ]);
     }
@@ -435,7 +446,25 @@
       return;
     }
 
-    mount(h("div", { class: "screen" }, [header, tabsWrap, paneMount]));
+    // The other books, so that a story in another book is not taken for lost.
+    const others = C.allModules().filter((o) => o.id !== moduleId);
+    const more = h("nav", { class: "more-books", "aria-label": "More books" }, [
+      h("h2", { class: "more-books-title" }, "More books"),
+      h("div", { class: "more-books-row" }, others.map((o) => h("button", {
+        class: "more-book",
+        style: `--card-accent:${o.accent};`,
+        // From chapters to chapters, from games to games.
+        onclick: () => { lastTab[o.id] = activeKey; R.go(R.moduleHash(o.id)); },
+      }, [
+        box("span", "more-book-icon", Art.moduleIcon(o)),
+        h("span", { class: "more-book-text" }, [
+          h("b", {}, o.title),
+          h("span", {}, `${C.chaptersForModule(o.id).length} chapters`),
+        ]),
+      ]))),
+    ]);
+
+    mount(h("div", { class: "screen" }, [header, tabsWrap, paneMount, more]));
   }
 
   window.MR = window.MR || {};

@@ -9,7 +9,7 @@
  *     "kind":    "categorize",
  *     "prompt":  "Which unit fits each thing?",
  *     "buckets": [ { "id": "g", "label": "Grams (g)" }, ... ],
- *     "tokens":  [ { "text": "paper clip", "bucket": "g" }, ... ],
+ *     "tokens":  [ { "icon": "📎", "text": "paper clip", "bucket": "g" }, ... ],
  *     "hint":    "Heavy things → kg, light things → g."
  *   }
  *
@@ -23,18 +23,18 @@ MR.Pools.register({
     { "kind": "categorize",
       "prompt": "Pick the right WEIGHT unit for each thing.",
       "buckets": [
-        { "id": "g",  "label": "⚖️ Grams (tiny)"      },
-        { "id": "kg", "label": "🏋️ Kilograms (big)"   }
+        { "id": "g",  "label": "⚖️ Grams (light)"     },
+        { "id": "kg", "label": "🏋️ Kilograms (heavy)" }
       ],
       "tokens": [
-        { "text": "paperclip",     "bucket": "g"  },
-        { "text": "watermelon",    "bucket": "kg" },
-        { "text": "feather",       "bucket": "g"  },
-        { "text": "bag of apples", "bucket": "kg" },
-        { "text": "grain of rice", "bucket": "g"  },
-        { "text": "backpack",      "bucket": "kg" }
+        { "icon": "📎", "text": "paper clip",    "bucket": "g"  },
+        { "icon": "🍉", "text": "watermelon",    "bucket": "kg" },
+        { "icon": "🪶", "text": "feather",       "bucket": "g"  },
+        { "icon": "🍎", "text": "bag of apples", "bucket": "kg" },
+        { "icon": "🌾", "text": "grain of rice", "bucket": "g"  },
+        { "icon": "🎒", "text": "full backpack",      "bucket": "kg" }
       ],
-      "hint": "Tiny → g. Big heavy thing → kg." },
+      "hint": "Light → g. Heavy → kg." },
 
     { "kind": "categorize",
       "prompt": "Pick the right LENGTH unit.",
@@ -44,12 +44,12 @@ MR.Pools.register({
         { "id": "km", "label": "🏞️ Kilometers"   }
       ],
       "tokens": [
-        { "text": "pencil",        "bucket": "cm" },
-        { "text": "your height",   "bucket": "m"  },
-        { "text": "a marathon",    "bucket": "km" },
-        { "text": "ladybug",       "bucket": "cm" },
-        { "text": "classroom",     "bucket": "m"  },
-        { "text": "airport runway","bucket": "km" }
+        { "icon": "✏️", "text": "pencil",        "bucket": "cm" },
+        { "icon": "⚽", "text": "soccer field",  "bucket": "m"  },
+        { "icon": "🏃", "text": "a marathon run",    "bucket": "km" },
+        { "icon": "🐞", "text": "ladybug",       "bucket": "cm" },
+        { "icon": "🏫", "text": "classroom",     "bucket": "m"  },
+        { "icon": "🚌", "text": "trip to the next town","bucket": "km" }
       ],
       "hint": "Small things in cm, rooms in m, long distances in km." },
 
@@ -60,17 +60,18 @@ MR.Pools.register({
         { "id": "L",  "label": "🪣 Liters"       }
       ],
       "tokens": [
-        { "text": "one raindrop",    "bucket": "mL" },
-        { "text": "bathtub of water","bucket": "L"  },
-        { "text": "spoon of syrup",  "bucket": "mL" },
-        { "text": "water bottle",    "bucket": "L"  },
-        { "text": "eye drop",        "bucket": "mL" },
-        { "text": "swimming pool",   "bucket": "L"  }
+        { "icon": "💧", "text": "one raindrop",    "bucket": "mL" },
+        { "icon": "🛁", "text": "bathtub of water","bucket": "L"  },
+        { "icon": "🥄", "text": "spoon of syrup",  "bucket": "mL" },
+        { "icon": "🪣", "text": "big bucket of water","bucket": "L"  },
+        { "icon": "👁️", "text": "eye drop",        "bucket": "mL" },
+        { "icon": "🏊", "text": "swimming pool",   "bucket": "L"  }
       ],
-      "hint": "A tiny drop = mL. A jug or more = L." },
+      "hint": "A few drops or a spoonful: mL. A bucket or more: L." },
 
     { "kind": "categorize",
-      "prompt": "Match each amount to its equivalent.",
+      "prompt": "Put each amount in the box with the same amount.",
+      "fact": "1 kg = 1000 g. 1 m = 100 cm. 1 L = 1000 mL.",
       "buckets": [
         { "id": "1kg",  "label": "= 1 kg"   },
         { "id": "1m",   "label": "= 1 m"    },
@@ -80,14 +81,15 @@ MR.Pools.register({
         { "text": "1000 g",    "bucket": "1kg" },
         { "text": "100 cm",    "bucket": "1m"  },
         { "text": "1000 mL",   "bucket": "1L"  },
-        { "text": "10 hg (hectograms)", "bucket": "1kg" },
-        { "text": "1000 mm",   "bucket": "1m"  },
-        { "text": "4 glasses × 250 mL", "bucket": "1L" }
+        { "text": "500 g + 500 g", "bucket": "1kg" },
+        { "text": "50 cm + 50 cm", "bucket": "1m" },
+        { "text": "500 mL + 500 mL", "bucket": "1L" }
       ],
-      "hint": "1 kg = 1000 g. 1 m = 100 cm. 1 L = 1000 mL." },
+      "hint": "Is there a plus sign? Then add the two numbers first." },
 
     { "kind": "categorize",
-      "prompt": "Match each TIME amount to its equal amount.",
+      "prompt": "Put each time in the box with the same time.",
+      "fact": "1 hour = 60 minutes. 1 day = 24 hours. 1 week = 7 days.",
       "buckets": [
         { "id": "1hr",  "label": "= 1 hour"   },
         { "id": "1day", "label": "= 1 day"    },
@@ -97,14 +99,15 @@ MR.Pools.register({
         { "text": "60 minutes",  "bucket": "1hr"  },
         { "text": "24 hours",    "bucket": "1day" },
         { "text": "7 days",      "bucket": "1wk"  },
-        { "text": "3600 seconds","bucket": "1hr"  },
-        { "text": "1440 minutes","bucket": "1day" },
-        { "text": "168 hours",   "bucket": "1wk"  }
+        { "text": "30 min + 30 min","bucket": "1hr"  },
+        { "text": "12 hours + 12 hours","bucket": "1day" },
+        { "text": "4 days + 3 days",   "bucket": "1wk"  }
       ],
-      "hint": "1 hr = 60 min = 3600 s. 1 day = 24 hr. 1 wk = 7 days." },
+      "hint": "Is there a plus sign? Then add the two numbers first." },
 
     { "kind": "categorize",
-      "prompt": "Sort BIG vs. SMALL units in each family.",
+      "prompt": "Look at kilometer and meter. Which one is bigger? Do the same with the other pairs.",
+      "fact": "1 kilometer = 1000 meters. 1 kilogram = 1000 grams. 1 liter = 1000 milliliters.",
       "buckets": [
         { "id": "big",   "label": "🔼 Bigger unit"   },
         { "id": "small", "label": "🔽 Smaller unit"  }
@@ -117,10 +120,11 @@ MR.Pools.register({
         { "text": "liter",      "bucket": "big"   },
         { "text": "milliliter", "bucket": "small" }
       ],
-      "hint": "'Kilo-' means 1000 big. 'Milli-' means 1000 small." },
+      "hint": "One of the bigger things is made of 1000 of the smaller things." },
 
     { "kind": "categorize",
-      "prompt": "Match each amount to its VALUE in grams.",
+      "prompt": "How many grams is each one? Put it in the right box.",
+      "fact": "1 kg = 1000 g.",
       "buckets": [
         { "id": "1000", "label": "= 1000 g"  },
         { "id": "2000", "label": "= 2000 g"  },
@@ -134,10 +138,11 @@ MR.Pools.register({
         { "text": "half of 10 kg",  "bucket": "5000" },
         { "text": "two 500 g blocks","bucket": "1000" }
       ],
-      "hint": "Multiply kg × 1000 to get grams." },
+      "hint": "Start with 2 kg. That is 1000 g and 1000 g." },
 
     { "kind": "categorize",
-      "prompt": "Match to the right LENGTH value in cm.",
+      "prompt": "How many centimeters is each one? Put it in the right box.",
+      "fact": "1 m = 100 cm.",
       "buckets": [
         { "id": "100", "label": "= 100 cm" },
         { "id": "200", "label": "= 200 cm" },
@@ -148,13 +153,14 @@ MR.Pools.register({
         { "text": "2 m",       "bucket": "200" },
         { "text": "3 m",       "bucket": "300" },
         { "text": "half of 6 m","bucket": "300" },
-        { "text": "two tape measures of 1 m","bucket": "200" },
-        { "text": "1000 mm",   "bucket": "100" }
+        { "text": "1 m + 1 m","bucket": "200" },
+        { "text": "50 cm + 50 cm", "bucket": "100" }
       ],
-      "hint": "1 m = 100 cm = 1000 mm." },
+      "hint": "Start with 2 m. That is 100 cm and 100 cm." },
 
     { "kind": "categorize",
-      "prompt": "Match each amount to its equivalent MINUTES.",
+      "prompt": "How many minutes is each one? Put it in the right box.",
+      "fact": "1 hour = 60 minutes.",
       "buckets": [
         { "id": "60",  "label": "= 60 min"  },
         { "id": "120", "label": "= 120 min" },
@@ -164,19 +170,19 @@ MR.Pools.register({
         { "text": "1 hour",      "bucket": "60"  },
         { "text": "2 hours",     "bucket": "120" },
         { "text": "3 hours",     "bucket": "180" },
-        { "text": "half of 6 hr","bucket": "180" },
-        { "text": "30 + 30 min", "bucket": "60"  },
+        { "text": "half of 6 hours","bucket": "180" },
+        { "text": "30 min + 30 min", "bucket": "60"  },
         { "text": "2 × 60 min",  "bucket": "120" }
       ],
-      "hint": "1 hr = 60 min. Multiply or add to match." },
+      "hint": "Start with 2 hours. That is 60 minutes and 60 minutes." },
 
     { "kind": "categorize",
       "prompt": "Which family does each unit belong to?",
       "buckets": [
-        { "id": "length", "label": "📏 Length"  },
-        { "id": "mass",   "label": "⚖️ Mass"     },
-        { "id": "vol",    "label": "💧 Volume"   },
-        { "id": "time",   "label": "⏰ Time"     }
+        { "id": "length", "label": "📏 Length (how long or far)"  },
+        { "id": "mass",   "label": "⚖️ Mass (how heavy)"     },
+        { "id": "vol",    "label": "💧 Volume (how much liquid)"   },
+        { "id": "time",   "label": "⏰ Time (clock)"     }
       ],
       "tokens": [
         { "text": "centimeter", "bucket": "length" },
@@ -190,6 +196,7 @@ MR.Pools.register({
 
     { "kind": "categorize",
       "prompt": "Is each amount MORE or LESS than 1 kilogram?",
+      "fact": "1 kg = 1000 g.",
       "buckets": [
         { "id": "more", "label": "🔼 More than 1 kg" },
         { "id": "less", "label": "🔽 Less than 1 kg" }
@@ -202,10 +209,11 @@ MR.Pools.register({
         { "text": "2000 g",     "bucket": "more" },
         { "text": "250 g",      "bucket": "less" }
       ],
-      "hint": "1 kg = 1000 g. Compare grams to 1000." },
+      "hint": "Which cards have more than 1000 g?" },
 
     { "kind": "categorize",
       "prompt": "Is each amount MORE or LESS than 1 liter?",
+      "fact": "1 L = 1000 mL.",
       "buckets": [
         { "id": "more", "label": "🔼 More than 1 L" },
         { "id": "less", "label": "🔽 Less than 1 L" }
@@ -218,6 +226,6 @@ MR.Pools.register({
         { "text": "2 L",        "bucket": "more" },
         { "text": "500 mL",     "bucket": "less" }
       ],
-      "hint": "1 L = 1000 mL. Compare to 1000 mL." }
+      "hint": "Which cards have more than 1000 mL?" }
   ]
 });

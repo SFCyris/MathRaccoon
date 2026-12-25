@@ -1,11 +1,10 @@
 /*!
- * ui/dailyVisit.js — once-per-day raccoon hello on hub load.
- * Shows a streak chip and offers ONE quick question pulled from a random engine.
- * Skipped when Calm mode is on, or when today's visit is already stamped.
+ * ui/dailyVisit.js — the "Daily Raccoon Visit": a small window with a streak chip
+ * and ONE quick question from a random engine. It opens only when the child
+ * presses Start on the home page, never by itself.
  *
  * Usage:
- *   MR.DailyVisit.maybeShow()    // call after hub renders
- *   MR.DailyVisit.forceShow()    // debug: bypass the once-a-day guard
+ *   MR.DailyVisit.show(onClose)   // onClose runs if the child is still on the home page
  */
 (function () {
   const S = window.MR.Storage;
@@ -60,7 +59,7 @@
       return `
         <div class="problem-equation">
           <span class="num">${p.a}</span>
-          <span class="op">${engine.op || p.op || "+"}</span>
+          <span class="op">${(engine.op || p.op || "+").replace("-", "−")}</span>
           <span class="num">${p.b}</span>
           <span class="eq">=</span>
           <span class="blank">?</span>
@@ -72,21 +71,29 @@
     return `<div class="problem-equation"><span class="blank">?</span></div>`;
   }
 
+  // Closing twice (Escape while the window already fades) must run onClose once.
   function dismiss(el, onClose) {
+    if (el.classList.contains("leaving")) return;
     el.classList.add("leaving");
+    window.MR.Audio.stopLine();
     setTimeout(() => {
+      if (!el.open) return;   // another page took over meanwhile
+      el.close();
       el.remove();
-      if (typeof onClose === "function") onClose();
+      if (typeof onClose !== "function") return;
+      onClose();
+      // The home page was built anew: its heading takes the keyboard focus.
+      const title = document.querySelector("#screen h1, #screen h2");
+      if (title && document.activeElement === document.body) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
     }, 280);
   }
 
-  function buildModal({ onAnswered, onClose }) {
-    const d = S.getDaily();
-    const streak = d.streak || 0;
+  function buildModal({ onClose }) {
+    const streak = S.dailyStreak();
     const name = playerName();
 
     const raccoonSvg = (window.MR.Raccoon && window.MR.Raccoon.render)
-      ? window.MR.Raccoon.render("cheer", { size: 110 })
+      ? window.MR.Raccoon.render("cheer", { size: 180 })
       : "🦝";
 
     const safeName = escapeHtml(name);
@@ -94,20 +101,23 @@
       ? `${streak}-day streak, ${safeName}! 🔥`
       : `Hi, ${safeName}! Nice to see you.`;
 
-    const overlay = document.createElement("div");
+    // A real dialog: the page behind it can not be reached, Escape closes it,
+    // and the focus goes back to where it was.
+    const overlay = document.createElement("dialog");
     overlay.className = "daily-overlay";
+    overlay.setAttribute("aria-labelledby", "daily-title");
     overlay.innerHTML = `
       <div class="daily-card">
-        <button class="daily-close" aria-label="Close">×</button>
+        <button type="button" class="daily-close" aria-label="Close">×</button>
         <div class="daily-raccoon">${raccoonSvg}</div>
-        <div class="daily-streak-chip">🔥 <strong>${streak || 1}</strong>${streak === 1 ? " day" : " days"}</div>
-        <h2 class="daily-title">${greet}</h2>
+        <div class="daily-streak-chip">🔥 <strong>${streak || 1}</strong>${(streak || 1) === 1 ? " day" : " days"}</div>
+        <h2 class="daily-title" id="daily-title">${greet}</h2>
         <p class="daily-sub">Want to try one quick question?</p>
         <div class="daily-actions">
           <button class="btn btn-primary" data-act="yes">Yes, one question!</button>
           <button class="btn btn-ghost"   data-act="later">Maybe later</button>
         </div>
-        <div class="daily-slot"></div>
+        <div class="daily-slot" tabindex="-1"></div>
       </div>`;
 
     const closeBtn = overlay.querySelector(".daily-close");
@@ -120,6 +130,8 @@
     closeBtn.onclick = () => { S.markDailyVisit(); dismiss(overlay, onClose); };
     // Maybe later leaves the visit open — banner stays, no re-render needed.
     laterBtn.onclick = () => dismiss(overlay);
+    let answered = false;   // then the visit is over, however the window is closed
+    overlay.addEventListener("cancel", (e) => { e.preventDefault(); dismiss(overlay, answered ? onClose : null); });
 
     yesBtn.onclick = () => {
       const pick = pickProblem();
@@ -135,7 +147,9 @@
         ${formatEquation(engine, p)}
         ${visualHtml}
         <div class="daily-options"></div>
-        <div class="daily-feedback"></div>`;
+        <div class="daily-feedback" role="status"></div>`;
+      slot.focus({ preventScroll: true });
+      window.MR.Audio.speak(slot.querySelector(".problem-equation"));
 
       const opts = slot.querySelector(".daily-options");
       const fb = slot.querySelector(".daily-feedback");
@@ -150,7 +164,7 @@
           const isEq = engine.optionsEqual
             ? engine.optionsEqual(chosen, p.answer, p)
             : chosen === p.answer;
-          opts.querySelectorAll(".answer-btn").forEach((b) => b.classList.add("disabled"));
+          opts.querySelectorAll(".answer-btn").forEach((b) => { b.classList.add("disabled"); b.disabled = true; });
           if (isEq) {
             btn.classList.add("correct");
             fb.className = "daily-feedback happy";
@@ -158,16 +172,25 @@
           } else {
             btn.classList.add("wrong");
             opts.querySelectorAll(".answer-btn").forEach((b) => {
-              if (b.__opt === p.answer) b.classList.add("correct");
+              if (engine.optionsEqual ? engine.optionsEqual(b.__opt, p.answer, p) : b.__opt === p.answer) b.classList.add("correct");
             });
             fb.className = "daily-feedback oops";
-            const ans = engine.formatOption ? engine.formatOption(p.answer, p) : String(p.answer);
-            fb.textContent = `Almost — the answer is ${ans}. See you tomorrow!`;
+            fb.innerHTML = `Not quite. The answer is ${window.MR.Runner.answerSentence(engine, p)} See you tomorrow! `;
           }
+          window.MR.Audio.speak(fb);
+          answered = true;
           S.markDailyVisit();
           S.recordDailyAnswer(isEq);
-          if (onAnswered) onAnswered(isEq);
-          setTimeout(() => dismiss(overlay, onClose), 1800);
+          // A right answer closes by itself. After a wrong one the child needs
+          // time to look, so it waits for "Got it", as in the games.
+          if (isEq) { setTimeout(() => dismiss(overlay, onClose), 1800); return; }
+          const ok = document.createElement("button");
+          ok.type = "button";
+          ok.className = "feedback-continue";
+          ok.textContent = "Got it →";
+          ok.onclick = () => dismiss(overlay, onClose);
+          fb.append(ok);
+          ok.focus();
         };
         opts.appendChild(btn);
       });
@@ -176,26 +199,15 @@
     return overlay;
   }
 
-  function maybeShow(onClose) {
-    try {
-      if (!S || S.hasSeenDailyToday()) return;
-      const s = S.getSettings();
-      if (s && s.calmMode) return; // respect Calm mode — stays opt-in
-      show(onClose);
-    } catch (e) { /* never crash the hub */ }
-  }
-
   function show(onClose) {
-    const modal = buildModal({ onAnswered: () => {}, onClose });
+    const modal = buildModal({ onClose });
     document.body.appendChild(modal);
-  }
-
-  // Debug helper — bypasses once-a-day guard + Calm mode.
-  function forceShow(onClose) {
-    const modal = buildModal({ onAnswered: () => {}, onClose });
-    document.body.appendChild(modal);
+    modal.showModal();
+    modal.querySelector('[data-act="yes"]').focus();
+    // The browser's Back button leaves the home page: router.js closes this window.
+    modal.addEventListener("close", () => modal.remove());
   }
 
   window.MR = window.MR || {};
-  window.MR.DailyVisit = { maybeShow, show, forceShow };
+  window.MR.DailyVisit = { show };
 })();

@@ -10,7 +10,7 @@
     order: 5,
     title: "Ch. 5 — The Plot Lab",
     description: "Lark the lark measures every acorn. Stack the X's, solve the mystery.",
-    emoji: "📈",
+    emoji: "line-plot",
     accent: "#ff7a93",
     requires: "ch-dat-04-survey-summit",
     narrative: {
@@ -22,22 +22,15 @@
         { speaker: "narrator", text: "A scroll unfurls, painted with a number line and towers of X's." },
       ],
       outro: [
-        { speaker: "lark",     text: "Tallest stack at 4 inches! That's the most common size — and you spotted it." },
+        { speaker: "lark",     text: "Look at the tall stacks! They show the lengths I found most often." },
         { speaker: "raccoon",  text: "Line plots turn a pile of measurements into a story you can see." },
         { speaker: "lark",     text: "Come back any time, {NAME}. The Plot Lab always has measurements to sort." },
         { speaker: "narrator", text: "Lark pins your scroll to the wall — your first plot, framed like a prize." },
       ],
     },
-    engine: "mixed",
-    engineConfig: {
-      problemsPerRound: 8,
-      engines: ["arithmetic", "wordProblem"],
-      arithmeticOps: ["+", "-"],
-      engineConfigs: {
-        arithmetic:  { digits: 2, regroup: false },
-        wordProblem: { topics: ["compare", "equal-groups"] },
-      },
-    },
+    engine: "dragDrop",
+    engineConfig: { poolId: "dat-arcade-plot-party", problemsPerRound: 5 },
+    learnOp: "dat-op-line-plot",
     rewards: { critterOnPass: null, journalEntry: "dat-ch-05" },
   });
 })();

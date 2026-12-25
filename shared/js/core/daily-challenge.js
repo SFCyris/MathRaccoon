@@ -3,9 +3,9 @@
  * calendar day and tracks a "challenge streak" separate from the hub-
  * visit streak already recorded in storage.js.
  *
- * The game of the day is deterministic from today's date, so every
- * device sees the same challenge — you're sharing it with Math Raccoon,
- * not dicing a random-number generator.
+ * The game of the day follows from today's date and the games that are open
+ * for this child: no dice, so a reload does not change it. Two devices show
+ * the same game only when the same games are open on both.
  *
  * Storage key: `mathRaccoon::v2:dailyChallenge`
  *   { lastDate: "YYYY-M-D",    // last time we refreshed
@@ -24,9 +24,8 @@
   function C()     { return window.MR && window.MR.Content; }
   function Router(){ return window.MR && window.MR.Router; }
 
-  // Curated pool of 3rd-grade-appropriate arcade games. Missing ids
-  // (unregistered games) are filtered out at pick time so the daily
-  // challenge never lands on a game that doesn't exist.
+  // Arcade games that make a good daily challenge. Ids that do not exist,
+  // and games that are switched off or still locked, are skipped at pick time.
   const CHALLENGE_GAMES = [
     "arc-bubble-blocks",
     "arc-treasure-trail",
@@ -45,22 +44,8 @@
     "arc-bar-burst",
   ];
 
-  const KEY = "mathRaccoon::v2:dailyChallenge";
-
-  function getState() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      return raw ? JSON.parse(raw) : defaults();
-    } catch (e) {
-      return defaults();
-    }
-  }
-  function saveState(s) {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
-  }
-  function defaults() {
-    return { lastDate: null, streak: 0, todayId: null, todayDone: false };
-  }
+  const getState = () => window.MR.Storage.getChallenge();
+  const saveState = (s) => window.MR.Storage.setChallenge(s);
 
   function dateKey(d) {
     return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -75,9 +60,10 @@
     return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   }
 
+  const playable = (id) => !!id && !!C() && window.MR.Progress.gameUnlocked(id);
+
   function pickGameId() {
-    const content = C();
-    const available = CHALLENGE_GAMES.filter((id) => content && content.getGame && content.getGame(id));
+    const available = CHALLENGE_GAMES.filter(playable);
     if (!available.length) return null;
     return available[todaySeed() % available.length];
   }
@@ -89,20 +75,17 @@
     const s = getState();
     const k = todayKey();
     if (s.lastDate === k) {
-      // Same day — keep as-is (todayId pinned once set today)
-      if (!s.todayId) {
-        const id = pickGameId();
-        if (id) {
-          s.todayId = id;
-          saveState(s);
-        }
+      // Same day: keep today's game, unless a parent has just switched it off.
+      if (!s.todayDone && !playable(s.todayId)) {
+        const id = pickGameId();   // null when every game of the list is off
+        if (id !== s.todayId) { s.todayId = id; saveState(s); }
       }
       return s;
     }
     // New day → pick fresh challenge.
-    // Keep the existing streak IFF the last completed day was yesterday.
-    // Otherwise, the streak is broken (back to 0 until they finish today).
-    const nextStreak = (s.lastDate === yesterdayKey()) ? (s.streak || 0) : 0;
+    // Keep the streak only if yesterday's challenge was finished. Just opening
+    // the page yesterday is not enough.
+    const nextStreak = (s.lastDate === yesterdayKey() && s.todayDone) ? s.streak : 0;
     const next = {
       lastDate: k,
       streak: nextStreak,
@@ -130,7 +113,7 @@
   }
 
   function streak() {
-    return refresh().streak || 0;
+    return refresh().streak;
   }
 
   // Called by the runner when a round finishes. Only counts as completion
@@ -141,7 +124,7 @@
     if (s.todayDone) return;
     if (!s.todayId || s.todayId !== gameId) return;
     s.todayDone = true;
-    s.streak = (s.streak || 0) + 1;
+    s.streak += 1;
     s.lastDate = todayKey();
     saveState(s);
     if (window.MR.Rewards && window.MR.Rewards.toast) {

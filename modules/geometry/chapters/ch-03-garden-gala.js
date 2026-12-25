@@ -26,11 +26,10 @@
     engine: "mixed",
     engineConfig: {
       problemsPerRound: 8,
-      engines: ["arithmetic"],
-      arithmeticOps: ["+", "×"],
-      engineConfigs: {
-        arithmetic: { digits: 2, regroup: false, minFactor: 2, maxFactor: 10 },
-      },
+      sources: [
+        { engine: "wordProblem", poolId: "geo-arcade-fence-frenzy", learnOp: "geo-op-perimeter" },
+        { engine: "wordProblem", topics: ["area"], learnOp: "geo-op-area" },
+      ],
     },
     rewards: { critterOnPass: null, journalEntry: "geo-ch-03" },
   });
