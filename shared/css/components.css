@@ -37,7 +37,6 @@
   align-items: center;
   justify-content: center;
 }
-.greet-raccoon svg { width: 110px; height: 110px; display: block; }
 .greet-bubble {
   position: relative;
   background: linear-gradient(135deg, #fff4d6 0%, #ffe8f0 100%);
@@ -295,25 +294,6 @@
   transition: width var(--anim-mid) ease;
 }
 
-/* ---------- Chapter / game list rows (used by teaching ops) ---------- */
-.row-list { display: grid; gap: 10px; }
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: white;
-  border-radius: var(--radius-md);
-  padding: 14px 18px;
-  box-shadow: var(--shadow-soft);
-  transition: transform var(--anim-fast) ease;
-}
-.row:hover  { transform: translateY(-2px); }
-.row .row-emoji { font-size: 1.6rem; }
-.row .row-title { font-weight: 700; }
-.row .row-sub   { color: var(--c-ink-soft); font-size: 0.9rem; }
-.row.locked { opacity: 0.55; }
-.row.locked .row-title::after { content: " 🔒"; }
-
 /* ---------- Module hero header ---------- */
 .module-hero {
   position: relative;
@@ -465,7 +445,7 @@
   line-height: 1.1;
 }
 .hero-subtitle {
-  color: var(--c-ink-soft);
+  color: #51456f;
   font-size: 1rem;
   font-weight: 500;
   margin: 4px 0 0;
@@ -603,12 +583,6 @@ body.calm-mode .hero-spark {
 
 /* ---------- Pane section (module page) ---------- */
 .pane-section { margin-bottom: 28px; }
-.section-title {
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  margin: 8px 0 4px;
-  color: var(--c-ink);
-}
 .pane-hint {
   color: var(--c-ink-soft);
   font-size: 0.95rem;
@@ -665,8 +639,8 @@ body.calm-mode .hero-spark {
   padding: 3px 10px;
   border-radius: 999px;
   font-weight: 800;
-  font-size: 0.72rem;
-  letter-spacing: 0.4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.3px;
   text-transform: uppercase;
   z-index: 2;
 }
@@ -710,9 +684,10 @@ body.calm-mode .hero-spark {
 .story-pct { color: var(--c-berry); }
 
 /* ---------- Game shell (arcade + chapter round) ---------- */
-.game-shell { display: grid; gap: 18px; }
+.game-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .game-body  {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   background: #ffffff;
   border-radius: var(--radius-lg);
@@ -824,7 +799,6 @@ body.calm-mode .hero-spark {
               0 4px 10px rgba(90,60,140,0.15);
   overflow: hidden;
 }
-.raccoon-hint .raccoon-small .raccoon-svg { display: block; }
 .raccoon-hint .hint-text {
   font-weight: 600;
   color: var(--c-ink);
@@ -833,7 +807,6 @@ body.calm-mode .hero-spark {
 }
 /* "Learn more" — little shortcut from a question to its Teaching Corner op. */
 .raccoon-hint .raccoon-hint-learn {
-  order: -1;                /* stays on the far left of the coach bubble */
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -856,8 +829,8 @@ body.calm-mode .hero-spark {
   transform: translateY(-1px);
 }
 .raccoon-hint .raccoon-hint-learn:focus-visible {
-  outline: 3px solid rgba(167,139,250,0.6);
-  outline-offset: 2px;
+  outline: 4px solid #5b3fd0;
+  outline-offset: 3px;
 }
 .raccoon-hint .raccoon-hint-learn .learn-emoji {
   font-size: 1.7rem;
@@ -972,10 +945,8 @@ body.calm-mode .hero-spark {
   align-items: center;
   margin-top: 8px;
 }
-/* Coin chips — colored pill per denomination, count × value text.
- * Colors mirror the coinSet viz palette so the kid learns the visual
- * association "quarter = brown, dime = light purple, nickel = darker
- * purple, penny = coral" across teach and arcade surfaces. */
+/* Coin chips — count × value on the coin's own metal: silver for quarter,
+ * dime and nickel, copper for the penny, as on the drawn coins. */
 .answer-btn .ans-coin-chip {
   display: inline-flex;
   align-items: center;
@@ -988,20 +959,14 @@ body.calm-mode .hero-spark {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.answer-btn .ans-coin-25 { background: #d4a373; }                /* quarter */
-.answer-btn .ans-coin-10 { background: #c4b5fd; color: #4a3a85; } /* dime */
-.answer-btn .ans-coin-5  { background: #9a8bbf; }                /* nickel */
-.answer-btn .ans-coin-1  { background: #ff7a93; }                /* penny */
+.answer-btn .ans-coin-chip { background: linear-gradient(135deg, #f1f3f8, #b4bccb); color: #29304a; box-shadow: 0 2px 0 #7d869b; }
+.answer-btn .ans-coin-1 { background: linear-gradient(135deg, #f3c3a0, #d98a58); color: #4a1f08; box-shadow: 0 2px 0 #97572d; }
 
-/* Shape glyph — small filled icon next to the text. Inherits currentColor
- * from the button text so it picks up the correct/wrong color states. */
+/* Shape tile — the same magnet shape as in the lesson pictures. */
 .answer-btn .ans-shape {
-  width: 28px;
-  height: 28px;
-  color: var(--c-grape, #a78bfa);
+  width: 46px;
+  height: auto;
 }
-.answer-btn.correct .ans-shape { color: #10b981; }
-.answer-btn.wrong   .ans-shape { color: #ef4444; }
 
 /* Mini clock — for time-of-day options like "3:15" so the kid can
  * pattern-match an analog face against the question's clockPair viz. */
@@ -1014,8 +979,13 @@ body.calm-mode .hero-spark {
  * Lets pre-readers count the dots instead of parsing the digit. */
 .answer-btn .ans-chips-dots {
   gap: 3px;
-  max-width: 140px;
+  max-width: 156px;
+  margin-inline: auto;
 }
+.answer-btn .ans-dot:nth-child(5) { margin-right: 6px; }
+.answer-btn .ans-emoji { font-size: 2.3rem; line-height: 1.15; }
+.answer-btn .ans-mark { display: block; font-size: 2.3rem; line-height: 1; }
+.answer-btn .ans-mark-name { display: block; font-size: 1.05rem; }
 .answer-btn .ans-dot {
   width: 8px;
   height: 8px;
@@ -1039,10 +1009,7 @@ body.calm-mode .hero-spark {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.answer-btn .ans-bill-20 { background: #6ee7b7; color: #135c3a; }
-.answer-btn .ans-bill-10 { background: #7dd3fc; color: #0b3548; }
-.answer-btn .ans-bill-5  { background: #a78bfa; }
-.answer-btn .ans-bill-1  { background: #d4a373; }
+.answer-btn .ans-bill-chip { background: linear-gradient(#c9f0d6, #a9e3bf); color: #14523a; box-shadow: 0 2px 0 #3f8f69; }
 /* Disabled state must not respond to hover/active — older browsers and
    touch devices with sticky hover otherwise show interactive cues on a
    button that does nothing, confusing children. */
@@ -1087,30 +1054,6 @@ body.calm-mode .answer-btn.wrong {
 .feedback-banner.oops  { background: #fecaca; color: #991b1b; }
 .feedback-banner.idle  { background: transparent; color: var(--c-ink-soft); }
 
-/* Raccoon emoji modifier — applied to the 🦝 emoji ONLY in titles and
- * animations (Daily banner icon, Math section header, earned Critter
- * Keeper trophy, storyProblem scene). Mirrors horizontally so the
- * raccoon faces right (the direction of motion in number-line hops),
- * and grows 30% so it reads as a deliberate mascot rather than just a
- * letter-sized glyph. NOT applied in pool narrative text or in friend
- * lists, where flipping would either break the sentence or look
- * inconsistent next to the other animal icons. */
-.mr-raccoon {
-  display: inline-block;
-  transform: scaleX(-1);
-  font-size: 1.3em;
-  line-height: 1;
-}
-
-/* The overall app-brand title in the header gets a more prominent
- * raccoon — 50% bigger than the surrounding text instead of the
- * default 30%. Scoped to .app-brand so other .mr-raccoon usages
- * (Daily banner icon, section header, trophy, story scene) stay at
- * the calmer 30% size. */
-.app-brand .mr-raccoon {
-  font-size: 1.5em;
-}
-
 /* Wrong-answer feedback layout: message on top, "Got it →" button below.
    Wrapping the inner message + button in flex keeps long answers readable
    and the button reachable on narrow screens. */
@@ -1149,70 +1092,78 @@ body.calm-mode .answer-btn.wrong {
   transform: translateY(0);
 }
 .feedback-continue:focus-visible {
-  outline: 3px solid rgba(248, 113, 113, 0.55);
-  outline-offset: 2px;
+  outline: 4px solid #5b3fd0;
+  outline-offset: 3px;
 }
 
-/* Place-value blocks */
-.blocks-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  justify-content: center;
-  padding: 6px 0;
-}
-.block-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-.block-group .bg-label {
-  font-weight: 700;
-  color: var(--c-ink-soft);
-  font-size: 0.85rem;
-}
-.block-group .bg-blocks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  justify-content: center;
-  max-width: 180px;
-}
+/* Place-value blocks, true to scale: ten ones are as tall as one ten, ten
+   tens as wide as one hundred. Hundreds lie in an overlapping pile, so nine
+   of them still fit and can still be counted edge by edge. */
+.blocks-row { display: flex; flex-wrap: wrap; gap: 18px 26px; justify-content: center; align-items: flex-end; padding: 6px 0 10px; }
+.block-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.block-group .bg-label { font-weight: 700; color: var(--c-ink-soft); font-size: 0.95rem; }
+.block-group .bg-blocks { display: flex; align-items: flex-end; gap: 7px; min-height: 96px; }
+.bg-blocks.is-one { flex-flow: column-reverse wrap; align-content: flex-start; align-items: flex-start; height: 96px; gap: 8px 10px; }
 .pv-block {
-  background: var(--c-sky);
-  border-radius: 4px;
-  display: inline-block;
+  --u: 9px;
+  display: block;
+  flex: none;
+  border-radius: 2px;
+  background-color: var(--b);
+  background-image:
+    linear-gradient(rgba(58,36,102,.3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(58,36,102,.3) 1px, transparent 1px);
+  background-size: var(--u) var(--u);
+  box-shadow: 1px -1px 0 var(--t), 2px -2px 0 var(--t), 3px -3px 0 var(--t), 4px -4px 0 var(--t), 2px 5px 6px rgba(58,36,102,.3);
 }
-.pv-block.hundred { width: 26px; height: 26px; background: var(--c-berry); }
-.pv-block.ten     { width: 10px; height: 30px; background: var(--c-mint); }
-.pv-block.one     { width: 18px; height: 18px; background: var(--c-sun); }
+.pv-block.hundred { --b: #ffd93d; --t: #d9ac10; width: 90px; height: 90px; }
+.pv-block.hundred + .pv-block.hundred { margin-left: -78px; }
+.pv-block.ten { --b: #a78bfa; --t: #7253cf; width: 9px; height: 90px; }
+.pv-block.one { --b: #ff7a93; --t: #cc4263; width: 11px; height: 11px; }
+.av-step { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--c-ink); }
 
-/* Multiplication / division groups */
-.group-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  padding: 6px 0;
-}
+/* Multiplication / division groups: one plate per group */
+.group-row { display: flex; flex-wrap: wrap; gap: 18px 16px; justify-content: center; padding: 6px 0 12px; }
 .group-box {
-  background: white;
-  border: 3px dashed var(--c-lilac);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  justify-content: center;
-  max-width: 120px;
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-content: center;
+  max-width: 150px; min-width: 62px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: linear-gradient(#e9dffd, #f8f3ff 40%);
+  border: 4px solid #efe7ff;
+  box-shadow: inset 0 3px 4px rgba(58,36,102,.18), 0 5px 0 #b9a8e6, 0 12px 14px -5px rgba(58,36,102,.3);
 }
 .group-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--c-coral);
+  width: 20px; height: 20px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff 0 8%, #ffb3c1 22%, #ff7a93 55%, #c63f61 100%);
+  box-shadow: 0 3px 3px rgba(58,36,102,.3);
 }
+
+/* Fraction pies and bars */
+.fx-rows { display: grid; gap: 16px; justify-items: center; }
+.fx-row { display: grid; grid-template-columns: 54px minmax(0, 440px); align-items: center; gap: 18px; width: 100%; justify-content: center; }
+
+/* Place-value chart */
+.pvc-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.pvc-tile {
+  display: grid; justify-items: center; gap: 2px;
+  min-width: 96px; padding: 12px 10px 10px;
+  border-radius: 18px;
+  font-family: var(--font-display);
+  color: #3a2e5f;
+  background: linear-gradient(rgba(255,255,255,.5), transparent 55%), var(--c);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.75), 0 7px 0 color-mix(in srgb, var(--c) 62%, #2b1a55), 0 16px 18px -6px rgba(58,36,102,.35);
+}
+.pvc-tile b { font-size: 2.9rem; line-height: 1; }
+/* Always one row: a place is where it stands. */
+@media (max-width: 520px) {
+  .pvc-row { flex-wrap: nowrap; gap: 7px; }
+  .pvc-tile { flex: 0 1 96px; min-width: 0; padding: 10px 3px 8px; border-radius: 14px; }
+  .pvc-tile b { font-size: 2.3rem; }
+  .pvc-tile span { font-size: 0.7rem; letter-spacing: -0.02em; }
+}
+.pvc-tile span { font-size: 0.98rem; font-weight: 600; }
+.pvc-sum { margin-top: 14px; font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: var(--c-ink); text-align: center; }
 
 /* ---------- Narrative reader (Hidden Valley storybook card) ---------- */
 .narrative-card {
@@ -1268,14 +1219,14 @@ body.calm-mode .answer-btn.wrong {
   align-self: center;
   display: inline-block;
   font-family: var(--font-display);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 1px;
   text-transform: uppercase;
   padding: 3px 10px;
   border-radius: 999px;
   background: rgba(255,255,255,0.7);
-  color: var(--c-berry);
+  color: #6438bd;
   box-shadow: var(--shadow-soft);
 }
 .narrative-body.speaker-raccoon .speaker-chip { color: #6b4fbf; background: #f0ebff; }
@@ -1294,6 +1245,7 @@ body.calm-mode .narrative-card { border-style: solid; }
 .admin-section { margin-bottom: 24px; }
 .admin-section h2 { font-size: 1.2rem; margin-bottom: 10px; color: var(--c-ink); }
 .admin-section p.hint { color: var(--c-ink-soft); font-size: 0.9rem; margin: 4px 0 10px; }
+.admin-scroll { overflow-x: auto; }
 .admin-table { width: 100%; border-collapse: collapse; background: white; border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-soft); }
 .admin-table th, .admin-table td { padding: 10px 12px; text-align: left; font-size: 0.95rem; }
 .admin-table th { background: var(--c-cream); color: var(--c-ink-soft); font-weight: 700; }
@@ -1309,9 +1261,12 @@ body.calm-mode .narrative-card { border-style: solid; }
   color: var(--c-ink);
   margin-right: 6px;
 }
+@media (max-width: 480px) { .admin-table th, .admin-table td { padding: 8px 6px; font-size: 0.82rem; } .admin-table .admin-pill { padding: 8px 6px; margin-right: 0; font-size: 0.8rem; } }
 .admin-pill.on   { background: var(--c-mint); }
 .admin-pill.off  { background: #eee; }
-.admin-pill.warn { background: #ffd2d7; color: #b4163d; }
+.admin-pill.warn { background: #ffd2d7; color: #9c1033; }
+button.admin-pill { min-height: 44px; min-width: 52px; padding-inline: 14px; }
+body.high-contrast .admin-pill.on { background: #c9f7e2; color: #111; }
 
 .toggle-row {
   display: flex;
@@ -1377,30 +1332,6 @@ body.calm-mode .narrative-card { border-style: solid; }
   color: var(--c-berry);
 }
 .summary-label { color: var(--c-ink-soft); }
-
-.rewards-tabs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.rewards-tab {
-  background: white;
-  border-radius: 999px;
-  padding: 10px 16px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.95rem;
-  color: var(--c-ink-soft);
-  box-shadow: var(--shadow-soft);
-  transition: transform var(--anim-fast) ease, background var(--anim-fast) ease;
-}
-.rewards-tab:hover { transform: translateY(-2px); color: var(--c-ink); }
-.rewards-tab.active {
-  background: var(--c-sun);
-  color: var(--c-ink);
-  box-shadow: 0 6px 14px rgba(244,199,122,0.4);
-}
 
 .rewards-pane {
   background: white;
@@ -1546,17 +1477,6 @@ body.calm-mode .narrative-card { border-style: solid; }
   justify-content: center;
   margin-bottom: 8px;
 }
-.critter-art svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 6px rgba(90,60,140,0.18)); }
-.critter-silhouette {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2.4rem;
-  color: #b9b0d4;
-  margin-bottom: 8px;
-}
 .critter-name {
   font-family: var(--font-display);
   font-weight: 700;
@@ -1628,7 +1548,7 @@ body.calm-mode .narrative-card { border-style: solid; }
 .journal-tile-label {
   font-family: var(--font-display);
   color: var(--c-berry);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   line-height: 1.15;
@@ -1670,39 +1590,10 @@ body.calm-mode .narrative-card { border-style: solid; }
   margin: 0 0 12px;
 }
 
-/* ----- Reward chips (shown on chapter outro) ----- */
-.reward-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
-}
-.reward-chip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: white;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
-  border: 2px solid var(--c-sun);
-  text-align: left;
-}
-.reward-emoji { font-size: 1.8rem; }
-.reward-title {
-  font-family: var(--font-display);
-  color: var(--c-berry);
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-}
-.reward-name { font-weight: 700; color: var(--c-ink); }
-
 /* ----- Reward toast (floats in when something new is earned) ----- */
 .reward-toast {
   position: fixed;
-  top: 20px;
+  bottom: 18px;   /* the question and the controls are at the top */
   left: 50%;
   transform: translateX(-50%);
   background: white;
@@ -1733,18 +1624,20 @@ body.calm-mode .narrative-card { border-style: solid; }
   line-height: 1.1;
 }
 @keyframes reward-pop-in {
-  from { opacity: 0; transform: translate(-50%, -16px) scale(0.9); }
+  from { opacity: 0; transform: translate(-50%, 16px) scale(0.9); }
   to   { opacity: 1; transform: translate(-50%, 0)     scale(1); }
 }
 @keyframes reward-pop-out {
   from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to   { opacity: 0; transform: translate(-50%, -16px) scale(0.9); }
+  to   { opacity: 0; transform: translate(-50%, 16px) scale(0.9); }
 }
 .reward-toast.leaving { animation: reward-pop-out 0.3s ease forwards; }
 
 /* ---------- Daily visit modal ---------- */
 .daily-overlay {
   position: fixed; inset: 0; z-index: 9000;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; border: 0;
   display: flex; align-items: center; justify-content: center;
   padding: 16px;
   background: rgba(58, 46, 95, 0.42);
@@ -1774,20 +1667,19 @@ body.calm-mode .narrative-card { border-style: solid; }
 }
 .daily-close {
   position: absolute; top: 10px; right: 12px;
-  width: 32px; height: 32px; border-radius: 50%;
+  width: 46px; height: 46px; border-radius: 50%;
   border: 2px solid var(--c-berry, #a78bfa);
   background: #fff; color: var(--c-ink, #3a2e5f);
   font-size: 1.2rem; line-height: 1; cursor: pointer;
   font-weight: 700;
 }
-.daily-close:hover { background: var(--c-lilac, #c4b5fd); color: #fff; }
+.daily-close:hover { background: var(--c-lilac, #c4b5fd); }
 .daily-raccoon { display: flex; justify-content: center; margin: 4px 0 6px; }
-.daily-raccoon svg { width: 110px; height: 110px; }
 .daily-streak-chip {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 12px; border-radius: 999px;
   background: linear-gradient(135deg, var(--c-sun, #ffd93d), var(--c-coral, #ff7a93));
-  color: #fff; font-weight: 700; font-size: 0.95rem;
+  color: var(--c-ink, #3a2e5f); font-weight: 700; font-size: 0.95rem;
   box-shadow: 0 4px 10px rgba(255, 122, 147, 0.3);
 }
 .daily-streak-chip strong { font-size: 1.05rem; }
@@ -1818,8 +1710,8 @@ body.calm-mode .narrative-card { border-style: solid; }
   min-height: 1.4em; margin-top: 10px;
   font-weight: 700; color: var(--c-ink, #3a2e5f);
 }
-.daily-feedback.happy { color: #2b9d5b; }
-.daily-feedback.oops  { color: var(--c-coral, #ff7a93); }
+.daily-feedback.happy { color: #1d7543; }
+.daily-feedback.oops  { color: #b3204a; }
 
 /* ---------- Hub section headings (Math Raccoon / Reading Raccoon) ---------- */
 .hub-section-heading {
@@ -1841,8 +1733,8 @@ body.calm-mode .narrative-card { border-style: solid; }
 
 /* ---------- Reading speaker chip ---------- */
 .narrative-body.speaker-reading .speaker-chip {
-  background: linear-gradient(135deg, #d7c3f2, #b78af0);
-  color: #fff;
+  background: linear-gradient(135deg, #e6d9f8, #cdaef5);
+  color: var(--c-ink);
 }
 
 /* ---------- Reading passage (comprehension) ---------- */
@@ -1852,13 +1744,13 @@ body.calm-mode .narrative-card { border-style: solid; }
   border-radius: 14px;
   padding: 14px 16px;
   margin-bottom: 14px;
-  font-size: 1.02rem; line-height: 1.55;
+  font-size: 1.22rem; line-height: 1.6;
   color: var(--c-ink, #3a2e5f);
   box-shadow: 0 4px 12px rgba(183, 138, 240, 0.1);
 }
 .reading-prompt {
-  font-weight: 600; font-size: 1.1rem;
-  color: var(--c-ink, #3a2e5f); line-height: 1.5;
+  font-weight: 700; font-size: 1.5rem;
+  color: var(--c-ink, #3a2e5f); line-height: 1.4;
 }
 
 /* ---------- Reading teach: word-break viz ---------- */

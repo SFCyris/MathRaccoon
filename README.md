@@ -1,6 +1,6 @@
 # Math Raccoon
 
-Designed around US Grade 3–4 math with neurodiverse children in mind.<br>
+Designed around US Grades 3–5 math with neurodiverse children in mind.<br>
 A gentle, offline-friendly learning app for kids. Four math books — Arithmetic, Measurement, Geometry, Data — plus a Reading Raccoon module for vocabulary, grammar, phonics, figurative language, and comprehension. Each module has story chapters, arcade games, and a Teaching Corner. No ads. No tracking. No accounts.
 
 <p align="center">
@@ -27,13 +27,13 @@ A quick tour of the app. All screens shown with a mid-journey demo profile.
 
 ![Math Raccoon hub](docs/screenshots/hub.png)
 
-The hub: a greeting, the daily streak, the one-question Daily Challenge, and the five books — four math modules plus Reading Raccoon. The pill bar at the top is always there for Music, Calm mode, Friends, Journal, Critters, and Trophies.
+The hub: a greeting, the Daily Visit (one quick question), the Daily Challenge (one full round of a chosen game), and the five books — four math modules plus Reading Raccoon. The pill bar at the top is always there for Music, Read aloud, Calm mode, Friends, Journal, Critters, and Trophies.
 
 ### Inside a module
 
 ![Arithmetic module](docs/screenshots/module-arithmetic.png)
 
-Each module has three tabs: **Book** (story chapters), **Adventure** (arcade warm-ups and boss rounds), and **Learn** (Teaching Corner). Chapters display progress and best-round score.
+Each module has three tabs: **Arcade** (quick question rounds), **Adventure** (story chapters), and **Learn** (Teaching Corner). Cards show what is done and the best-round score. In a round the hint stays closed, so children try first: it opens with **💡 Need a hint?**. After a wrong answer it is shown next to the right answer.
 
 ![Reading Raccoon module](docs/screenshots/module-reading.png)
 
@@ -43,7 +43,11 @@ Reading Raccoon uses the same shape for vocabulary, grammar, phonics, similes, a
 
 ![Teaching Corner for Addition](docs/screenshots/teach.png)
 
-Each operation breaks down into multiple strategies — here, Addition splits into Count On, Make a Ten, Use Doubles, and Number Bonds. Each strategy has three screens: **The Idea** (the why, with a static visual), **Watch Me** (a step-by-step worked example with animations — the raccoon hops along the number line, fraction bars fill in, place-value blocks count up), and **Try** (practice with the same strategy). The **🎓 Learn more** button on every quiz hint card links straight back to the Teaching Corner page for that topic, so kids can revisit the strategy mid-round without losing their progress.
+Each operation breaks down into multiple strategies — here, Addition splits into Count On, Make a Ten, Use Doubles, Number Bonds, and Trade Ten Ones.
+
+![A lesson screen: comparing two amounts](docs/screenshots/lesson.png)
+
+Each strategy has three screens: **The Idea** (the why, with one picture), **Watch Me** (a step-by-step worked example with animations — the raccoon hops along the number line, fraction bars fill in, place-value blocks count up), and **Your Turn** (practice with the same strategy). During a lesson the background fades and the math picture is the brightest thing on the screen. The **🎓 Learn more** button next to the hint in every round links straight back to the Teaching Corner page for that topic, so kids can revisit the strategy mid-round without losing their progress.
 
 ### Rewards gallery
 
@@ -53,7 +57,7 @@ Each operation breaks down into multiple strategies — here, Addition splits in
 
 ![Critters gallery](docs/screenshots/gallery-critters.png)
 
-**Critters** — one baby animal per perfect round. Earned critters show in colour; the rest are outlined silhouettes.
+**Critters** — one more baby animal for every five correct answers. Earned critters show in colour; the rest wait as grey shadows.
 
 ![Friends gallery](docs/screenshots/gallery-friends.png)
 
@@ -73,7 +77,7 @@ The Parent Admin dashboard: at-a-glance progress, then tabs for Settings, Games 
 
 ## Who it's for
 
-- **Age / grade:** designed around US Grade 3–4. Earlier and later grades can still play at their own pace.
+- **Age / grade:** designed around US Grades 3–5. Earlier and later grades can still play at their own pace.
 - **Learning styles:** built with neurodiverse players in mind. One question at a time, soft palette, no timers, no failure penalties, optional read-aloud, one-click **Calm mode** that dims animations, and **High-contrast** mode for low-vision players. Both off by default. The Teaching Corner uses gentle, **CPA-aligned** animations (concrete → pictorial → abstract): the raccoon visibly "hops" along a number line for skip-counting, fraction bars fill cell by cell, arrays appear dot by dot. All motion respects `prefers-reduced-motion` and Calm mode automatically.
 - **Topics:** multi-digit addition/subtraction, multiplication, division, fractions, place value, patterns, rounding (Arithmetic); length, time, money, capacity, unit conversion (Measurement); shapes, perimeter, area, quadrilaterals, fraction partitioning (Geometry); bar graphs, pictographs, line plots (Data); vocabulary, grammar, phonics, similes/metaphors, reading comprehension (Reading Raccoon).
 
@@ -110,7 +114,7 @@ The admin view is tab-based: **Overview** (stats snapshot + quick toggles) · **
 
 ### Save & Load (profile backup)
 
-The sticky header has **💾 Save** and **📂 Load** buttons. Save downloads a JSON file bundling every `mathRaccoon::v2:*` key (settings, progress, achievements, chapters, journal, critters, friends, daily streak, daily challenge, admin flags). Load reads that file and replaces the current browser's data after a confirmation. Use it to move a profile between browsers or devices, or as a safety backup before a reset.
+The sticky header has **💾 Save** and **📂 Load** buttons. Save downloads a JSON file bundling every `mathRaccoon::v2:*` key (settings, progress, achievements, chapters, journal, critters, friends, finished lessons, daily streak, daily challenge, admin flags). Load reads that file and replaces the current browser's data after a confirmation. Use it to move a profile between browsers or devices, or as a safety backup before a reset.
 
 ## Structure
 
@@ -121,11 +125,12 @@ shared/               Shared CSS (incl. admin.css), core JS, engines, viz, UI, c
 modules/
   arithmetic/         Numbers and operations
   measurement/        Units, time, money
-  geometry/           Shapes, symmetry, area
-  data/               Graphs, averages
+  geometry/           Shapes, perimeter, area
+  data/               Graphs, tallies, line plots
   reading/            Reading Raccoon — vocab, grammar, phonics, comprehension
 pools/                Arcade question pools — safe for teachers to edit
-assets/               Icons and audio
+assets/               3D pictures (art/) and audio
+tools/art-studio/     Optional: renders the pictures in assets/art/ — the app never loads it
 ```
 
 ## Editing arcade questions (for teachers & parents)
@@ -140,14 +145,15 @@ Each round asks a fixed number of questions (usually 6 or 8), drawn at
 **random and without duplicates** from the pool. A pool with 24 questions
 will feel far more varied than a pool with just 8 — **aim for at least 3×**
 the round size so each playthrough feels fresh. Missed questions can be
-retried at the end of the round with a "🔁 Retry N missed" button.
+retried at the end of the round with a "🔁 Try the N you missed" button.
 
 ### Where to find the right file
 
 Pool filenames follow this pattern:
 
 ```
-pools/<mascot>-raccoon-<module>-arcade-<game>.js
+pools/math-raccoon-<module>-arcade-<game>.js
+pools/reading-raccoon-arcade-<game>.js
 ```
 
 Examples:
@@ -157,14 +163,14 @@ Examples:
 
 Open any pool file and the comment at the top explains its exact format.
 
-### The three most common question shapes
+### The five most common question shapes
 
 **1. Arithmetic (add, subtract, multiply, divide)** — the engine computes
 the answer and renders the big equation automatically. You just author the
 numbers:
 
 ```js
-{ "a": 34, "b": 28, "hint": "Carry the ten when ones sum > 9." }
+{ "a": 34, "b": 28, "hint": "Start with the ones: 4 + 8. That is 10 or more, so make a new ten." }
 ```
 
 **2. Word-problem / text question** — teacher writes the full prompt. The
@@ -220,7 +226,7 @@ The `answer` string **must exactly match** one of the `options`.
 Shapes 3–5 all use the same `options` + exact-match `answer` convention —
 choose whichever wording fits the learning goal. These work in any arcade
 that uses the **word-problem** engine (word-wander, story-solver, coin-cart,
-shape-sleuth, etc.). The pool file's header comment names the engine.
+shape-sleuth, etc.). A game's `engine` is set in its file in `modules/<module>/arcade/`.
 
 ### Adding a new question
 

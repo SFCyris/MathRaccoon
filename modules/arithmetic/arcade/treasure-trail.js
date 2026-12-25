@@ -6,7 +6,7 @@
     id: "arc-treasure-trail",
     moduleId: "arithmetic",
     title: "Treasure Trail",
-    description: "Hop along the trail to find the difference.",
+    description: "Subtract with blocks of tens and ones.",
     emoji: "🗺️",
     accent: "#7dd3fc",
     engine: "arithmetic",

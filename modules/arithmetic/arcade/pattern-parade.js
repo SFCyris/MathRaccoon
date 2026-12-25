@@ -9,7 +9,7 @@
     moduleId: "arithmetic",
     title: "Pattern Parade",
     description: "Drag the missing pieces of each number pattern.",
-    emoji: "🎵",
+    emoji: "pattern",
     accent: "#b78af0",
     engine: "dragDrop",
     engineConfig: {

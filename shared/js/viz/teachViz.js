@@ -1,1979 +1,1198 @@
 /*!
- * viz/teachViz.js — visual widgets used by Teaching Corner lessons.
- * Each is registered on MR.Viz and referenced from op JSON by `type`.
+ * viz/teachViz.js — the maths pictures used by Learn lessons and arcade items.
  *
- * Registered types:
- *   beads         — row of emoji items, optional split/highlight
- *   numberLine    — horizontal line min..max with raccoon marker + hop arcs
- *   tenFrame      — 5×2 grid of cells, N filled
- *   twoTenFrames  — paired ten-frames with "+" between (make-a-ten)
- *   placeValue    — tens rods + ones cubes
- *   array         — m×n grid of dots (multiplication / area)
- *   barModel      — strip diagram with parts / whole
- *   fractionBar   — rectangle split into N equal parts, K shaded
- *   equalGroups   — N groups of M emoji (for ÷ and × grouping)
+ * Each picture is registered on MR.Viz and referenced from content by `type`.
+ * Solid, front-facing drawing primitives come from MR.Solid (viz/solid.js).
+ *
+ * Every renderer gets (params, ctx). `ctx.practice` is true when the picture
+ * belongs to a question the child is answering, and `ctx.ask` is the expected
+ * answer. Pictures that print a value under themselves use it to show "?"
+ * instead of giving the answer away.
+ *
+ * Shared rules
+ *   - A picture's caption is real text (.tv-label), so it never shrinks with
+ *     the drawing.
+ *   - Colour is language: blue / mint = the two parts (or IN / OUT),
+ *     yellow = the rule or the whole, coral "?" = the thing to find.
+ *   - `animation-delay` is set inline; the keyframes live in animations.css.
+ *     Without animation (Calm mode, reduced motion) every picture is already
+ *     in its finished state.
  */
 (function () {
   const { h, register } = window.MR.Viz;
+  const K = window.MR.Solid;
+  const { INK, SOFT, COL, SERIES, n } = K;
 
-  // ---- beads ----
+  // ==========================================================================
+  // Small shared helpers
+  // ==========================================================================
+  function wrap(cls, html, label) {
+    const node = h("div", { class: `teach-viz ${cls}` });
+    node.innerHTML = html + (label ? `<div class="tv-label">${label}</div>` : "");
+    return node;
+  }
+
+  /** True when `text` is exactly the answer the child is being asked for. */
+  function asked(ctx, text) {
+    return !!ctx && ctx.ask != null && String(ctx.ask).trim() === String(text).trim();
+  }
+
+  // Plain "dot" emoji are drawn as beads in the app's own palette.
+  // The word "ten" stands for one ten-rod.
+  const DOTS = { "🟡": COL.sun, "🟢": COL.mint, "🟣": COL.berry, "🔵": COL.blue, "🔴": COL.coral, "🟠": COL.peach };
+  const thing = (e) => e === "ten" ? `<i class="tv-rod"></i>` : DOTS[e] ? `<i class="tv-dot" style="--dot:${DOTS[e]};--dot-dark:${K.dark(DOTS[e], .34)}"></i>` : e;
+
+  // Wide pictures (lines, bars) are drawn on a narrower sheet on a phone, so
+  // their numbers stay readable instead of shrinking with the drawing.
+  // On a worksheet two questions share the width of the paper: V.onPaper.
+  const narrow = () => !!window.MR.Viz.onPaper || matchMedia("(max-width: 560px), (max-height: 480px)").matches;
+  const lineW = () => narrow() ? 420 : 660;
+
+  const isEmoji = (s) => /\p{Extended_Pictographic}/u.test(String(s || ""));
+  const textW = (s, size) => String(s).length * size * .56;
+
+  function unknown(x, y, size) {
+    return K.text(x, y + size * .35, "?", { s: size, c: "#b3204a", w: 700 });
+  }
+
+  // Raccoon marker used on both number lines: a head on a short pointer.
+  function marker(x, tipY, y, r = 24) {
+    const src = window.MR.Art ? window.MR.Art.url("raccoon-head") : "";
+    return `<g class="tv-marker">
+      <line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(tipY - 7)}" stroke="${K.dark(COL.berry, .2)}" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="${n(x - 8)},${n(tipY - 11)} ${n(x + 8)},${n(tipY - 11)} ${n(x)},${n(tipY)}" fill="${K.dark(COL.berry, .2)}"/>
+      <circle cx="${n(x)}" cy="${n(y + 2)}" r="${r + 3}" fill="${K.dark(COL.berry, .28)}"/>
+      <circle cx="${n(x)}" cy="${n(y)}" r="${r + 3}" fill="${COL.berry}"/>
+      <circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="#fff"/>
+      <image href="${src}" x="${n(x - r + 2)}" y="${n(y - r + 3)}" width="${r * 2 - 4}" height="${r * 2 - 4}"/>
+    </g>`;
+  }
+
+  /** The solid rail under every number line / timeline. */
+  function rail(x1, x2, y, c = COL.slate) {
+    return K.shadow((x1 + x2) / 2, y + 20, (x2 - x1) / 2 + 20, 8) +
+      K.tile({ x: x1 - 18, y: y - 8, w: x2 - x1 + 36, h: 16, c, t: 5, r: 8 });
+  }
+
+  // One hop: a solid arc that lands with an arrowhead.
+  function hop(fx, tx, y, height, label, delay, c = COL.coral) {
+    const dir = tx >= fx ? 1 : -1, mx = (fx + tx) / 2;
+    const d = `M${n(fx)} ${n(y)} Q ${n(mx)} ${n(y - height * 2)} ${n(tx - dir * 1.5)} ${n(y - 9)}`;
+    return `<g class="nl-hop" style="animation-delay:${delay}ms">
+      ${K.tube(d, c, 5)}
+      <polygon points="${n(tx - 8)},${n(y - 11)} ${n(tx + 8)},${n(y - 11)} ${n(tx)},${n(y + 2)}" fill="${K.dark(c, .22)}"/>
+      ${label ? K.text(mx, y - height - 9, label, { s: 17, c: "#c22a51", halo: true }) : ""}
+    </g>`;
+  }
+
+  // ==========================================================================
+  // Counting & number
+  // ==========================================================================
+
+  // ---- beads: rows of ten with a gap after five, so 12 is seen as "10 and 2" ----
   register("beads", function ({ count = 5, split = null, highlightIdx = -1, emoji = "🌰" }) {
-    const cells = [];
-    for (let i = 0; i < count; i++) {
-      let cls = "teach-bead";
-      if (split != null) cls += i < split ? " teach-bead-a" : " teach-bead-b";
-      if (highlightIdx === i) cls += " teach-bead-pop";
-      const span = h("span", { class: cls }, emoji);
-      // Stagger the pop-in: each bead lands ~50 ms after the previous,
-      // so the kid visually counts along with the appearance.
-      span.style.animationDelay = (200 + i * 50) + "ms";
-      cells.push(span);
-    }
-    return h("div", { class: "teach-viz teach-beads" }, cells);
+    const bead = (i) => `<span class="tv-item${highlightIdx === i ? " is-hot" : ""}" style="animation-delay:${200 + i * 50}ms">${thing(emoji)}</span>`;
+    const run = (from, to, cls) => {
+      const rows = [];
+      for (let i = from; i < to; i += 10) {
+        const cells = [];
+        for (let k = i; k < Math.min(i + 10, to); k++) cells.push(bead(k));
+        rows.push(`<div class="tv-bead-row">${cells.join("")}</div>`);
+      }
+      return `<div class="tv-tray ${cls}">${rows.join("")}</div>`;
+    };
+    const s = split != null ? Math.max(0, Math.min(count, split)) : null;
+    return wrap("teach-beads", s != null
+      ? run(0, s, "is-a") + run(s, count, "is-b")
+      : run(0, count, ""));
   });
 
   // ---- numberLine ----
-  register("numberLine", function (params = {}) {
-    const { min = 0, max = 10, at = null, hops = [], marks = [], visited = [], label = null, dir = "up" } = params;
-    // `marks` semantic differs from `hops`:
-    //   - `hops`: each value gets a chained ARC drawn from (value − step) → value.
-    //     Right for skip-counting where each hop represents a STEP.
-    //   - `marks`: each value gets a standalone DOWN-ARROW from above. Right
-    //     for "highlight this range of values" semantics (e.g. all numbers
-    //     that round to 50). Doesn't imply chaining or motion between values.
-    //   When the caller passes `marks: [45..54]` we render each as an
-    //   independent arrow — no spurious chain dragging the leftmost arc
-    //   back to the (value − 1) origin.
-    // `step` is the size of each hop (e.g. 5 for skip-count by 5s). If the
-    // caller doesn't pass it, infer from the gap between consecutive hops
-    // when there are ≥2 with a consistent spacing — that covers every
-    // multi-hop skip-count case automatically. Default to 1 otherwise so
-    // count-on/count-back visualizations (addition, subtraction) still work.
-    let hopStep = params.step;
-    if (hopStep == null) {
-      if (hops.length >= 2) {
-        const first = Math.abs(hops[1] - hops[0]);
-        const consistent = hops.every((v, i) => i === 0 || Math.abs(v - hops[i - 1]) === first);
-        hopStep = consistent && first > 0 ? first : 1;
-      } else {
-        hopStep = 1;
-      }
+  //   hops:  each value gets an arc drawn from (value − step) → value.
+  //   marks: each value gets its own pin ("these numbers all round to 50") —
+  //          no arc, because nothing is moving from one to the next.
+  //   jumps: [{ from, to, text }] hops of different sizes, each with its own label.
+  //   print: only these numbers get a label, e.g. both ends and the halfway point.
+  //   at:    the raccoon's number. If it stands so close to a printed number that
+  //          one would hide the other, it moves to its own row underneath.
+  //   In a question, a number that is the answer to "where do the hops go
+  //   next?" is printed as "?", like every other unknown.
+  register("numberLine", function (params = {}, ctx) {
+    const { min = 0, max = 10, at = null, hops = [], jumps = [], marks = [], visited = [], label = null, dir = "up", print = null } = params;
+    // Hop size: given, or read from the spacing of the hops, else 1.
+    let step = params.step;
+    if (step == null) {
+      const gap = hops.length >= 2 ? Math.abs(hops[1] - hops[0]) : 1;
+      step = gap > 0 && hops.every((v, i) => i === 0 || Math.abs(v - hops[i - 1]) === gap) ? gap : 1;
     }
-    const width = 520, pad = 28;
-    const step = (width - pad * 2) / (max - min);
+    const W = lineW(), pad = 40, span = Math.max(1, max - min), px = (W - pad * 2) / span;
+    const X = (v) => pad + (v - min) * px, high = (size) => Math.min(58, 22 + size * px * .42), moving = hops.length || jumps.length;
+    const hopH = hops.length ? high(step) : jumps.length ? high(Math.max(...jumps.map((j) => Math.abs(j.to - j.from)))) : 0;
+    const top = moving ? hopH + 34 : (marks.length ? 34 : 8);
+    const markerRoom = at != null ? 64 : 0;
+    const y = top + markerRoom + 14;
+
+    // Which numbers get printed. Skip-counting prints the numbers you land on;
+    // other long lines print every 5th / 10th … number. Anything the lesson is
+    // talking about is always printed.
+    const digits = String(max).length, size = digits > 2 ? 17 : px < 34 ? 17 : 18, need = digits * size * .58 + 8;
+    const landing = hops.length && step > 1 && min % step === 0 && step * px >= need;
+    const every = landing ? step : [1, 5, 10, 50, 100, 500].find((s) => s * px >= need) || 1000;
+    const wanted = ctx && ctx.practice && hops.length ? String(ctx.ask).split(",").map((v) => Number(v.trim())) : [];
+    const last = hops.length ? hops[hops.length - 1] : null;
+    const secret = (v) => wanted.includes(v) && (v === at || (dir === "up" ? v >= last : v <= last));
+    const isMain = (v) => print ? print.includes(v) : v % every === 0 || v === min || v === max;
+    const below = at != null && !moving && [...Array(span + 1).keys()].some((k) => min + k !== at && isMain(min + k) && Math.abs(min + k - at) * px < need + 10);
+    // Every pin has its number. If they stand too close for that, the first and
+    // the last pin keep theirs, and the others only where there is room.
+    const named = [];
+    [at, marks[0], marks[marks.length - 1], ...marks].forEach((v) => {
+      if (v != null && !named.includes(v) && named.every((q) => Math.abs(q - v) * px >= need - 2)) named.push(v);
+    });
+    const vip = new Set([below ? null : at, ...hops, ...jumps.flatMap((j) => [j.from, j.to]), ...named.filter((v) => marks.includes(v)), ...wanted.filter(secret)].filter((v) => v != null && v >= min && v <= max));
+    const near = (v) => [...vip].some((q) => q !== v && Math.abs(q - v) * px < need - (q === at ? -10 : 4));
+    const small = [1, 5, 10, 50, 100].find((s) => s * px >= 5) || 500;
     const ticks = [];
     for (let v = min; v <= max; v++) {
-      const x = pad + (v - min) * step;
-      const isCur = v === at;
-      const isVisited = visited.includes(v);
-      const color = isCur ? "#a78bfa" : isVisited ? "#6b5b95" : "#9a8bbf";
-      ticks.push(`<g transform="translate(${x} 0)">
-        <line x1="0" y1="44" x2="0" y2="58" stroke="${isCur ? "#a78bfa" : "#c4b5fd"}" stroke-width="${isCur ? 3 : 2}"/>
-        <text x="0" y="76" text-anchor="middle" font-family="Fredoka, sans-serif"
-              font-size="14" font-weight="700" fill="${color}">${v}</text>
-      </g>`);
-    }
-    // Each hop is grouped + given an animation-delay so they appear in order
-    // — matching how a teacher would point at them ("first hop, then this one,
-    // then this one"). The CSS `tv-hop-draw` keyframe in animations.css fades
-    // the arc in with a small grow; calm-mode disables it globally.
-    const hopArcs = hops.map((hopTo, hopIdx) => {
-      const from = dir === "up" ? hopTo - hopStep : hopTo + hopStep;
-      const fx = pad + (from - min) * step;
-      const tx = pad + (hopTo - min) * step;
-      const mx = (fx + tx) / 2;
-      const delay = 200 + hopIdx * 280;
-      return `<g class="nl-hop" style="animation-delay:${delay}ms">
-        <path d="M${fx} 44 Q ${mx} 4 ${tx} 44" stroke="#ff7a93" stroke-width="2.5"
-               fill="none" stroke-dasharray="4 4" stroke-linecap="round"/>
-        <polygon points="${tx - 4},44 ${tx + 4},44 ${tx},52" fill="#ff7a93"/>
-      </g>`;
-    }).join("");
-    // marks: standalone down-arrows at each value. Each arrow is animated
-    // in left-to-right via the same nl-hop class + delay so the eye traces
-    // the range as the teacher would "point and count."
-    const markArrows = marks.map((markAt, markIdx) => {
-      const x = pad + (markAt - min) * step;
-      const delay = 200 + markIdx * 120;
-      return `<g class="nl-hop" style="animation-delay:${delay}ms">
-        <line x1="${x}" y1="22" x2="${x}" y2="48" stroke="#ff7a93" stroke-width="2.5"
-              stroke-dasharray="3 3" stroke-linecap="round"/>
-        <polygon points="${x - 4},44 ${x + 4},44 ${x},52" fill="#ff7a93"/>
-      </g>`;
-    }).join("");
-    const marker = at != null
-      ? `<g transform="translate(${pad + (at - min) * step} 22)">
-           <circle r="16" fill="#fff" stroke="#a78bfa" stroke-width="3"/>
-           <!-- raccoon faces right (direction of motion), 30% bigger -->
-           <text y="7" text-anchor="middle" font-size="23"
-                 transform="scale(-1 1)">🦝</text>
-         </g>`
-      : "";
-    const wrap = h("div", { class: "teach-viz teach-numline" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} 92" role="img" aria-label="Number line">
-      <line x1="${pad}" y1="44" x2="${width - pad}" y2="44" stroke="#c4b5fd" stroke-width="2"/>
-      ${ticks.join("")}
-      ${hopArcs}
-      ${markArrows}
-      ${marker}
-      ${label ? `<text x="${width / 2}" y="92" text-anchor="middle" font-family="Nunito, sans-serif"
-                   font-size="13" fill="#6b5b95" font-weight="700">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- tenFrame ----
-  function tenFrameSvg({ filled = 0, color = "#a78bfa", overflow = 0, label = null }) {
-    const cell = 38, gap = 4;
-    const cells = [];
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 5; c++) {
-        const idx = r * 5 + c;
-        const x = c * (cell + gap), y = r * (cell + gap);
-        const on = idx < filled;
-        cells.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="6"
-          fill="${on ? color : "#fff"}" stroke="#c4b5fd" stroke-width="2"/>`);
-        if (on) cells.push(`<circle cx="${x + cell / 2}" cy="${y + cell / 2}" r="7" fill="#fff" opacity="0.45"/>`);
+      const main = isMain(v), hot = vip.has(v);
+      if (!main && !hot && v % small !== 0) continue;
+      const tall = main || hot;
+      ticks.push(`<line x1="${n(X(v))}" y1="${y - (tall ? 8 : 4)}" x2="${n(X(v))}" y2="${y + (tall ? 8 : 4)}" stroke="${SOFT}" stroke-width="${tall ? 3 : 1.6}" stroke-linecap="round"/>`);
+      if (visited.includes(v)) ticks.push(`<circle cx="${n(X(v))}" cy="${y}" r="5" fill="${COL.berry}"/>`);
+      const crowded = !print && (v === min || v === max) && v % every !== 0 && [...Array(span + 1).keys()].some((k) => (min + k) !== v && (min + k) % every === 0 && Math.abs(min + k - v) * px < need);
+      if (below && v === at) {
+        ticks.push(`<path d="M${n(X(v))} ${y + 10}V${y + 56}" stroke="${K.dark(COL.sun, .3)}" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>` + K.chip(X(v), y + 68, v, { s: size, c: COL.sun, min: 30 }));
+        continue;
       }
+      if (!(hot || (main && !near(v) && !crowded))) continue;
+      if (secret(v)) ticks.push(K.chip(X(v), y + 34, "?", { s: size, c: "#ffd5de", ink: "#b3204a", min: 28 }));
+      else if (v === at) ticks.push(K.chip(X(v), y + 34, v, { s: size, c: COL.sun, min: 26, pad: px < 34 ? 8 : 18 }));
+      else ticks.push(K.text(X(v), y + 40, v, { s: size, c: hot || visited.includes(v) ? INK : SOFT }));
     }
-    const extras = [];
+    const sign = dir === "up" ? "+" : "−";
+    const arcs = hops.map((to, i) =>
+      hop(X(dir === "up" ? to - step : to + step), X(to), y - 9, hopH, step * px >= 30 ? `${sign}${step}` : "", 200 + i * 280));
+    const pins = marks.map((v, i) => `<g class="nl-hop" style="animation-delay:${200 + i * 120}ms">
+      <line x1="${n(X(v))}" y1="${y - 30}" x2="${n(X(v))}" y2="${y - 6}" stroke="${K.dark(COL.coral, .3)}" stroke-width="3" stroke-linecap="round"/>
+      ${K.ball({ cx: X(v), cy: y - 32, r: Math.min(9, px * .42), c: COL.coral, ground: false })}</g>`);
+    const leaps = jumps.map((j, i) => hop(X(j.from), X(j.to), y - 9, high(Math.abs(j.to - j.from)), j.text || "", 200 + i * 320));
+    const H = y + (below ? 92 : 60);
+    return wrap("teach-numline", K.svg(W, H, `${rail(X(min), X(max), y)}${ticks.join("")}${arcs.join("")}${leaps.join("")}${pins.join("")}
+      ${at != null ? marker(X(at), y - 9, moving ? 32 : y - 48) : ""}`,
+      `Number line from ${min} to ${max}${at != null ? `, marker at ${secret(at) ? "the unknown number" : at}` : ""}${hops.length ? `, hops to ${hops.map((v) => secret(v) ? "?" : v).join(", ")}` : ""}${jumps.map((j) => `, jump ${j.text || ""} from ${j.from} to ${j.to}`).join("")}${marks.length ? `, marked: ${marks.join(", ")}` : ""}`), label);
+  });
+
+  // ---- ten frames: a tray with ten wells ----
+  function tenFrameSvg({ filled = 0, color = COL.berry, overflow = 0 }) {
+    const c = 46, g = 5, pad = 14, W = 5 * (c + g) - g, H = 2 * (c + g) - g, out = [];
+    out.push(K.tile({ x: pad - 9, y: pad - 9, w: W + 18, h: H + 18, c: "#efe7ff", t: 7, r: 14 }));
+    for (let i = 0; i < 10; i++) {
+      const x = pad + (i % 5) * (c + g), y = pad + Math.floor(i / 5) * (c + g);
+      out.push(K.well({ x, y, w: c, h: c, r: 9 }));
+      if (i < filled) out.push(K.ball({ cx: x + c / 2, cy: y + c / 2, r: 17, c: color, cls: "tv-pop", delay: 200 + i * 70 }));
+    }
     for (let i = 0; i < overflow; i++) {
-      extras.push(`<circle cx="${5 * (cell + gap) + 22 + i * 22}" cy="${cell}" r="9" fill="#ff7a93"/>`);
+      out.push(K.ball({ cx: pad + W + 40 + i * 38, cy: pad + H / 2, r: 16, c: COL.coral, cls: "tv-pop", delay: 200 + (filled + i) * 70 }));
     }
-    const w = 5 * (cell + gap) + (overflow ? 22 + overflow * 22 : 0) + 4;
-    const hgt = 2 * (cell + gap) + (label ? 22 : 4);
-    return `<svg viewBox="0 0 ${w} ${hgt}" role="img" aria-label="Ten frame with ${filled} filled">
-      ${cells.join("")}
-      ${extras.join("")}
-      ${label ? `<text x="${w / 2}" y="${2 * (cell + gap) + 16}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="14" font-weight="700"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
+    const vw = W + pad * 2 + (overflow ? 24 + overflow * 38 : 0);
+    return K.svg(vw, H + pad * 2 + 10, out.join(""), `Ten frame with ${filled} filled${overflow ? ` and ${overflow} more` : ""}`, { max: vw * 1.15 });
   }
-
-  register("tenFrame", function (params) {
-    const wrap = h("div", { class: "teach-viz teach-tenframe" });
-    wrap.innerHTML = tenFrameSvg(params);
-    return wrap;
-  });
-
+  register("tenFrame", (p) => wrap("teach-tenframe", tenFrameSvg(p), p.label));
   register("twoTenFrames", function ({ a = 0, b = 0, aLabel = "", bLabel = "" }) {
-    const wrap = h("div", { class: "teach-viz teach-tenframes-pair" });
-    wrap.innerHTML =
-      `<div class="teach-tf-slot">${tenFrameSvg({ filled: a, color: "#a78bfa", label: aLabel })}</div>
-       <span class="teach-plus">+</span>
-       <div class="teach-tf-slot">${tenFrameSvg({ filled: b, color: "#ff7a93", label: bLabel })}</div>`;
-    return wrap;
+    const side = (k, color, lbl) => `<div class="teach-tf-slot">${tenFrameSvg({ filled: k, color })}${lbl ? `<div class="tv-label">${lbl}</div>` : ""}</div>`;
+    return wrap("teach-tenframes-pair", `${side(a, COL.berry, aLabel)}<span class="teach-plus">+</span>${side(b, COL.coral, bLabel)}`);
   });
 
-  // ---- placeValue blocks (hundreds flats + tens rods + ones cubes) ----
+  // ---- placeValue: true-scale base-ten blocks (one flat = 10 rods = 100 cubes) ----
   register("placeValue", function (params = {}) {
-    let { hundreds = 0, tens = 0, ones = 0, label = null, highlight = null } = params;
-    // Several callers pass `{ value: N }` instead of decomposing — accept that
-    // and split it out. Without this, the renderer silently drops the value
-    // and produces an empty SVG (same defect class as the original numer/num
-    // and skip-count step bugs).
+    let { hundreds = 0, tens = 0, ones = 0, label = null } = params;
     if (params.value != null) {
       const v = Math.max(0, Math.floor(params.value));
-      hundreds = Math.floor(v / 100);
-      tens = Math.floor((v % 100) / 10);
-      ones = v % 10;
+      hundreds = Math.floor(v / 100); tens = Math.floor((v % 100) / 10); ones = v % 10;
     }
-    const parts = [];
-    // hundreds: 10x10 flat
+    const u = 13, big = u * 10, d = 9, out = [];
+    let k = 0;
+    const pause = Math.min(80, 1200 / (hundreds + tens + ones || 1));   // many blocks land faster: counting can start soon
+    const lines = (x, y, w, hh, c) => {
+      let s = "";
+      for (let i = u; i < w - 1; i += u) s += `M${x + i} ${y}v${hh}`;
+      for (let i = u; i < hh - 1; i += u) s += `M${x} ${y + i}h${w}`;
+      return s ? `<path d="${s}" stroke="${K.dark(c, .32)}" stroke-width="1.1" opacity=".55" fill="none"/>` : "";
+    };
+    const piece = (x, y, w, hh, c) => out.push(K.block({ x, y, w, h: hh, c, d, r: 3, extra: lines(x, y, w, hh, c), cls: "tv-drop", delay: Math.round(240 + (k++) * pause) }));
+    const perRow = hundreds > 4 ? Math.ceil(hundreds / 2) : Math.max(1, hundreds);
+    const rows = hundreds > 4 ? 2 : 1;
+    const base = 12 + rows * big + (rows - 1) * 22;
     for (let i = 0; i < hundreds; i++) {
-      const gx = i * 70;
-      parts.push(`<g transform="translate(${gx} 0)">
-        <rect width="60" height="60" rx="3" fill="#ffd93d" stroke="#6b5b95" stroke-width="1.5"/>
-        <g stroke="#6b5b95" stroke-width="0.5" opacity="0.5">
-          ${[1,2,3,4,5,6,7,8,9].map(n => `<line x1="${n*6}" y1="0" x2="${n*6}" y2="60"/>`).join("")}
-          ${[1,2,3,4,5,6,7,8,9].map(n => `<line x1="0" y1="${n*6}" x2="60" y2="${n*6}"/>`).join("")}
-        </g>
-      </g>`);
+      const r = Math.floor(i / perRow);
+      piece(8 + (i % perRow) * (big + 22), 12 + r * (big + 22), big, big, COL.sun);
     }
-    const hx = hundreds * 70;
-    // tens: tall rods
-    for (let i = 0; i < tens; i++) {
-      const gx = hx + i * 18;
-      parts.push(`<g transform="translate(${gx} 0)">
-        <rect width="12" height="60" rx="2" fill="#a78bfa" stroke="#6b5b95" stroke-width="1"/>
-        <g stroke="#6b5b95" stroke-width="0.5" opacity="0.5">
-          ${[1,2,3,4,5,6,7,8,9].map(n => `<line x1="0" y1="${n*6}" x2="12" y2="${n*6}"/>`).join("")}
-        </g>
-      </g>`);
-    }
-    const tx = hx + tens * 18 + (tens ? 8 : 0);
-    // ones: small cubes in 5-col grid
-    for (let i = 0; i < ones; i++) {
-      const col = i % 5, row = Math.floor(i / 5);
-      parts.push(`<g transform="translate(${tx + col * 12} ${row * 12})">
-        <rect width="10" height="10" rx="2" fill="#ff7a93" stroke="#6b5b95" stroke-width="0.8"/>
-      </g>`);
-    }
-    const oneCols = ones > 0 ? Math.min(5, ones) : 0;
-    const w = Math.max(hx + tens * 18 + oneCols * 12 + 8, 80);
-    const hgt = 60 + (label ? 22 : 4);
-    const wrap = h("div", { class: "teach-viz teach-pv" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" role="img" aria-label="Place value blocks">
-      ${parts.join("")}
-      ${label ? `<text x="${w/2}" y="${60 + 16}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="14" font-weight="700"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
+    let x = 8 + (hundreds ? perRow * (big + 22) + 8 : 0);
+    for (let i = 0; i < tens; i++) { piece(x, base - big, u, big, COL.berry); x += u + 15 + (i % 5 === 4 ? 8 : 0); }
+    if (tens) x += 14;
+    for (let i = 0; i < ones; i++) piece(x + Math.floor(i / 5) * (u + 16), base - u - (i % 5) * (u + 12), u, u, COL.coral);
+    if (ones) x += Math.ceil(ones / 5) * (u + 16);
+    const W = Math.max(x + 14, 120);
+    return wrap("teach-pv", K.svg(W, base + 18, K.shadow(W / 2, base + 5, W / 2, 9) + out.join(""),
+      `Place value blocks: ${hundreds} hundreds, ${tens} tens, ${ones} ones`, { max: Math.min(640, W * 1.5) }), label);
   });
 
-  // ---- breakApartArray (interactive: kid splits an N×M array along a row line) ----
-  //
-  // Why this exists
-  // ---------------
-  // The distributive property is fundamentally visual: kids learn
-  // 6 × 8 = (5 × 8) + (1 × 8) by SEEING the 6×8 array cut into two pieces.
-  // The static "array" viz shows 48 dots in a wall — the partition is left
-  // to the kid's imagination, which fails for autism-spectrum and challenged
-  // learners who need the cut to be CONCRETE and KINESTHETIC.
-  //
-  // This viz lets the kid TAP a gap between any two rows to set the split.
-  // The two regions color-code (top = IN-blue, bottom = OUT-mint), a side
-  // readout shows each piece's product and the sum below shows the
-  // distributive recombination. The "splitTarget" param marks the intended
-  // split for the question — but mirror splits (top↔bottom flipped) are
-  // accepted as equivalent because 5+1 and 1+5 partition the same total.
-  //
-  // Params
-  // ------
-  //   rows, cols:     array dimensions
-  //   splitTarget:    where the question wants the split (1..rows-1).
-  //                   The viz starts there. Tapping moves the line.
-  //   showSum:        when true, the bottom card shows "a + b = N×M".
-  //                   Default true.
-  //   label:          caption shown below the readout
-  //   colorTop:       fill for the top region (default IN-blue #7dd3fc)
-  //   colorBottom:    fill for the bottom region (default OUT-mint #6ee7b7)
-  register("breakApartArray", function ({
-    rows = 6, cols = 8, splitTarget = null, splitAxis = "row",
-    showSum = true, label = null,
-    colorTop = "#7dd3fc", colorBottom = "#6ee7b7",
-  }) {
-    // splitAxis "row": cut horizontally → top/bottom regions, max split = rows
-    // splitAxis "col": cut vertically   → left/right regions, max split = cols
-    const isRow = splitAxis !== "col";
-    const axisCount = isRow ? rows : cols;
-    const target = (Number.isInteger(splitTarget) && splitTarget >= 1 && splitTarget < axisCount)
-      ? splitTarget
-      : Math.floor(axisCount / 2);
-    const cell = 34;
-    const padX = 6, padY = 6;
-    const gridW = cols * cell + padX * 2;
-    const gridH = rows * cell + padY * 2;
-    // Split lines live BETWEEN rows (or columns). With N items there are N-1
-    // gap positions. We render each as an invisible click-target band so the
-    // kid can tap between any two rows/cols to move the split there.
-    function buildSvg(currentSplit) {
-      const dots = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cx = padX + c * cell + cell / 2;
-          const cy = padY + r * cell + cell / 2;
-          // For row-axis split: dots in rows < split are "top" color.
-          // For col-axis split: dots in cols < split are "left" color.
-          const inFirst = isRow ? (r < currentSplit) : (c < currentSplit);
-          const fill = inFirst ? colorTop : colorBottom;
-          dots.push(`<circle cx="${cx}" cy="${cy}" r="12"
-            fill="${fill}" stroke="#6b5b95" stroke-width="1.5"/>`);
-          dots.push(`<circle cx="${cx - 3}" cy="${cy - 3}" r="4"
-            fill="#fff" opacity="0.45"/>`);
-        }
-      }
-      // The visible split line — thick dashed divider, oriented per axis
-      let splitLine;
-      if (isRow) {
-        const lineY = padY + currentSplit * cell;
-        splitLine = `<line class="ba-split-line"
-          x1="${padX - 2}" y1="${lineY}" x2="${gridW - padX + 2}" y2="${lineY}"
-          stroke="#3a2e5f" stroke-width="3.5" stroke-dasharray="6 4"/>`;
-      } else {
-        const lineX = padX + currentSplit * cell;
-        splitLine = `<line class="ba-split-line"
-          x1="${lineX}" y1="${padY - 2}" x2="${lineX}" y2="${gridH - padY + 2}"
-          stroke="#3a2e5f" stroke-width="3.5" stroke-dasharray="6 4"/>`;
-      }
-      // Invisible click bands between each adjacent row/col pair
-      const bands = [];
-      for (let g = 1; g < axisCount; g++) {
-        if (isRow) {
-          const y = padY + g * cell - cell / 2;
-          bands.push(`<rect class="ba-gap-band" data-split="${g}"
-            x="0" y="${y}" width="${gridW}" height="${cell}"
-            fill="transparent" style="cursor: pointer"/>`);
-        } else {
-          const x = padX + g * cell - cell / 2;
-          bands.push(`<rect class="ba-gap-band" data-split="${g}"
-            x="${x}" y="0" width="${cell}" height="${gridH}"
-            fill="transparent" style="cursor: pointer"/>`);
-        }
-      }
-      const ariaAxis = isRow ? "row" : "column";
-      return `<svg viewBox="0 0 ${gridW} ${gridH}" role="img"
-        aria-label="${rows} by ${cols} array, split at ${ariaAxis} ${currentSplit}">
-        ${dots.join("")}
-        ${splitLine}
-        ${bands.join("")}
-      </svg>`;
-    }
-    function buildReadout(currentSplit) {
-      // For row-axis: "Top" / "Bottom" are the visual orientation labels.
-      //                Each piece is (split × cols) and ((rows-split) × cols).
-      // For col-axis: "Left" / "Right" labels. Each piece is (rows × split)
-      //                and (rows × (cols-split)).
-      let firstLabel, secondLabel, firstEq, secondEq, firstProd, secondProd;
-      if (isRow) {
-        firstLabel  = "Top";
-        secondLabel = "Bottom";
-        firstProd  = currentSplit * cols;
-        secondProd = (rows - currentSplit) * cols;
-        firstEq    = `${currentSplit} × ${cols} = ${firstProd}`;
-        secondEq   = `${rows - currentSplit} × ${cols} = ${secondProd}`;
-      } else {
-        firstLabel  = "Left";
-        secondLabel = "Right";
-        firstProd  = rows * currentSplit;
-        secondProd = rows * (cols - currentSplit);
-        firstEq    = `${rows} × ${currentSplit} = ${firstProd}`;
-        secondEq   = `${rows} × ${cols - currentSplit} = ${secondProd}`;
-      }
-      const total = rows * cols;
-      const sumCard = showSum
-        ? `<div class="ba-sum">${firstProd} + ${secondProd} = ${total}</div>`
-        : "";
-      return `
-        <div class="ba-readout">
-          <div class="ba-piece ba-piece-top">
-            <span class="ba-piece-label">${firstLabel}:</span>
-            <span class="ba-piece-eq">${firstEq}</span>
-          </div>
-          <div class="ba-piece ba-piece-bottom">
-            <span class="ba-piece-label">${secondLabel}:</span>
-            <span class="ba-piece-eq">${secondEq}</span>
-          </div>
-          ${sumCard}
-        </div>`;
-    }
-    const wrap = h("div", { class: "teach-viz teach-break-apart" });
-    wrap.dataset.split = String(target);
-    wrap.dataset.target = String(target);
-    function render(split) {
-      wrap.dataset.split = String(split);
-      wrap.innerHTML = `
-        <div class="ba-grid" style="--top-color:${colorTop}; --bottom-color:${colorBottom};">
-          ${buildSvg(split)}
-        </div>
-        ${buildReadout(split)}
-        ${label ? `<div class="ba-label">${label}</div>` : ""}
-      `;
-      // Wire interactivity AFTER DOM is in place
-      wrap.querySelectorAll(".ba-gap-band").forEach((band) => {
-        band.addEventListener("click", (e) => {
-          const newSplit = parseInt(band.getAttribute("data-split"), 10);
-          if (Number.isInteger(newSplit)) render(newSplit);
-        });
-        // Touch support — same handler is fine since click fires on tap.
-        band.addEventListener("touchstart", (e) => { e.preventDefault(); band.click(); }, { passive: false });
-      });
-    }
-    render(target);
-    return wrap;
-  });
-
-  // ---- array (m rows × n cols of dots) ----
-  register("array", function ({ rows = 3, cols = 4, color = "#a78bfa", label = null }) {
-    const cell = 34;
-    const dots = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        // Stagger each cell's animation by row-major index so dots pop
-        // in left-to-right, top-to-bottom — matching the reading order
-        // of the array and the way kids are taught to count it.
-        const idx = r * cols + c;
-        const delay = 200 + idx * 55;
-        dots.push(`<circle cx="${c * cell + cell / 2}" cy="${r * cell + cell / 2}" r="12"
-          fill="${color}" stroke="#6b5b95" stroke-width="1.5"
-          style="animation-delay:${delay}ms"/>`);
-        dots.push(`<circle cx="${c * cell + cell / 2 - 3}" cy="${r * cell + cell / 2 - 3}" r="4"
-          fill="#fff" opacity="0.5"
-          style="animation-delay:${delay}ms"/>`);
-      }
-    }
-    const w = cols * cell + 6;
-    const hgt = rows * cell + (label ? 22 : 6);
-    const wrap = h("div", { class: "teach-viz teach-array" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" role="img" aria-label="${rows} by ${cols} array">
-      ${dots.join("")}
-      ${label ? `<text x="${w/2}" y="${rows * cell + 16}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="14" font-weight="700"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- barModel (whole / parts) ----
-  register("barModel", function ({ whole = null, parts = [], label = null }) {
-    const width = 480, height = 60, pad = 4;
-    const total = parts.reduce((s, p) => s + (p.value || 0), 0) || 1;
-    const colors = ["#a78bfa", "#ff7a93", "#6ee7b7", "#ffd93d", "#7dd3fc", "#ffb077"];
-    let x = pad;
-    const segs = parts.map((p, i) => {
-      const w = Math.max(24, Math.round((p.value / total) * (width - pad * 2)));
-      const c = p.color || colors[i % colors.length];
-      const seg = `<g transform="translate(${x} 0)">
-        <rect width="${w}" height="${height}" rx="8" fill="${c}" stroke="#6b5b95" stroke-width="1.5"/>
-        <text x="${w/2}" y="${height/2 + 6}" text-anchor="middle"
-              font-family="Fredoka, sans-serif" font-size="18" font-weight="800" fill="#fff">${p.label || p.value}</text>
-      </g>`;
-      x += w + 2;
-      return seg;
-    });
-    const wholeTxt = whole != null
-      ? `<g>
-           <line x1="${pad}" y1="${height + 12}" x2="${x - 2}" y2="${height + 12}" stroke="#6b5b95" stroke-width="1.5"/>
-           <line x1="${pad}" y1="${height + 8}" x2="${pad}" y2="${height + 16}" stroke="#6b5b95" stroke-width="1.5"/>
-           <line x1="${x - 2}" y1="${height + 8}" x2="${x - 2}" y2="${height + 16}" stroke="#6b5b95" stroke-width="1.5"/>
-           <text x="${(x - 2 + pad)/2}" y="${height + 30}" text-anchor="middle"
-                 font-family="Fredoka, sans-serif" font-size="15" font-weight="800"
-                 fill="#6b5b95">Total: ${whole}</text>
-         </g>`
-      : "";
-    const hgt = height + (whole != null ? 38 : 6) + (label ? 22 : 0);
-    const wrap = h("div", { class: "teach-viz teach-barmodel" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${x + pad} ${hgt}" role="img" aria-label="Bar model">
-      ${segs.join("")}
-      ${wholeTxt}
-      ${label ? `<text x="${(x + pad)/2}" y="${hgt - 4}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="13" font-weight="700"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- fractionBar ----
-  // Accepts either `num` or `numer` for the numerator — older op files use
-  // both spellings, and silently defaulting to 1 used to hide the mismatch
-  // (1/2 rendered correctly but 2/4, 4/8, etc. still only shaded 1 cell).
-  //
-  // Multi-whole mode
-  // ----------------
-  // When `wholes: N` (N >= 2) is passed, the viz renders N FULL bars side-by-
-  // side (each uncut, denom=1, fully shaded). This is the right rendering for
-  // teaching "whole numbers are fractions too" — the kid needs to SEE N whole
-  // bars to understand that 5 wholes = 5/1, not infer it from one bar with a
-  // misleading "another 1" label.
-  register("fractionBar", function (params = {}) {
-    const { denom = 4, color = "#ff7a93", label = null, wholes = null } = params;
-    const num = params.num != null ? params.num
-              : params.numer != null ? params.numer
-              : 1;
-
-    // Multi-whole rendering: N uncut bars side-by-side.
-    if (Number.isInteger(wholes) && wholes >= 2) {
-      const totalW = 360, gap = 6, padX = 2;
-      const barH = 60;
-      const barW = (totalW - padX * 2 - gap * (wholes - 1)) / wholes;
-      const bars = [];
-      for (let i = 0; i < wholes; i++) {
-        const x = padX + i * (barW + gap);
-        // Stagger so the kid SEES each whole bar appear in turn — same
-        // animation language as the single-bar shading.
-        const delay = 200 + i * 220;
-        bars.push(`<rect class="fb-shade" style="animation-delay:${delay}ms"
-          x="${x}" y="0" width="${barW}" height="${barH}"
-          fill="${color}" stroke="#6b5b95" stroke-width="1.5" rx="4"/>`);
-      }
-      const hgt = barH + (label ? 24 : 4);
-      const wrap = h("div", { class: "teach-viz teach-fraction" });
-      wrap.innerHTML = `<svg viewBox="0 0 ${totalW} ${hgt}" role="img" aria-label="${wholes} whole bars">
-        ${bars.join("")}
-        ${label ? `<text x="${totalW/2}" y="${barH + 18}" text-anchor="middle"
-                     font-family="Fredoka, sans-serif" font-size="15" font-weight="800"
-                     fill="#6b5b95">${label}</text>` : ""}
-      </svg>`;
-      return wrap;
-    }
-
-    const width = 360, height = 60, pad = 2;
-    const segW = (width - pad * 2) / denom;
-    // Shaded segments fade in left-to-right with a staggered delay, so the
-    // visual reads as "we're coloring 3 of 5 pieces" — an action, not a static
-    // diagram. Unshaded segments appear immediately (the bar's structure).
-    const segs = [];
-    for (let i = 0; i < denom; i++) {
-      const shaded = i < num;
-      const cls = shaded ? "fb-shade" : "fb-empty";
-      const delay = shaded ? 200 + i * 220 : 0;
-      const styleAttr = shaded ? ` style="animation-delay:${delay}ms"` : "";
-      segs.push(`<rect class="${cls}"${styleAttr} x="${pad + i * segW}" y="0" width="${segW}" height="${height}"
-        fill="${shaded ? color : "#fff"}" stroke="#6b5b95" stroke-width="1.5"/>`);
-    }
-    const hgt = height + (label ? 24 : 4);
-    const wrap = h("div", { class: "teach-viz teach-fraction" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} ${hgt}" role="img" aria-label="Fraction ${num} of ${denom}">
-      ${segs.join("")}
-      ${label ? `<text x="${width/2}" y="${height + 18}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="15" font-weight="800"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- equalGroups (N groups of M) ----
-  register("equalGroups", function (params = {}) {
-    const { groups = 3, emoji = "🍓", label = null } = params;
-    // Accept both `size` (newer files) and `per` (older files) for the
-    // count of items per group. Without this fallback, callers passing `per`
-    // silently render the default `size: 4` instead — same defect class as
-    // the fractionBar numer/num bug.
-    const size = params.size != null ? params.size
-              : params.per  != null ? params.per
-              : 4;
-    const slots = [];
-    for (let g = 0; g < groups; g++) {
-      const items = [];
-      for (let i = 0; i < size; i++) {
-        const span = h("span", { class: "teach-eg-item" }, emoji);
-        // Stagger items left-to-right within a group, then group-by-group
-        // — matches how a teacher would point and count: "1, 2, 3 in this
-        // group… 1, 2, 3 in this group…"
-        span.style.animationDelay = (200 + (g * size + i) * 60) + "ms";
-        items.push(span);
-      }
-      slots.push(h("div", { class: "teach-eg-group" }, items));
-    }
-    const children = [h("div", { class: "teach-eg-row" }, slots)];
-    if (label) children.push(h("div", { class: "teach-eg-label" }, label));
-    return h("div", { class: "teach-viz teach-equalgroups" }, children);
-  });
-
-  // ---- functionTable (Function Machine + IN/OUT table for stages A–E) ----
-  //
-  // The whole point of this viz is that one consistent picture carries the
-  // instruction across every stage of a function-table lesson. The machine
-  // externalises the *rule* (literal, mechanical); the table externalises the
-  // *pattern* across rows. Colour is used as language: IN is one colour, OUT
-  // is another, the rule is a third, and any unknown slot is the coral "?".
-  //
-  // Params:
-  //   rule:    { op: "+"|"−"|"×"|"÷", n: 3 }   — null/omit ⇒ rule unknown (Stage D)
-  //   rows:    [{ in: 1, out: 4 }, ...]        — null cell ⇒ "?" (Stages B, C, E)
-  //   activeRowIdx: number                     — which row gets the highlight band
-  //   machine: { in: 3, out: 6, showOut: bool } — what's in the machine slots
-  //                                              (showOut:false ⇒ OUT slot blank)
-  //   autoPlay: bool                           — Stage A: cycle through rows on a timer
-  //   caption: string
-  register("functionTable", function (params = {}) {
-    const {
-      rule = null,
-      rows = [],
-      activeRowIdx = null,
-      machine = null,
-      autoPlay = false,
-      caption = null,
-    } = params;
-
-    // Colour language — these MUST stay consistent across every appearance
-    // in the app so children learn to read the colour, not just the label.
-    const C_IN   = "#7dd3fc";  // sky blue   — input
-    const C_OUT  = "#6ee7b7";  // mint       — output
-    const C_RULE = "#ffd93d";  // sun yellow — rule
-    const C_UNK  = "#ff7a93";  // coral      — unknown / missing
-    const C_INK  = "#6b5b95";
-
-    const ruleText = rule
-      ? `${rule.op} ${rule.n}`
-      : "?";
-    const ruleColor = rule ? C_RULE : C_UNK;
-
-    // A slot is "unknown" when its value is explicitly null/"?" (Stages C/E).
-    // Unknown slots paint coral so the colour language stays consistent with
-    // unknown cells in the table — coral always = "this is what we're solving for".
-    const machineInRaw  = machine ? machine.in  : null;
-    const machineOutRaw = machine ? machine.out : null;
-    const inIsKnown  = machine && machineInRaw !== null && machineInRaw !== undefined && machineInRaw !== "?";
-    const outIsShownAndKnown = machine && machine.showOut && machineOutRaw !== null && machineOutRaw !== undefined && machineOutRaw !== "?";
-    const machineIn  = inIsKnown ? machineInRaw : (machine ? "?" : "");
-    const machineOut = outIsShownAndKnown ? machineOutRaw
-                       : (machine && machine.showOut ? "?" : "");
-    const inFill  = machine ? (inIsKnown ? C_IN : C_UNK) : "#fff";
-    const outFill = machine && machine.showOut ? (outIsShownAndKnown ? C_OUT : C_UNK) : "#fff";
-
-    // ---- Machine SVG (left) -------------------------------------------------
-    // 320×200 viewBox. IN slot left, rule box centre, OUT slot right.
-    const machineSvg = `
-      <svg viewBox="0 0 320 200" role="img" aria-label="Function machine"
-           class="ft-machine-svg">
-        <!-- Conveyor base -->
-        <rect x="10" y="120" width="300" height="14" rx="6"
-              fill="#efeafd" stroke="${C_INK}" stroke-width="1.5"/>
-        <!-- IN slot -->
-        <g class="ft-in-tile">
-          <rect x="18" y="56" width="64" height="64" rx="10"
-                fill="${inFill}" stroke="${C_INK}" stroke-width="2.5"/>
-          <text x="50" y="98" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="32"
-                font-weight="800" fill="${C_INK}">${machineIn}</text>
-          <text x="50" y="40" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="13"
-                font-weight="800" fill="${C_INK}">IN</text>
-        </g>
-        <!-- Arrow into machine -->
-        <g>
-          <line x1="88" y1="88" x2="118" y2="88" stroke="${C_INK}" stroke-width="3"/>
-          <polygon points="118,82 128,88 118,94" fill="${C_INK}"/>
-        </g>
-        <!-- Rule box (the machine itself) -->
-        <g class="ft-rule-box ${rule ? "" : "ft-rule-unknown"}">
-          <rect x="130" y="38" width="80" height="100" rx="14"
-                fill="${ruleColor}" stroke="${C_INK}" stroke-width="3"/>
-          <!-- little gears on top to read as "machine" -->
-          <circle cx="148" cy="32" r="6" fill="${C_INK}"/>
-          <circle cx="170" cy="28" r="7" fill="${C_INK}"/>
-          <circle cx="192" cy="32" r="6" fill="${C_INK}"/>
-          <text x="170" y="98" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="26"
-                font-weight="900" fill="${C_INK}">${ruleText}</text>
-          <text x="170" y="156" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="13"
-                font-weight="800" fill="${C_INK}">RULE</text>
-        </g>
-        <!-- Arrow out of machine -->
-        <g>
-          <line x1="216" y1="88" x2="246" y2="88" stroke="${C_INK}" stroke-width="3"/>
-          <polygon points="246,82 256,88 246,94" fill="${C_INK}"/>
-        </g>
-        <!-- OUT slot -->
-        <g class="ft-out-tile">
-          <rect x="248" y="56" width="64" height="64" rx="10"
-                fill="${outFill}" stroke="${C_INK}" stroke-width="2.5"/>
-          <text x="280" y="98" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="32"
-                font-weight="800" fill="${C_INK}">${machineOut}</text>
-          <text x="280" y="40" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="13"
-                font-weight="800" fill="${C_INK}">OUT</text>
-        </g>
-      </svg>`;
-
-    // ---- Table SVG (right) --------------------------------------------------
-    // Two columns IN | OUT. Rows render with cell value or "?" if null.
-    // Active row gets a soft yellow band behind it.
-    const rowH = 36;
-    const tablePadTop = 38;
-    const tableW = 200;
-    const tableH = tablePadTop + Math.max(1, rows.length) * rowH + 8;
-    const colX = [50, 150]; // centres of IN and OUT columns
-
-    const headerRow = `
-      <rect x="4" y="6" width="${tableW - 8}" height="26" rx="6"
-            fill="#fff" stroke="${C_INK}" stroke-width="2"/>
-      <text x="${colX[0]}" y="24" text-anchor="middle"
-            font-family="Fredoka, sans-serif" font-size="14"
-            font-weight="800" fill="${C_INK}">IN</text>
-      <text x="${colX[1]}" y="24" text-anchor="middle"
-            font-family="Fredoka, sans-serif" font-size="14"
-            font-weight="800" fill="${C_INK}">OUT</text>
-      <line x1="100" y1="6" x2="100" y2="${tableH - 4}"
-            stroke="${C_INK}" stroke-width="1.5" opacity="0.4"/>`;
-
-    const rowParts = rows.map((r, i) => {
-      const y = tablePadTop + i * rowH;
-      const isActive = activeRowIdx === i;
-      const band = isActive
-        ? `<rect x="4" y="${y - 2}" width="${tableW - 8}" height="${rowH}" rx="6"
-                 fill="#fff4d6" opacity="0.9"/>`
-        : "";
-      const rowDim = (activeRowIdx != null && !isActive) ? ' opacity="0.55"' : "";
-
-      const inIsUnknown = r.in === null || r.in === undefined;
-      const outIsUnknown = r.out === null || r.out === undefined;
-      const inFill = inIsUnknown ? C_UNK : C_IN;
-      const outFill = outIsUnknown ? C_UNK : C_OUT;
-
-      return `
-        ${band}
-        <g${rowDim}>
-          <rect x="14" y="${y}" width="72" height="${rowH - 8}" rx="6"
-                fill="${inFill}" stroke="${C_INK}" stroke-width="1.5"
-                opacity="${inIsUnknown ? 0.85 : 0.85}"/>
-          <text x="${colX[0]}" y="${y + rowH/2 + 1}" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="18"
-                font-weight="800" fill="${C_INK}">${inIsUnknown ? "?" : r.in}</text>
-          <rect x="114" y="${y}" width="72" height="${rowH - 8}" rx="6"
-                fill="${outFill}" stroke="${C_INK}" stroke-width="1.5"
-                opacity="${outIsUnknown ? 0.85 : 0.85}"/>
-          <text x="${colX[1]}" y="${y + rowH/2 + 1}" text-anchor="middle"
-                font-family="Fredoka, sans-serif" font-size="18"
-                font-weight="800" fill="${C_INK}">${outIsUnknown ? "?" : r.out}</text>
-        </g>`;
-    }).join("");
-
-    const tableSvg = `
-      <svg viewBox="0 0 ${tableW} ${tableH}" role="img"
-           aria-label="Function table" class="ft-table-svg">
-        <rect x="2" y="2" width="${tableW - 4}" height="${tableH - 4}" rx="10"
-              fill="#fff" stroke="${C_INK}" stroke-width="2.5"/>
-        ${headerRow}
-        ${rowParts}
-      </svg>`;
-
-    // ---- Compose ------------------------------------------------------------
-    const wrap = h("div", { class: "teach-viz teach-functiontable" });
-    wrap.innerHTML = `
-      <div class="ft-stage">
-        <div class="ft-machine">${machineSvg}</div>
-        <div class="ft-table">${tableSvg}</div>
-      </div>
-      ${caption ? `<div class="ft-caption">${caption}</div>` : ""}
-    `;
-
-    // ---- Auto-play (Stage A: machine runs autonomously) --------------------
-    // Cycles activeRowIdx through the rows on a fixed cadence. Same duration
-    // every step — predictability is the instruction here, not flair.
-    if (autoPlay && rows.length > 0) {
-      const machineEl = wrap.querySelector(".ft-machine");
-      const tableEl = wrap.querySelector(".ft-table");
-      const stepMs = 1400;
-      let cur = 0;
-      const tick = () => {
-        if (!wrap.isConnected) return; // viz was unmounted; stop cycling
-        const r = rows[cur];
-        // Re-render with the active row + machine in/out reflecting it.
-        // We do this by re-invoking the renderer — cheapest and avoids drift.
-        const next = window.MR.Viz.render({
-          type: "functionTable",
-          params: {
-            rule, rows, activeRowIdx: cur,
-            machine: { in: r.in, out: r.out, showOut: true },
-            autoPlay: false, // child render must not loop
-            caption: null,
-          },
-        });
-        // Swap just the stage contents to avoid losing the caption underneath.
-        const newStage = next.querySelector(".ft-stage");
-        const oldStage = wrap.querySelector(".ft-stage");
-        if (newStage && oldStage) oldStage.replaceWith(newStage);
-        cur = (cur + 1) % rows.length;
+  // ---- tradeBlocks: ten-sticks and ones, for adding and subtracting with trading ----
+  //   { rows: [{ tens, ones, label?, ring?: 10, fresh?: 1, goneTens?, goneOnes? }], label? }
+  //   ring:  the last n ones stand in a dashed ring (ten ones that are one ten)
+  //   fresh: the last n ten-sticks are the new ones (yellow)
+  //   across: the rows stand side by side with an arrow between: this becomes that
+  register("tradeBlocks", function ({ rows = [], label = null, across = false }) {
+    const u = 10, big = u * 10, d = 7, rowH = big + 34, x0 = !across && rows.some((r) => r.label) ? 78 : 10, out = [];
+    let k = 0, W = 0;
+    const lines = (x, y, w, hh, c) => {
+      let s = "";
+      for (let i = u; i < hh - 1; i += u) s += `M${x} ${y + i}h${w}`;
+      return s ? `<path d="${s}" stroke="${K.dark(c, .32)}" stroke-width="1" opacity=".55" fill="none"/>` : "";
+    };
+    rows.forEach((r, ri) => {
+      const { tens = 0, ones = 0, ring = 0, fresh = 0, goneTens = 0, goneOnes = 0 } = r, base = 14 + (across ? 0 : ri * rowH) + big;
+      const piece = (x, y, w, hh, c, gone) => {
+        out.push(`<g${gone ? ' opacity=".5"' : ""}>${K.block({ x, y, w, h: hh, c: gone ? "#cfc8dc" : c, d, r: 2.5, extra: lines(x, y, w, hh, c), cls: "tv-drop", delay: 200 + (k++) * 45 })}</g>`);
+        if (gone) out.push(`<path class="tv-pop" style="animation-delay:900ms" d="M${x - 3} ${y + hh + 3}L${x + w + 5} ${y - 5}" stroke="#b3204a" stroke-width="3.4" stroke-linecap="round"/>`);
       };
-      // Kick off shortly after mount so the initial frame is visible first.
-      setTimeout(() => {
-        tick();
-        wrap._ftTimer = setInterval(tick, stepMs);
-      }, 600);
-    }
-
-    return wrap;
-  });
-
-  // ---- shapeGrid (display polygons) ----
-  register("shapeGrid", function ({ shapes = [], label = null }) {
-    const tiles = shapes.map((s) => {
-      const name = s.name || s.kind || "?";
-      const svg = shapeSvg(s);
-      const tile = h("div", { class: "teach-shape-tile" });
-      tile.innerHTML = `${svg}<div class="teach-shape-name">${name}</div>`;
-      return tile;
-    });
-    const children = [h("div", { class: "teach-shape-row" }, tiles)];
-    if (label) children.push(h("div", { class: "teach-eg-label" }, label));
-    return h("div", { class: "teach-viz teach-shapegrid" }, children);
-  });
-
-  function shapeSvg(s) {
-    const fill = s.fill || "#a78bfa";
-    const stroke = "#6b5b95";
-    const size = 80;
-    let inner = "";
-    switch (s.kind) {
-      case "triangle":
-        inner = `<polygon points="40,8 72,68 8,68" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "square":
-        inner = `<rect x="12" y="12" width="56" height="56" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "rectangle":
-        inner = `<rect x="6" y="20" width="68" height="40" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "circle":
-        inner = `<circle cx="40" cy="40" r="30" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "pentagon":
-        inner = `<polygon points="40,8 72,32 60,68 20,68 8,32" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "hexagon":
-        inner = `<polygon points="40,6 70,24 70,56 40,74 10,56 10,24" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "rhombus":
-        inner = `<polygon points="40,8 72,40 40,72 8,40" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      case "trapezoid":
-        inner = `<polygon points="16,20 64,20 74,60 6,60" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        break;
-      default:
-        inner = `<rect x="10" y="10" width="60" height="60" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-    }
-    return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="${s.kind}">${inner}</svg>`;
-  }
-
-  // ---- ruler (length measurement) ----
-  register("ruler", function ({ length = 6, unit = "cm", item = "🖍️", itemLen = 4 }) {
-    const width = 480, pxPerUnit = 48;
-    const rulerW = length * pxPerUnit;
-    const ticks = [];
-    for (let i = 0; i <= length; i++) {
-      const x = i * pxPerUnit;
-      ticks.push(`<line x1="${x}" y1="30" x2="${x}" y2="${i % 5 === 0 ? 52 : 44}" stroke="#6b5b95" stroke-width="${i % 5 === 0 ? 2 : 1}"/>`);
-      ticks.push(`<text x="${x}" y="68" text-anchor="middle" font-family="Fredoka, sans-serif"
-        font-size="12" font-weight="700" fill="#6b5b95">${i}</text>`);
-    }
-    const itemX = 0;
-    const itemPx = itemLen * pxPerUnit;
-    const wrap = h("div", { class: "teach-viz teach-ruler" });
-    wrap.innerHTML = `<svg viewBox="-4 -4 ${Math.max(rulerW + 8, width)} 96" role="img" aria-label="Ruler">
-      <rect x="${itemX}" y="4" width="${itemPx}" height="20" rx="4" fill="#ffd93d" stroke="#6b5b95" stroke-width="1.5"/>
-      <text x="${itemX + itemPx/2}" y="18" text-anchor="middle" font-size="16">${item}</text>
-      <rect x="0" y="30" width="${rulerW}" height="24" fill="#fff" stroke="#6b5b95" stroke-width="2"/>
-      ${ticks.join("")}
-      <text x="${rulerW/2}" y="88" text-anchor="middle" font-family="Fredoka, sans-serif"
-            font-size="14" font-weight="800" fill="#6b5b95">${itemLen} ${unit}</text>
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- clock (analog clock face) ----
-  function analogClockSvg({ hour = 3, minute = 0, label = null, accent = "#a78bfa" }) {
-    const cx = 90, cy = 90, r = 80;
-    const ticks = [];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
-      const x1 = cx + Math.cos(a) * (r - 8);
-      const y1 = cy + Math.sin(a) * (r - 8);
-      const x2 = cx + Math.cos(a) * (r - 2);
-      const y2 = cy + Math.sin(a) * (r - 2);
-      ticks.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#6b5b95" stroke-width="2.5"/>`);
-      const tx = cx + Math.cos(a) * (r - 22);
-      const ty = cy + Math.sin(a) * (r - 22) + 6;
-      const num = i === 0 ? 12 : i;
-      ticks.push(`<text x="${tx}" y="${ty}" text-anchor="middle" font-family="Fredoka, sans-serif"
-        font-size="16" font-weight="800" fill="#6b5b95">${num}</text>`);
-    }
-    const hourA = ((hour % 12) / 12) * Math.PI * 2 + (minute / 60) * (Math.PI / 6) - Math.PI / 2;
-    const minA = (minute / 60) * Math.PI * 2 - Math.PI / 2;
-    const hx = cx + Math.cos(hourA) * (r * 0.55);
-    const hy = cy + Math.sin(hourA) * (r * 0.55);
-    const mx = cx + Math.cos(minA) * (r * 0.78);
-    const my = cy + Math.sin(minA) * (r * 0.78);
-    // Hands sweep from 12 to their target position via CSS rotation. The
-    // hourDeg / minuteDeg vars tell the keyframe where to land. The kid sees
-    // time *progressing* into place, not just appearing — matches the mental
-    // model of a clock ticking forward.
-    const hourDeg = (hour % 12) * 30 + (minute / 60) * 30;
-    const minDeg = minute * 6;
-    return `<svg viewBox="0 0 180 ${label ? 200 : 180}" role="img" aria-label="Clock showing ${hour}:${String(minute).padStart(2,"0")}">
-      <circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff8ed" stroke="#6b5b95" stroke-width="3"/>
-      ${ticks.join("")}
-      <g class="clock-hour-hand" style="--hand-deg:${hourDeg}deg; transform-origin:${cx}px ${cy}px;">
-        <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r * 0.55}" stroke="#3a2e5f" stroke-width="5" stroke-linecap="round"/>
-      </g>
-      <g class="clock-min-hand" style="--hand-deg:${minDeg}deg; transform-origin:${cx}px ${cy}px;">
-        <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r * 0.78}" stroke="${accent}" stroke-width="3.5" stroke-linecap="round"/>
-      </g>
-      <circle cx="${cx}" cy="${cy}" r="5" fill="#3a2e5f"/>
-      ${label ? `<text x="${cx}" y="196" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="15" font-weight="800" fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-  }
-
-  register("clock", function (params) {
-    const wrap = h("div", { class: "teach-viz teach-clock" });
-    wrap.innerHTML = analogClockSvg(params);
-    return wrap;
-  });
-
-  // ---- digitalClock (styled LCD-style readout) ----
-  // Params: hour (1-12 or 0-23), minute (0-59), ampm ("AM"|"PM"|null),
-  //         label (caption below), accent (digit colour).
-  function digitalClockSvg({ hour = 3, minute = 0, ampm = null, label = null, accent = "#3a2e5f" }) {
-    const h_ = Number(hour), m_ = Number(minute);
-    const hh = String(h_).padStart(2, " ");       // leading space for single-digit hour
-    const mm = String(m_).padStart(2, "0");
-    const face = `${hh}:${mm}`;
-    const w = ampm ? 240 : 210;
-    const hgt = label ? 120 : 100;
-    return `<svg viewBox="0 0 ${w} ${hgt}" role="img" aria-label="Digital clock showing ${h_}:${mm}${ampm ? " " + ampm : ""}">
-      <rect x="6" y="6" width="${w - 12}" height="88" rx="14"
-            fill="#1f1436" stroke="#6b5b95" stroke-width="3"/>
-      <rect x="12" y="12" width="${w - 24}" height="76" rx="10"
-            fill="#0f0a1f" opacity="0.85"/>
-      <text x="${ampm ? 110 : w / 2}" y="70" text-anchor="middle"
-            font-family="'Courier New', Menlo, monospace" font-size="56"
-            font-weight="800" letter-spacing="2" fill="${accent}"
-            style="text-shadow:0 0 6px ${accent};">${face}</text>
-      ${ampm ? `<text x="${w - 32}" y="44" text-anchor="middle"
-                     font-family="Fredoka, sans-serif" font-size="18" font-weight="800"
-                     fill="#ffd93d">${ampm}</text>
-                <text x="${w - 32}" y="76" text-anchor="middle"
-                     font-family="Fredoka, sans-serif" font-size="11" font-weight="700"
-                     fill="#c4b5fd">time</text>` : ""}
-      ${label ? `<text x="${w / 2}" y="${hgt - 4}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="15" font-weight="800"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-  }
-
-  register("digitalClock", function (params) {
-    const wrap = h("div", { class: "teach-viz teach-digital-clock" });
-    wrap.innerHTML = digitalClockSvg(params);
-    return wrap;
-  });
-
-  // ---- clockPair (two clocks side-by-side for start/end elapsed time) ----
-  // Params:
-  //   mode: "analog" (default) | "digital" | "mixed" (start analog, end digital)
-  //   start: { hour, minute }, end: { hour, minute }
-  //   startLabel, endLabel, arrowText, label
-  register("clockPair", function ({
-    mode = "analog",
-    start = { hour: 2, minute: 0 },
-    end = { hour: 5, minute: 0 },
-    startLabel = "Start",
-    endLabel = "End",
-    arrowText = "",
-    label = null,
-  }) {
-    const leftMode  = mode === "digital" ? "digital" : "analog";
-    const rightMode = (mode === "digital" || mode === "mixed") ? "digital" : "analog";
-    const leftSvg  = leftMode === "analog"
-      ? analogClockSvg({ hour: start.hour, minute: start.minute || 0, accent: "#6ee7b7" })
-      : digitalClockSvg({ hour: start.hour, minute: start.minute || 0, accent: "#6ee7b7" });
-    const rightSvg = rightMode === "analog"
-      ? analogClockSvg({ hour: end.hour, minute: end.minute || 0, accent: "#ff7a93" })
-      : digitalClockSvg({ hour: end.hour, minute: end.minute || 0, accent: "#ff7a93" });
-    const wrap = h("div", { class: "teach-viz teach-clock-pair" });
-    wrap.innerHTML = `
-      <div class="teach-clock-pair-row">
-        <div class="teach-clock-pair-side">
-          <div class="teach-clock-pair-cap">${startLabel}</div>
-          ${leftSvg}
-        </div>
-        <div class="teach-clock-pair-arrow">
-          <div class="teach-clock-pair-arrow-icon">→</div>
-          ${arrowText ? `<div class="teach-clock-pair-arrow-text">${arrowText}</div>` : ""}
-        </div>
-        <div class="teach-clock-pair-side">
-          <div class="teach-clock-pair-cap">${endLabel}</div>
-          ${rightSvg}
-        </div>
-      </div>
-      ${label ? `<div class="teach-eg-label">${label}</div>` : ""}
-    `;
-    return wrap;
-  });
-
-  // ---- barChart (simple data bars) ----
-  register("barChart", function ({ bars = [], yMax = null, label = null }) {
-    // pad bumped from 28 → 36 so 2-digit y-axis labels fit comfortably
-    // ("10", "20") without crowding the y-axis line.
-    const width = 440, height = 180, pad = 36;
-    const max = yMax || Math.max(...bars.map((b) => b.value || 0), 1);
-    const colors = ["#a78bfa", "#ff7a93", "#6ee7b7", "#ffd93d", "#7dd3fc", "#ffb077"];
-    const slotW = (width - pad * 2) / bars.length;
-    const barW = Math.min(48, slotW * 0.65);
-    const chartH = height - pad * 2;
-
-    // Decide y-axis step so the grid doesn't get cluttered. For 3rd-grade
-    // content max is usually small (≤ 20), so step=1 is the typical case —
-    // every integer gets a grid line and a number label, which is exactly
-    // what the audit asked for: kids can read bar heights directly off the
-    // axis instead of comparing the bar top against a tiny floating number.
-    let yStep = 1;
-    if (max > 50) yStep = 10;
-    else if (max > 20) yStep = 5;
-    else if (max > 10) yStep = 2;
-
-    // Build horizontal grid lines + y-axis labels. Grid lines are drawn FIRST
-    // (= behind the bars) and use a very light lilac so the bars stay visually
-    // dominant. The y=0 line is omitted because the x-axis itself marks it.
-    const gridParts = [];
-    for (let v = 0; v <= max; v += yStep) {
-      const y = height - pad - (v / max) * chartH;
-      if (v > 0) {
-        gridParts.push(
-          `<line x1="${pad}" y1="${y}" x2="${width - pad}" y2="${y}"
-                 stroke="#e9defc" stroke-width="1"/>`
-        );
+      if (r.label && !across) out.push(K.chip(38, base - big / 2 + 4, r.label, { s: 20, min: 56 }));
+      const from = across && ri ? W + 44 : x0;
+      if (from > x0) out.push(`<path d="M${W} ${base - big / 2}h26m-10 -9l10 9l-10 9" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`);
+      let x = from;
+      for (let i = 0; i < tens; i++) { piece(x, base - big, u, big, i >= tens - fresh ? COL.sun : COL.berry, i >= tens - goneTens); x += u + 13 + (i % 5 === 4 ? 6 : 0); }
+      if (tens) x += 16;
+      const at = (i) => [x + Math.floor(i / 5) * (u + 14) + (ring && i >= ring ? 16 : 0), base - u - (i % 5) * (u + 10)];
+      if (ring) {
+        const [a] = at(0), [b] = at(ring - 1);
+        out.push(`<rect class="tv-pop" style="animation-delay:700ms" x="${a - 7}" y="${base - big - 3}" width="${b - a + u + 21}" height="${big + 10}" rx="12" fill="#fff0b3" stroke="#a86f00" stroke-width="2.6" stroke-dasharray="7 5"/>`);
       }
-      gridParts.push(
-        `<text x="${pad - 6}" y="${y + 4}" text-anchor="end"
-               font-family="Fredoka, sans-serif" font-size="11"
-               font-weight="700" fill="#6b5b95">${v}</text>`
-      );
-    }
-
-    // Each bar grows up from the baseline (CSS animation: tv-bar-rise scales
-    // the rect from 0→1 with transform-origin: bottom). We add per-bar delay
-    // inline so bars rise left-to-right, building the chart visibly.
-    const segs = bars.map((b, i) => {
-      const h_ = Math.round((b.value / max) * chartH);
-      const x = pad + i * slotW + (slotW - barW) / 2;
-      const y = height - pad - h_;
-      const c = b.color || colors[i % colors.length];
-      const delay = 200 + i * 160;
-      return `<g>
-        <rect style="animation-delay:${delay}ms" x="${x}" y="${y}" width="${barW}" height="${h_}" rx="6" fill="${c}" stroke="#6b5b95" stroke-width="1.5"/>
-        <text x="${x + barW/2}" y="${y - 4}" text-anchor="middle" font-family="Fredoka, sans-serif"
-              font-size="13" font-weight="800" fill="#6b5b95">${b.value}</text>
-        <text x="${x + barW/2}" y="${height - pad + 16}" text-anchor="middle"
-              font-family="Nunito, sans-serif" font-size="13" fill="#6b5b95">${b.label || ""}</text>
-      </g>`;
+      const isGone = (i) => i >= ones - goneOnes;
+      for (let i = 0; i < ones; i++) { const [px, py] = at(i); piece(px, py, u, u, COL.coral, isGone(i)); }
+      if (ones) x += Math.ceil(ones / 5) * (u + 14) + (ring && ones > ring ? 16 : 0);
+      if (r.label && across) out.push(K.chip((from + x - (ones ? 7 : 24)) / 2, base + 28, r.label, { s: 18, min: 50 }));
+      W = Math.max(W, x + 14);
     });
-    const wrap = h("div", { class: "teach-viz teach-barchart" });
-    // Render order: grid (lightest, behind) → axes (slightly darker) → bars
-    // (most prominent, animated). Y-axis labels sit to the left of the axis
-    // so they don't interfere with bar contents.
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} ${height + 20}" role="img" aria-label="Bar chart">
-      ${gridParts.join("")}
-      <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${height - pad}" stroke="#6b5b95" stroke-width="2"/>
-      <line x1="${pad}" y1="${height - pad}" x2="${width - pad}" y2="${height - pad}" stroke="#6b5b95" stroke-width="2"/>
-      ${segs.join("")}
-      ${label ? `<text x="${width/2}" y="${height + 14}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="14" font-weight="800"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
+    const shift = Math.max(0, 200 - W) / 2, H = across ? big + 62 : 14 + rows.length * rowH - 12;
+    W += 2 * shift;
+    const said = rows.map((r) => `${r.tens || 0} tens and ${r.ones || 0} ones${r.goneTens || r.goneOnes ? `, ${r.goneTens || 0} tens and ${r.goneOnes || 0} ones crossed out` : ""}`).join("; ");
+    return wrap("teach-pv teach-trade", K.svg(W, H, `<g transform="translate(${shift} 0)">${out.join("")}</g>`, said, { max: Math.min(560, W * 1.7) }), label);
   });
 
-  // ---- tally marks ----
-  // Each bundle staggers in left-to-right via the existing teach-eg-item pop
-  // animation pattern — simulates "tallying" rather than appearing static.
-  register("tally", function ({ count = 5, label = null }) {
-    const bundles = Math.floor(count / 5);
-    const rem = count % 5;
-    const items = [];
-    let idx = 0;
-    for (let b = 0; b < bundles; b++) {
-      const span = h("span", { class: "teach-tally-bundle" }, "卌");
-      span.style.animationDelay = (200 + idx++ * 180) + "ms";
-      items.push(span);
-    }
-    if (rem > 0) {
-      const span = h("span", { class: "teach-tally-bundle" }, "|".repeat(rem));
-      span.style.animationDelay = (200 + idx++ * 180) + "ms";
-      items.push(span);
-    }
-    const children = [h("div", { class: "teach-tally-row" }, items)];
-    if (label) children.push(h("div", { class: "teach-eg-label" }, label));
-    return h("div", { class: "teach-viz teach-tally" }, children);
-  });
-
-  // ---- timeline (elapsed-time hops between events) ----
-  register("timeline", function ({ start = "9:00", end = "11:30", hops = [], label = null }) {
-    // hops: [{ from: "9:00", to: "10:00", text: "+1h" }, …]
-    // Render a horizontal ribbon with start/end tick + arched hop arrows.
-    const width = 520, pad = 40, railY = 52;
-    const toMin = (t) => {
-      const [h_, m_] = String(t).split(":").map(Number);
-      return h_ * 60 + (m_ || 0);
-    };
-    const s = toMin(start), e = toMin(end);
-    const span = Math.max(1, e - s);
-    const xFor = (t) => pad + ((toMin(t) - s) / span) * (width - pad * 2);
-    const hopArcs = hops.map((hp, i) => {
-      const fx = xFor(hp.from), tx = xFor(hp.to);
-      const mx = (fx + tx) / 2;
-      return `<path d="M${fx} ${railY} Q ${mx} ${railY - 34} ${tx} ${railY}" stroke="#ff7a93"
-               stroke-width="2.5" fill="none" stroke-linecap="round"/>
-             <polygon points="${tx - 5},${railY} ${tx + 5},${railY} ${tx},${railY + 7}" fill="#ff7a93"/>
-             <text x="${mx}" y="${railY - 18}" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="13" font-weight="800" fill="#ff7a93">${hp.text || ""}</text>`;
-    }).join("");
-    // Event ticks: always show start, end, and any hop endpoints
-    const events = [start, ...hops.map((h) => h.to)];
-    const eventTicks = events.map((t) => {
-      const x = xFor(t);
-      return `<line x1="${x}" y1="${railY - 6}" x2="${x}" y2="${railY + 12}" stroke="#6b5b95" stroke-width="2"/>
-              <text x="${x}" y="${railY + 28}" text-anchor="middle" font-family="Fredoka, sans-serif"
-                    font-size="13" font-weight="700" fill="#6b5b95">${t}</text>`;
-    }).join("");
-    const wrap = h("div", { class: "teach-viz teach-timeline" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} 82" role="img" aria-label="Timeline from ${start} to ${end}">
-      <line x1="${pad}" y1="${railY}" x2="${width - pad}" y2="${railY}" stroke="#c4b5fd" stroke-width="3"/>
-      ${hopArcs}
-      ${eventTicks}
-      ${label ? `<text x="${width/2}" y="76" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="13" font-weight="700" fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- fractionNumline (fractions on a number line 0..1 with tick marks) ----
-  register("fractionNumline", function ({
-    denom = 4, markAt = null, labelEvery = true, label = null, max = 1,
-  }) {
-    // `max` extends the line past 1 (e.g., max=2 shows 0…1…2 with fraction
-    // ticks throughout). Each whole gets its own labeled endpoint (0, 1, 2)
-    // and the fraction ticks between them carry their fraction names
-    // (1/4, 2/4, 3/4 within 0–1; then 5/4, 6/4, 7/4 within 1–2). This lets
-    // a teach lesson actually SHOW a fraction past 1 instead of asking the
-    // kid to "imagine ticks."
-    const wholes = Math.max(1, max | 0);
-    const totalTicks = denom * wholes;
-    const width = 500, pad = 34, y = 44;
-    const step = (width - pad * 2) / totalTicks;
-    const ticks = [];
-    for (let i = 0; i <= totalTicks; i++) {
-      const x = pad + i * step;
-      const isWholeMultiple = (i % denom === 0);
-      ticks.push(`<line x1="${x}" y1="${y - 8}" x2="${x}" y2="${y + 8}"
-                   stroke="#6b5b95" stroke-width="${isWholeMultiple ? 3 : 2}"/>`);
-      if (labelEvery || isWholeMultiple) {
-        let txt;
-        if (isWholeMultiple) {
-          // Label whole-number positions as 0, 1, 2, ...
-          txt = String(i / denom);
-        } else {
-          // Fractional tick — its name is `i/denom`
-          txt = `${i}/${denom}`;
+  // ---- digitChart: numbers written under Hundreds | Tens | Ones ----
+  //   { numbers: [247, 274], highlight?: "tens" }   compare place by place
+  //   { numbers: [25, 250], shift: true }           × 10: each digit moves one
+  //                                                 place, a 0 fills the ones
+  register("digitChart", function ({ numbers = [], shift = false, highlight = null, label = null }) {
+    const places = [["Hundreds", COL.sun], ["Tens", COL.lilac], ["Ones", COL.coral]].slice(Math.max(...numbers) >= 100 ? 0 : 1), k = places.length;
+    const cw = 116, x0 = 14, top = 52, rowH = shift ? 122 : 88, W = x0 * 2 + k * cw, X = (i) => x0 + i * cw + cw / 2, out = [];
+    places.forEach(([name, c], i) => {
+      const lit = highlight && name.toLowerCase() === highlight;
+      if (lit) out.push(`<rect x="${x0 + i * cw + 3}" y="2" width="${cw - 6}" height="${top + numbers.length * rowH - (shift ? 26 : 2)}" rx="18" fill="#fff0b3" stroke="${COL.sun}" stroke-width="4"/>`);
+      out.push(K.chip(X(i), 24, name, { s: 18, c, min: 96 }));
+    });
+    numbers.forEach((num, r) => {
+      const y = top + r * rowH, digits = String(num).padStart(k, " ").split("");
+      digits.forEach((dg, i) => {
+        const fresh = shift && r > 0 && i === k - 1;
+        out.push(dg === " " ? K.well({ x: X(i) - 40, y, w: 80, h: 72, r: 14, c: "#f3edff" })
+          : K.tile({ x: X(i) - 40, y, w: 80, h: 70, c: fresh ? COL.sun : "#ffffff", t: 6, r: 14, cls: "tv-pop", delay: 200 + (r * k + i) * 120, extra: K.text(X(i), y + 50, dg, { s: 42 }) }));
+        if (shift && r > 0 && i > 0 && String(numbers[r - 1]).padStart(k, " ")[i] !== " ") {
+          const fx = X(i), tx = X(i - 1), y1 = y - rowH + 82, y2 = y - 8;
+          out.push(`<g class="tv-pop" style="animation-delay:${500 + i * 160}ms">${K.tube(`M${fx} ${y1}C${fx} ${y1 + 22} ${tx} ${y2 - 26} ${tx} ${y2 - 9}`, COL.coral, 5)}<polygon points="${tx - 9},${y2 - 12} ${tx + 9},${y2 - 12} ${tx},${y2 + 2}" fill="${K.dark(COL.coral, .22)}"/></g>`);
         }
-        ticks.push(`<text x="${x}" y="${y + 26}" text-anchor="middle"
-                     font-family="Fredoka, sans-serif" font-size="13" font-weight="700"
-                     fill="#6b5b95">${txt}</text>`);
-      }
-    }
-    let marker = "";
-    if (markAt != null) {
-      const mx = pad + markAt * step;
-      marker = `<g transform="translate(${mx} ${y - 26})">
-        <circle r="14" fill="#fff" stroke="#ff7a93" stroke-width="3"/>
-        <!-- raccoon faces right (direction of motion), 30% bigger -->
-        <text y="6" text-anchor="middle" font-size="21"
-              transform="scale(-1 1)">🦝</text>
-      </g>`;
-    }
-    // SVG height grows to 92 when a label is present so the bottom caption
-    // doesn't overlap the tick labels (which sit at y+26 = 70).
-    const svgH = label ? 92 : 72;
-    const wrap = h("div", { class: "teach-viz teach-numline" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} ${svgH}" role="img" aria-label="Fraction number line">
-      <line x1="${pad}" y1="${y}" x2="${width - pad}" y2="${y}" stroke="#c4b5fd" stroke-width="2"/>
-      ${ticks.join("")}
-      ${marker}
-      ${label ? `<text x="${width/2}" y="88" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="13" font-weight="700" fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- fractionBarPair (two fractions stacked for comparison) -----------
-  // For "Line Them Up" pedagogy: render TWO same-length bars, each shaded
-  // to a different fraction, stacked vertically so the kid can compare
-  // shaded lengths by eye. The longer-shaded bar is the bigger fraction.
-  //
-  // Without this primitive, the "compare two fractions" pedagogy collapses
-  // because the existing fractionBar can only show one fraction at a time —
-  // forcing the lesson to ask the kid to "imagine" the second bar.
-  register("fractionBarPair", function ({
-    top = { numer: 1, denom: 2 }, bottom = { numer: 1, denom: 3 },
-    topLabel = null, bottomLabel = null, label = null,
-    topColor = "#ff7a93", bottomColor = "#7dd3fc",
-  }) {
-    const width = 360, barH = 50, pad = 2, gap = 26;
-    const labelW = 60; // left gutter for fraction labels
-    const barW = width - pad * 2 - labelW;
-    function buildBar(spec, color, y, lbl) {
-      const denom = Math.max(1, spec.denom | 0);
-      const numer = Math.max(0, Math.min(denom, spec.numer | 0));
-      const segW = barW / denom;
-      const segs = [];
-      for (let i = 0; i < denom; i++) {
-        const shaded = i < numer;
-        segs.push(`<rect x="${pad + labelW + i * segW}" y="${y}" width="${segW}" height="${barH}"
-          fill="${shaded ? color : "#fff"}" stroke="#6b5b95" stroke-width="1.5"/>`);
-      }
-      const labelText = lbl != null ? lbl : `${numer}/${denom}`;
-      const labelSvg = `<text x="${pad + labelW - 8}" y="${y + barH / 2 + 6}" text-anchor="end"
-        font-family="Fredoka, sans-serif" font-size="18" font-weight="800"
-        fill="#3a2e5f">${labelText}</text>`;
-      return labelSvg + segs.join("");
-    }
-    const topSvg = buildBar(top, topColor, pad, topLabel);
-    const bottomSvg = buildBar(bottom, bottomColor, pad + barH + gap, bottomLabel);
-    const totalH = pad * 2 + barH * 2 + gap + (label ? 22 : 0);
-    const wrap = h("div", { class: "teach-viz teach-fraction teach-fraction-pair" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} ${totalH}" role="img"
-        aria-label="Compare ${top.numer}/${top.denom} and ${bottom.numer}/${bottom.denom}">
-      ${topSvg}
-      ${bottomSvg}
-      ${label ? `<text x="${width/2}" y="${totalH - 4}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="14" font-weight="700"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- skipCountPicto (icons with cumulative skip-count beneath) ----
-  //
-  // Pedagogy: for any "each icon = N, row has K icons, how many?" question,
-  // this viz shows the row of K icons with the cumulative count beneath each
-  // (N, 2N, 3N, …, KN). The kid SEES the skip-count pattern that maps to the
-  // multiplication answer. Reinforces CCSS 3.MD.B.3 (pictograph reading) +
-  // 3.OA.9 (arithmetic patterns) in one picture.
-  //
-  // Params:
-  //   icon:   the emoji to repeat (e.g. "🐝")
-  //   scale:  what each icon represents (e.g. 3 bees per icon)
-  //   count:  how many icons in the row (e.g. 6)
-  //   label:  optional caption below the row
-  register("skipCountPicto", function ({ icon = "🐝", scale = 3, count = 6, label = null, showTally = true }) {
-    const wrap = h("div", { class: "teach-viz teach-skipcountpicto" });
-    // Each cell has the icon stacked above its cumulative tally. Tallies
-    // appear left-to-right with a small stagger so the SKIP-COUNT reads as
-    // a temporal pattern (3, then 6, then 9, …) — same staggered cadence as
-    // pictograph icon pop-in, which kids already recognise.
-    //
-    // For TEACH lessons, tallies are scaffolding (showTally: true, default).
-    // For ARCADE questions where the kid must compute the total, callers
-    // pass showTally: false so the cumulative numbers don't leak the answer.
-    const cells = [];
-    for (let i = 0; i < count; i++) {
-      const cumulative = (i + 1) * scale;
-      cells.push(
-        `<div class="scp-cell" style="animation-delay:${200 + i * 90}ms">
-           <span class="scp-icon">${icon}</span>
-           ${showTally ? `<span class="scp-tally">${cumulative}</span>` : ''}
-         </div>`
-      );
-    }
-    wrap.innerHTML = `
-      <div class="scp-row">${cells.join("")}</div>
-      ${label
-        ? `<div class="scp-label">${label}</div>`
-        : `<div class="scp-label">Each ${icon}: ${scale}  ·  count by ${scale}s</div>`
-      }
-    `;
-    return wrap;
-  });
-
-  // ---- pictograph (rows of icons, optional scale) ----
-  register("pictograph", function ({ rows = [], icon = "🐞", scale = 1, label = null }) {
-    // rows: [{ label: "Monday", count: 3 }, …] — count is icons to draw
-    let globalIdx = 0;
-    const out = rows.map((r) => {
-      const icons = [];
-      for (let i = 0; i < r.count; i++) {
-        const span = h("span", { class: "teach-pg-icon" }, r.icon || icon);
-        // Stagger row-major across the whole pictograph so the kid can
-        // visually count along: row 1 fills, then row 2, then row 3.
-        span.style.animationDelay = (200 + globalIdx * 70) + "ms";
-        globalIdx++;
-        icons.push(span);
-      }
-      return h("div", { class: "teach-pg-row" }, [
-        h("span", { class: "teach-pg-row-label" }, r.label),
-        h("span", { class: "teach-pg-row-icons" }, icons),
-      ]);
+      });
     });
-    const key = scale !== 1
-      ? h("div", { class: "teach-pg-key" }, `${icon} = ${scale}`)
-      : null;
-    const children = [h("div", { class: "teach-pg-rows" }, out)];
-    if (key) children.push(key);
-    if (label) children.push(h("div", { class: "teach-eg-label" }, label));
-    return h("div", { class: "teach-viz teach-pictograph" }, children);
+    const H = top + numbers.length * rowH - (shift ? 40 : 4);
+    return wrap("teach-digitchart", K.svg(W, H, out.join(""), `Place value chart: ${numbers.join(shift ? " becomes " : " and ")}`, { max: W * 1.15 }), label);
   });
 
-  // ---- areaGrid (rectangle filled with unit squares) ----
-  register("areaGrid", function ({ rows = 3, cols = 4, filled = null, label = null, unit = "sq" }) {
-    // filled can be null (all), a number (first N), or [indexes]
-    const cell = 30;
-    const squares = [];
-    const total = rows * cols;
-    const isFilled = (idx) => {
-      if (filled == null) return true;
-      if (Array.isArray(filled)) return filled.includes(idx);
-      return idx < filled;
-    };
-    // Tiles fill in row-by-row, then column-by-column within each row — same
-    // visual scan order a kid uses to count "1, 2, 3 ... 4, 5, 6 ..."
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        const x = c * cell, y = r * cell;
-        const filledHere = isFilled(idx);
-        const fill = filledHere ? "#ffd93d" : "#fff";
-        // Only animate FILLED tiles (empty tiles are scaffold; they shouldn't
-        // pop in dramatically). The unfilled grid appears immediately so the
-        // child sees the boundary first, then watches it fill.
-        const cls = filledHere ? ' class="ag-tile"' : "";
-        const styleAttr = filledHere
-          ? ` style="animation-delay:${200 + idx * 60}ms"`
-          : "";
-        squares.push(`<rect${cls}${styleAttr} x="${x}" y="${y}" width="${cell}" height="${cell}"
-          fill="${fill}" stroke="#6b5b95" stroke-width="1.5"/>`);
+  // ---- sideBySide: two pictures to compare, each with its own words ----
+  //   { a: { type, params, cap }, b: { type, params, cap } }
+  register("sideBySide", function ({ a, b, label = null }, ctx) {
+    const node = h("div", { class: "teach-viz teach-sidebyside" }), row = h("div", { class: "sbs-row" });
+    // Two purses are compared by their coins: a dime must not look bigger than a nickel.
+    const purse = a.type === "coinSet" && b.type === "coinSet" ? Math.max(a.params.coins.length, b.params.coins.length) : 0;
+    const drawn = (s) => window.MR.Viz.render(purse ? { ...s, params: { ...s.params, sizeFor: purse } } : s, ctx);
+    const cells = [a, b].map((s) => row.appendChild(h("div", { class: "sbs-cell" }, [drawn(s), s.cap ? h("div", { class: "tv-label" }, s.cap) : null])));
+    // Two grids are compared by their tiles, so a tile has to be the same size in both.
+    if (a.type === "areaGrid" && b.type === "areaGrid") {
+      const wide = cells.map((c) => c.querySelector("svg").viewBox.baseVal.width), most = Math.max(...wide);
+      row.classList.add("is-to-scale");
+      cells.forEach((c, i) => { c.style.setProperty("--wide", wide[i]); c.style.setProperty("--part", `${Math.round(wide[i] / most * 1000) / 10}%`); });
+    }
+    node.appendChild(row);
+    if (label) node.appendChild(h("div", { class: "tv-label" }, label));
+    return node;
+  });
+
+  // ---- array ----
+  // Each row sits on its own shelf so "3 rows of 5" is visible as three things.
+  // rowNumbers: counts the rows down the left side. Left out of a question,
+  // where the number of rows may be the answer.
+  register("array", function ({ rows = 3, cols = 4, color = COL.berry, label = null, rowNumbers = false }, ctx) {
+    const c = 42, r = 15, out = [], g = rowNumbers && !(ctx && ctx.practice) ? 38 : 0;
+    for (let i = 0; i < rows; i++) {
+      if (g) out.push(K.chip(-20, 6 + i * (c + 6) + (c - 4) / 2, i + 1, { s: 18, c: COL.sun, min: 30, pad: 12 }));
+      out.push(K.tile({ x: 6, y: 6 + i * (c + 6), w: cols * c + 10, h: c - 4, c: "#f1eaff", t: 4, r: 14 }));
+      for (let j = 0; j < cols; j++) {
+        out.push(K.ball({ cx: 11 + j * c + c / 2, cy: 6 + i * (c + 6) + (c - 4) / 2, r, c: color, cls: "tv-pop", delay: 200 + (i * cols + j) * 55 }));
       }
     }
-    const w = cols * cell + 4;
-    const hgt = rows * cell + (label ? 24 : 4);
-    const wrap = h("div", { class: "teach-viz teach-areagrid" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" role="img" aria-label="${rows} by ${cols} area grid">
-      ${squares.join("")}
-      ${label ? `<text x="${w/2}" y="${rows * cell + 18}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="13" font-weight="800"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
+    const W = cols * c + 22 + g, H = rows * (c + 6) + 12;
+    return wrap("teach-array", K.svg(W, H, out.join(""), `${rows} rows of ${cols}`, { x: -g, max: Math.min(640, W * 1.25) }), label);
   });
 
-  // ---- perimeterShape (rectangle with edge lengths labeled) ----
-  register("perimeterShape", function ({ w = 5, h: hh = 3, traceEdge = null, label = null }) {
-    // traceEdge: null, or 0..3 (top, right, bottom, left) to highlight
-    const scale = 28;
-    const pxW = w * scale, pxH = hh * scale;
-    const pad = 28;
-    const x = pad, y = pad;
-    const edges = [
-      { x1: x, y1: y, x2: x + pxW, y2: y, label: `${w}` },                    // top
-      { x1: x + pxW, y1: y, x2: x + pxW, y2: y + pxH, label: `${hh}` },        // right
-      { x1: x + pxW, y1: y + pxH, x2: x, y2: y + pxH, label: `${w}` },        // bottom
-      { x1: x, y1: y + pxH, x2: x, y2: y, label: `${hh}` },                    // left
-    ];
-    const edgeMarks = edges.map((e, i) => {
-      const lit = traceEdge === i;
-      const col = lit ? "#ff7a93" : "#6b5b95";
-      const sw = lit ? 5 : 2.5;
-      const mx = (e.x1 + e.x2) / 2, my = (e.y1 + e.y2) / 2;
-      // position label outward from the rect centre
-      const cx = x + pxW / 2, cy = y + pxH / 2;
-      const dx = mx - cx, dy = my - cy;
-      const len = Math.hypot(dx, dy) || 1;
-      const ox = mx + (dx / len) * 16, oy = my + (dy / len) * 16 + 4;
-      return `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"/>
-              <text x="${ox}" y="${oy}" text-anchor="middle" font-family="Fredoka, sans-serif"
-                    font-size="14" font-weight="800" fill="#6b5b95">${e.label}</text>`;
-    }).join("");
-    const svgW = pxW + pad * 2;
-    const svgH = pxH + pad * 2 + (label ? 16 : 0);
-    const wrap = h("div", { class: "teach-viz teach-perimeter" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Rectangle ${w} by ${hh}">
-      <rect x="${x}" y="${y}" width="${pxW}" height="${pxH}" fill="#c4b5fd" opacity="0.22"/>
-      ${edgeMarks}
-      ${label ? `<text x="${svgW/2}" y="${svgH - 2}" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="13" font-weight="700" fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
+  // ---- breakApartArray: the array physically comes apart where the child cuts it ----
+  // startWhole: the array begins in one piece and the child makes the first cut.
+  register("breakApartArray", function ({
+    rows = 6, cols = 8, splitTarget = null, splitAxis = "row", showSum = true, label = null,
+    colorTop = COL.blue, colorBottom = COL.mint, startWhole = false,
+  }, ctx) {
+    const isRow = splitAxis !== "col", count = isRow ? rows : cols;
+    const target = Number.isInteger(splitTarget) && splitTarget >= 1 && splitTarget < count ? splitTarget : Math.floor(count / 2);
+    const c = 36, r = 13, gap = 26, pad = 16;
+    const node = h("div", { class: "teach-viz teach-break-apart" });
+    node.dataset.target = String(target);
 
-  // ---- coinSet (row of coins/bills for money work) ----
-  register("coinSet", function ({ coins = [], label = null }) {
-    // coins: ["quarter", "dime", "nickel", "penny", "1", "5"]
-    const glyph = {
-      quarter: { emoji: "🪙", text: "25¢", fill: "#d4a373" },
-      dime:    { emoji: "🪙", text: "10¢", fill: "#c4b5fd" },
-      nickel:  { emoji: "🪙", text: " 5¢", fill: "#9a8bbf" },
-      penny:   { emoji: "🪙", text: " 1¢", fill: "#ff7a93" },
-      "1":     { emoji: "💵", text: "$1", fill: "#6ee7b7" },
-      "5":     { emoji: "💵", text: "$5", fill: "#a78bfa" },
-      "10":    { emoji: "💵", text: "$10", fill: "#7dd3fc" },
-    };
-    const items = coins.map((k) => {
-      const g = glyph[k] || glyph.penny;
-      const isBill = k === "1" || k === "5" || k === "10";
-      const cls = "teach-coin" + (isBill ? " teach-coin-bill" : "");
-      const node = h("div", { class: cls, style: `--coin-fill:${g.fill};` });
-      node.innerHTML = `<span class="teach-coin-emoji">${g.emoji}</span>
-                       <span class="teach-coin-text">${g.text}</span>`;
-      return node;
-    });
-    const children = [h("div", { class: "teach-coin-row" }, items)];
-    if (label) children.push(h("div", { class: "teach-eg-label" }, label));
-    return h("div", { class: "teach-viz teach-coinset" }, children);
-  });
-
-  // ---- capacityJug (liquid fill visualization) ----
-  register("capacityJug", function ({ capacity = 1, fill = 0.5, unit = "L", label = null }) {
-    const w = 120, h_ = 180, pad = 14;
-    const fillPct = Math.max(0, Math.min(1, fill));
-    const fillH = (h_ - pad * 2) * fillPct;
-    const fillY = h_ - pad - fillH;
-    const wrap = h("div", { class: "teach-viz teach-jug" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${w + 60} ${h_ + 30}" role="img" aria-label="Jug filled ${Math.round(fillPct*100)} percent">
-      <rect x="${pad}" y="${pad}" width="${w - pad*2}" height="${h_ - pad*2}"
-            rx="10" fill="#fff" stroke="#6b5b95" stroke-width="3"/>
-      <rect x="${pad + 2}" y="${fillY}" width="${w - pad*2 - 4}" height="${fillH}"
-            rx="6" fill="#7dd3fc" opacity="0.75"/>
-      <line x1="${w - pad}" y1="${pad}" x2="${w + 10}" y2="${pad}" stroke="#6b5b95" stroke-width="2"/>
-      <text x="${w + 14}" y="${pad + 4}" font-family="Fredoka, sans-serif" font-size="13" font-weight="800" fill="#6b5b95">${capacity} ${unit}</text>
-      <line x1="${w - pad}" y1="${h_ - pad}" x2="${w + 10}" y2="${h_ - pad}" stroke="#6b5b95" stroke-width="2"/>
-      <text x="${w + 14}" y="${h_ - pad + 4}" font-family="Fredoka, sans-serif" font-size="13" font-weight="800" fill="#6b5b95">0</text>
-      ${label ? `<text x="${(w+60)/2}" y="${h_ + 22}" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="13" font-weight="700" fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- capacityJugPair (two jugs side-by-side for comparison) ------------
-  // Used when a lesson asks the kid to compare two jugs' contents. The
-  // existing single-jug viz only renders ONE, forcing comparison practice
-  // to ask the kid to "imagine the other jug" — the same anti-pattern we
-  // flagged in fraction comparison. This primitive renders both jugs at the
-  // same physical scale (same pixel height = same logical max) so the kid
-  // can match fill levels by eye.
-  //
-  // Params:
-  //   left, right: { capacity, fill, unit, label }
-  //   maxCapacity: optional shared y-axis max (defaults to max of left/right
-  //                capacities so both jugs scale to the same physical height)
-  //   label:       caption below both jugs
-  register("capacityJugPair", function ({
-    left = { capacity: 1, fill: 0.5, unit: "L", label: "" },
-    right = { capacity: 1, fill: 0.5, unit: "L", label: "" },
-    maxCapacity = null,
-    label = null,
-  }) {
-    const w = 110, h_ = 180, pad = 14;
-    const maxCap = maxCapacity != null
-      ? maxCapacity
-      : Math.max(left.capacity || 1, right.capacity || 1);
-    function jugSvg(spec, xOffset) {
-      const cap = spec.capacity || 1;
-      const fillPct = Math.max(0, Math.min(1, spec.fill || 0));
-      // Scale this jug's drawn height proportionally to maxCap so the two
-      // jugs share a y-axis. A 1-L jug next to a 2-L jug renders at half
-      // the height — visually correct for the comparison.
-      const drawnH = (h_ - pad * 2) * (cap / maxCap);
-      const drawnTop = pad + (h_ - pad * 2 - drawnH);
-      const fillH = drawnH * fillPct;
-      const fillY = drawnTop + (drawnH - fillH);
-      const innerX = pad + 2 + xOffset;
-      return `
-        <rect x="${pad + xOffset}" y="${drawnTop}" width="${w - pad*2}" height="${drawnH}"
-              rx="10" fill="#fff" stroke="#6b5b95" stroke-width="3"/>
-        <rect x="${innerX}" y="${fillY}" width="${w - pad*2 - 4}" height="${fillH}"
-              rx="6" fill="#7dd3fc" opacity="0.75"/>
-        <line x1="${w - pad + xOffset}" y1="${drawnTop}" x2="${w - 2 + xOffset}" y2="${drawnTop}" stroke="#6b5b95" stroke-width="2"/>
-        <text x="${w + 2 + xOffset}" y="${drawnTop + 4}" font-family="Fredoka, sans-serif" font-size="12" font-weight="800" fill="#6b5b95">${cap} ${spec.unit || "L"}</text>
-        ${spec.label ? `<text x="${pad + xOffset + (w - pad*2)/2}" y="${h_ + 18}" text-anchor="middle"
-                          font-family="Fredoka, sans-serif" font-size="13" font-weight="800"
-                          fill="#3a2e5f">${spec.label}</text>` : ""}
-      `;
-    }
-    const totalW = w * 2 + 80;
-    const totalH = h_ + (left.label || right.label ? 28 : 0) + (label ? 24 : 0);
-    const wrap = h("div", { class: "teach-viz teach-jug teach-jug-pair" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${totalW} ${totalH}" role="img"
-        aria-label="Compare two jugs">
-      ${jugSvg(left, 0)}
-      ${jugSvg(right, w + 60)}
-      ${label ? `<text x="${totalW/2}" y="${totalH - 4}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="13" font-weight="700"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- linePlot (static display: numeric scale with stacked X marks) ----
-  // Used in teaching ops to show an example line plot.
-  //   { type: "linePlot", params: { min: 1, max: 8, step: 1, unit: "in",
-  //     marks: [3, 5, 5, 6, 3, 4, 5, 7], label: "Pencil lengths" } }
-  register("linePlot", function ({ min = 1, max = 8, step = 1, marks = [], unit = "", label = null, highlight = null }) {
-    const ticks = [];
-    for (let v = min; v <= max; v += step) ticks.push(v);
-    const pad = 36;
-    const colW = 42;
-    const width = pad * 2 + ticks.length * colW;
-    const rowH = 18;
-    const counts = {};
-    marks.forEach((m) => { counts[m] = (counts[m] || 0) + 1; });
-    const maxStack = Math.max(3, ...Object.values(counts), 0);
-    const stackH = maxStack * rowH + 12;
-    const railY = stackH + 8;
-    const height = railY + 56;
-
-    // X marks pop in one at a time so the kid sees data being "plotted" — each
-    // measurement is a separate event. Global order is left-to-right by value,
-    // then bottom-to-top within a stack (matches how you'd add Xs by hand).
-    let xIdx = 0;
-    const colParts = ticks.map((v, i) => {
-      const x = pad + i * colW + colW / 2;
-      const n = counts[v] || 0;
-      const xs = [];
-      for (let k = 0; k < n; k++) {
-        const y = railY - 12 - k * rowH;
-        const delay = 200 + xIdx++ * 80;
-        xs.push(`<text class="lp-mark" style="animation-delay:${delay}ms" x="${x}" y="${y}" text-anchor="middle" font-family="Fredoka, sans-serif"
-                   font-size="18" font-weight="900" fill="#ff7a93">✕</text>`);
+    function draw(split) {
+      const cut = split > 0, pos = (i) => pad + i * c + (cut && i >= split ? gap : 0);
+      const W = (isRow ? cols * c : cols * c + gap) + pad * 2, H = (isRow ? rows * c + gap : rows * c) + pad * 2;
+      const plate = (from, to, col) => isRow
+        ? K.tile({ x: pad - 7, y: pos(from) - 5, w: cols * c + 14, h: (to - from) * c + 8, c: K.light(col, .66), t: 5, r: 14 })
+        : K.tile({ x: pos(from) - 5, y: pad - 7, w: (to - from) * c + 10, h: rows * c + 12, c: K.light(col, .66), t: 5, r: 14 });
+      const out = cut ? [plate(0, split, colorTop), plate(split, count, colorBottom)] : [plate(0, count, COL.berry)];
+      for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+        const first = (isRow ? i : j) < split;
+        out.push(K.ball({ cx: (isRow ? pad + j * c : pos(j)) + c / 2, cy: (isRow ? pos(i) : pad + i * c) + c / 2 - 1, r, c: !cut ? COL.berry : first ? colorTop : colorBottom }));
       }
-      const lit = highlight != null && Number(highlight) === Number(v);
-      const tickStroke = lit ? "#ff7a93" : "#6b5b95";
-      const labelFill  = lit ? "#ff7a93" : "#6b5b95";
-      const band = lit ? `<rect x="${x - colW/2 + 4}" y="4" width="${colW - 8}" height="${railY - 4}"
-                          fill="#fff4d6" rx="6"/>` : "";
-      return `${band}
-        ${xs.join("")}
-        <line x1="${x}" y1="${railY - 6}" x2="${x}" y2="${railY + 6}" stroke="${tickStroke}" stroke-width="${lit ? 3 : 2}"/>
-        <text x="${x}" y="${railY + 22}" text-anchor="middle" font-family="Fredoka, sans-serif"
-              font-size="14" font-weight="800" fill="${labelFill}">${v}</text>`;
-    }).join("");
-
-    const wrap = h("div", { class: "teach-viz teach-lineplot" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Line plot">
-      <line x1="${pad - 6}" y1="${railY}" x2="${width - pad + 6}" y2="${railY}"
-            stroke="#6b5b95" stroke-width="2.5"/>
-      ${colParts}
-      ${unit ? `<text x="${width / 2}" y="${railY + 42}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="13" font-weight="700"
-                   fill="#6b5b95">${unit}</text>` : ""}
-      ${label ? `<text x="${width / 2}" y="${height - 4}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="13" font-weight="800"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- quadShape (labeled quadrilateral preview, used in geometry teach) ----
-  //   { type: "quadShape", params: { kind: "square" | "rectangle" | "rhombus"
-  //       | "parallelogram" | "trapezoid" | "kite" | "quad",
-  //     label: "Square", highlight: "sides" | "angles" | null } }
-  register("quadShape", function ({ kind = "square", label = null, highlight = null }) {
-    const w = 200, hh = 140, cx = w / 2, cy = hh / 2 + 4;
-    let poly = "";
-    if (kind === "square") {
-      const s = 90;
-      poly = `${cx - s/2},${cy - s/2} ${cx + s/2},${cy - s/2} ${cx + s/2},${cy + s/2} ${cx - s/2},${cy + s/2}`;
-    } else if (kind === "rectangle") {
-      const ww = 120, hs = 64;
-      poly = `${cx - ww/2},${cy - hs/2} ${cx + ww/2},${cy - hs/2} ${cx + ww/2},${cy + hs/2} ${cx - ww/2},${cy + hs/2}`;
-    } else if (kind === "rhombus") {
-      const s = 52;
-      poly = `${cx},${cy - s} ${cx + s},${cy} ${cx},${cy + s} ${cx - s},${cy}`;
-    } else if (kind === "parallelogram") {
-      poly = `${cx - 70},${cy + 32} ${cx - 30},${cy - 32} ${cx + 70},${cy - 32} ${cx + 30},${cy + 32}`;
-    } else if (kind === "trapezoid") {
-      poly = `${cx - 72},${cy + 34} ${cx - 40},${cy - 34} ${cx + 40},${cy - 34} ${cx + 72},${cy + 34}`;
-    } else if (kind === "kite") {
-      poly = `${cx},${cy - 50} ${cx + 42},${cy - 4} ${cx},${cy + 60} ${cx - 42},${cy - 4}`;
-    } else {
-      poly = `${cx - 60},${cy + 34} ${cx - 34},${cy - 40} ${cx + 56},${cy - 30} ${cx + 40},${cy + 38}`;
-    }
-    const stroke = highlight === "sides" ? "#ff7a93" : "#6b5b95";
-    const sw = highlight === "sides" ? 4 : 3;
-    const dots = highlight === "angles"
-      ? poly.split(" ").map((pt) => {
-          const [px, py] = pt.split(",");
-          return `<circle cx="${px}" cy="${py}" r="8" fill="#ffd93d" stroke="#6b5b95" stroke-width="2"/>`;
-        }).join("")
-      : "";
-    const wrap = h("div", { class: "teach-viz teach-quadshape" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${hh + 22}" role="img" aria-label="${label || kind}">
-      <polygon points="${poly}" fill="#fff" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-      ${dots}
-      ${label ? `<text x="${cx}" y="${hh + 16}" text-anchor="middle"
-                   font-family="Fredoka, sans-serif" font-size="14" font-weight="800"
-                   fill="#6b5b95">${label}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- unitScale (two-pan "unit size" comparison, used in measurement teach) ----
-  //   { type: "unitScale", params: {
-  //       unitA: { label: "kg", size: 90, count: 1 },
-  //       unitB: { label: "g",  size: 10, count: 1000 },
-  //       caption: "1 kg = 1000 g" } }
-  register("unitScale", function ({ unitA = { label: "big", size: 80, count: 1 },
-                                     unitB = { label: "small", size: 10, count: 10 },
-                                     caption = "", note = null }) {
-    const w = 440, hh = 160;
-    const paneX1 = 30, paneX2 = 240;
-    const paneY = 20, paneW = 170, paneH = 100;
-    const block = (x, y, s, c, fill) => `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="4"
-      fill="${fill}" stroke="#6b5b95" stroke-width="1.5"/>`;
-    const drawStack = (pane, unit, fill) => {
-      const bx = pane === "a" ? paneX1 : paneX2;
-      const items = [];
-      const s = Math.min(unit.size, 48);
-      const maxPerRow = Math.floor(paneW / (s + 3));
-      for (let i = 0; i < Math.min(unit.count, 24); i++) {
-        const col = i % maxPerRow;
-        const row = Math.floor(i / maxPerRow);
-        const x = bx + 10 + col * (s + 3);
-        const y = paneY + paneH - 14 - (row + 1) * (s + 3);
-        items.push(block(x, y, s, i, fill));
+      const mid = pad + split * c + gap / 2;
+      if (cut) out.push(isRow
+        ? `<line class="ba-split-line" x1="4" y1="${mid}" x2="${W - 4}" y2="${mid}" stroke="${INK}" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round"/>`
+        : `<line class="ba-split-line" x1="${mid}" y1="4" x2="${mid}" y2="${H - 4}" stroke="${INK}" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round"/>`);
+      for (let g = 1; g < count; g++) {
+        const at = pad + g * c + (cut && g > split ? gap : 0) + (g === split ? gap / 2 : 0) - c / 2;
+        const words = `Cut after ${isRow ? "row" : "column"} ${g}`;
+        out.push(`<rect class="ba-gap-band" data-split="${g}" role="button" tabindex="0" aria-label="${words}" aria-pressed="${g === split}"
+          ${isRow ? `x="0" y="${at}" width="${W}" height="${c}"` : `x="${at}" y="0" width="${c}" height="${H}"`} rx="8"/>`);
       }
-      return items.join("");
-    };
-    const wrap = h("div", { class: "teach-viz teach-unitscale" });
-    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${hh}" role="img" aria-label="Unit comparison">
-      <rect x="${paneX1}" y="${paneY}" width="${paneW}" height="${paneH}" rx="10" fill="#fff4d6" stroke="#6b5b95" stroke-width="2"/>
-      <rect x="${paneX2}" y="${paneY}" width="${paneW}" height="${paneH}" rx="10" fill="#ffe5ec" stroke="#6b5b95" stroke-width="2"/>
-      ${drawStack("a", unitA, "#a78bfa")}
-      ${drawStack("b", unitB, "#ff7a93")}
-      <text x="${paneX1 + paneW / 2}" y="${paneY + paneH + 20}" text-anchor="middle"
-            font-family="Fredoka, sans-serif" font-size="13" font-weight="800"
-            fill="#6b5b95">${unitA.count} ${unitA.label}</text>
-      <text x="${paneX2 + paneW / 2}" y="${paneY + paneH + 20}" text-anchor="middle"
-            font-family="Fredoka, sans-serif" font-size="13" font-weight="800"
-            fill="#6b5b95">${unitB.count} ${unitB.label}</text>
-      <text x="${w / 2}" y="${paneY + paneH + 40}" text-anchor="middle"
-            font-family="Fredoka, sans-serif" font-size="15" font-weight="800"
-            fill="#ff7a93">${caption || ""}</text>
-      ${note ? `<text x="${w / 2}" y="${paneY + paneH + 56}" text-anchor="middle"
-                   font-family="Nunito, sans-serif" font-size="12"
-                   fill="#6b5b95">${note}</text>` : ""}
-    </svg>`;
-    return wrap;
-  });
-
-  // ---- storyProblem (a little panel with an emoji + story text + operation chips) ----
-  register("storyProblem", function ({ scene = "🐿️", story = "", chips = [], highlight = null, label = null }) {
-    const chipNodes = chips.map((c) => h("span", {
-      class: "teach-op-chip" + (c === highlight ? " lit" : "")
-    }, c));
-    // Mirror + grow the raccoon when it's the scene mascot — see
-    // .mr-raccoon in components.css. Other animal scenes render normally.
-    const sceneCls = "teach-story-emoji" + (scene === "🦝" ? " mr-raccoon" : "");
-    const bubble = h("div", { class: "teach-story-panel" }, [
-      h("span", { class: sceneCls }, scene),
-      h("p", { class: "teach-story-text" }, story),
-      chipNodes.length ? h("div", { class: "teach-story-chips" }, chipNodes) : null,
-    ]);
-    const children = [bubble];
-    if (label) children.push(h("div", { class: "teach-eg-label" }, label));
-    return h("div", { class: "teach-viz teach-storyproblem" }, children);
-  });
-
-  // =====================================================================
-  // INTERACTIVE VIZ TYPES
-  // ---------------------------------------------------------------------
-  // These vizes let the kid DRIVE the manipulation. The static counterpart
-  // displays a finished representation; the interactive version requires
-  // the kid to do the action that builds it. Pedagogy from the PhD review:
-  //
-  //   1. Concrete-Pictorial-Abstract: kid physically partitions/builds
-  //   2. Kinesthetic engagement: tap/drag → immediate visual feedback
-  //   3. Working memory offload: the viz holds intermediate state
-  //   4. Autism-spectrum fit: predictable tap targets, color-coded regions,
-  //      consistent color language across the app (IN-blue, OUT-mint,
-  //      RULE-yellow, UNKNOWN-coral)
-  //   5. The viz IS the insight: doing the action delivers the lesson
-  //
-  // All five accept an optional `targetValue` param. When set, the readout
-  // shows a "Target: X" hint and the viz pulses green when the kid hits
-  // the target. Without it, the viz acts as a free-play exploration tool.
-  // =====================================================================
-
-  // ---- interactiveFractionBar -----------------------------------------
-  // Tap segments to shade. Live readout shows the resulting fraction.
-  // Use when the lesson asks the kid to BUILD a fraction (shade 3/4) or
-  // to COMPARE (drag two bars side by side).
-  register("interactiveFractionBar", function ({
-    denominator = 4, startNumer = 0, targetNumer = null, label = null,
-    color = "#ff7a93",
-  }) {
-    const denom = Math.max(1, Math.min(20, denominator | 0));
-    const wrap = h("div", { class: "teach-viz teach-ifb" });
-    let numer = Math.max(0, Math.min(denom, startNumer | 0));
-    function render() {
-      const segs = [];
-      for (let i = 0; i < denom; i++) {
-        const shaded = i < numer;
-        segs.push(
-          `<div class="ifb-seg ${shaded ? 'ifb-shaded' : ''}"
-                data-i="${i}"
-                role="button" tabindex="0"
-                aria-label="Segment ${i + 1} of ${denom}, ${shaded ? 'shaded' : 'empty'}"
-                style="--ifb-color:${color}"></div>`
-        );
-      }
-      const hit = (targetNumer != null && numer === targetNumer);
-      const status = (targetNumer != null)
-        ? `<div class="ifb-status ${hit ? 'ifb-hit' : ''}">
-             ${hit ? "✓ Got it!" : `Target: ${targetNumer}/${denom}`}
-           </div>`
-        : "";
-      wrap.innerHTML = `
-        <div class="ifb-bar">${segs.join("")}</div>
-        <div class="ifb-readout">Shaded: <strong>${numer}/${denom}</strong></div>
-        ${status}
-        ${label ? `<div class="ifb-label">${label}</div>` : ""}
-      `;
-      wrap.querySelectorAll(".ifb-seg").forEach((s) => {
-        const i = parseInt(s.getAttribute("data-i"), 10);
-        const flip = () => {
-          // Toggle "fill up to here": tap segment i sets numer to i+1 if
-          // that segment was previously empty, else to i (un-shade).
-          if (i + 1 <= numer) { numer = i; } else { numer = i + 1; }
-          render();
+      const p1 = isRow ? split * cols : rows * split, p2 = rows * cols - p1;
+      const eq1 = isRow ? `${split} × ${cols}` : `${rows} × ${split}`, eq2 = isRow ? `${rows - split} × ${cols}` : `${rows} × ${cols - split}`;
+      node.dataset.split = String(split);
+      node.innerHTML = `
+        <div class="ba-grid">${K.svg(W, H, out.join(""), `${rows} by ${cols} array${cut ? ` cut after ${isRow ? "row" : "column"} ${split}` : ", not cut yet"}`, { max: W * 1.15, role: 'role="group"' })}</div>
+        <div class="ba-readout" aria-live="polite">${!cut ? `<div class="ba-start">Tap between two ${isRow ? "rows" : "columns"} to cut.</div>` : `
+          <div class="ba-piece ba-piece-top"><span class="ba-piece-label">${isRow ? "Top" : "Left"}: blue</span><span class="ba-piece-eq">${eq1} = ${p1}</span></div>
+          <div class="ba-piece ba-piece-bottom"><span class="ba-piece-label">${isRow ? "Bottom" : "Right"}: mint</span><span class="ba-piece-eq">${eq2} = ${p2}</span></div>
+          ${showSum ? `<div class="ba-sum">${p1} + ${p2} = ${asked(ctx, rows * cols) ? '<span class="eq-unknown">?</span>' : rows * cols}</div>` : ""}`}
+        </div>
+        ${label ? `<div class="tv-label">${label}</div>` : ""}`;
+      node.querySelectorAll(".ba-gap-band").forEach((band) => {
+        const go = () => {
+          const s = parseInt(band.getAttribute("data-split"), 10);
+          draw(s);
+          const again = node.querySelector(`.ba-gap-band[data-split="${s}"]`);
+          if (again) again.focus({ preventScroll: true });
         };
-        s.addEventListener("click", flip);
-        s.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
-        });
+        band.addEventListener("click", go);
+        band.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
       });
     }
-    render();
-    return wrap;
+    draw(startWhole ? 0 : target);
+    return node;
   });
 
-  // ---- interactiveNumberLine ------------------------------------------
-  // Tap on the line to place the marker. Snap to whole-number ticks (or
-  // to `step` if provided). Readout shows the chosen value; optional
-  // `targetValue` validates the kid's selection.
-  register("interactiveNumberLine", function ({
-    min = 0, max = 10, step = 1, startAt = null, targetValue = null,
-    showZones = false, label = null,
-  }) {
-    const range = max - min;
-    const wrap = h("div", { class: "teach-viz teach-inl" });
-    let at = (startAt != null) ? startAt : null;
-    function render() {
-      const W = 480, H = 90, pad = 30;
-      const ticks = [];
-      for (let v = min; v <= max; v += step) {
-        const x = pad + ((v - min) / range) * (W - 2 * pad);
-        ticks.push(`<line x1="${x}" y1="35" x2="${x}" y2="50" stroke="#6b5b95" stroke-width="1.5"/>`);
-        ticks.push(`<text x="${x}" y="68" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="12" font-weight="700" fill="#6b5b95">${v}</text>`);
-      }
-      let markerSvg = "";
-      let markerLabel = "Tap the line to place the marker.";
-      if (at != null) {
-        const x = pad + ((at - min) / range) * (W - 2 * pad);
-        markerSvg = `<g transform="translate(${x} 35)">
-          <circle r="11" fill="#ff7a93" stroke="#6b5b95" stroke-width="2"/>
-          <circle r="4" cx="-2" cy="-2" fill="#fff" opacity="0.5"/>
-        </g>`;
-        markerLabel = `You picked: <strong>${at}</strong>`;
-      }
-      // Optional rounding zones: split the line at the halfway between
-      // multiples of `step×10` (e.g., for round-to-nearest-10).
-      let zones = "";
-      if (showZones && range >= step * 5) {
-        // For now: simply render an IN-blue lower half and OUT-mint upper half
-        // around the midpoint. Concrete enough without bespoke "rounding"
-        // logic that would diverge from generic use.
-        const midX = pad + 0.5 * (W - 2 * pad);
-        zones = `
-          <rect x="${pad}" y="32" width="${midX - pad}" height="6" fill="#7dd3fc" opacity="0.35"/>
-          <rect x="${midX}" y="32" width="${W - pad - midX}" height="6" fill="#6ee7b7" opacity="0.35"/>
-        `;
-      }
-      const hit = (targetValue != null && at === targetValue);
-      const status = (targetValue != null)
-        ? `<div class="inl-status ${hit ? 'inl-hit' : ''}">
-             ${hit ? "✓ Yes!" : `Target: ${targetValue}`}
-           </div>`
-        : "";
-      wrap.innerHTML = `
-        <svg class="inl-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Number line from ${min} to ${max}">
-          ${zones}
-          <line x1="${pad}" y1="35" x2="${W - pad}" y2="35" stroke="#3a2e5f" stroke-width="2.5"/>
-          ${ticks.join("")}
-          ${markerSvg}
-          <rect class="inl-hit" x="0" y="0" width="${W}" height="${H}" fill="transparent" style="cursor: pointer"/>
-        </svg>
-        <div class="inl-readout">${markerLabel}</div>
-        ${status}
-        ${label ? `<div class="inl-label">${label}</div>` : ""}
-      `;
-      const svg = wrap.querySelector(".inl-svg");
-      const hit_ = wrap.querySelector(".inl-hit");
-      hit_.addEventListener("click", (e) => {
-        const rect = svg.getBoundingClientRect();
-        const ratio = (e.clientX - rect.left) / rect.width;
-        const value = min + ratio * range;
-        // Snap to nearest step
-        const snapped = min + Math.round((value - min) / step) * step;
-        at = Math.max(min, Math.min(max, snapped));
-        render();
-      });
+  // ---- equalGroups: one plate per group ----
+  //   emoji2, split: the first `split` things use `emoji`, all others `emoji2`
+  //   dealt:         only this many are given out so far, one to each plate in
+  //                  turn; the places still to fill are empty dents
+  register("equalGroups", function (params = {}) {
+    const { groups = 3, emoji = "🍓", emoji2 = null, split = 0, dealt = null, label = null } = params;
+    const size = params.size != null ? params.size : params.per != null ? params.per : 4;
+    const cols = size <= 3 ? size : size === 4 ? 2 : size <= 6 ? 3 : size === 9 ? 3 : size <= 8 ? 4 : 5;
+    const pick = (k) => thing(emoji2 && k >= split ? emoji2 : emoji);
+    // pie: true → every group is one round pie, cut into `size` slices.
+    if (params.pie) {
+      const at = (i, r) => { const a = 2 * Math.PI * i / size - Math.PI / 2; return `${n(50 + r * Math.cos(a))} ${n(48 + r * Math.sin(a))}`; };
+      const one = K.svg(100, 108, `<circle cx="50" cy="56" r="46" fill="#a8743f"/><circle cx="50" cy="48" r="46" fill="#e9b872" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="50" cy="48" r="36" fill="${COL.coral}"/>${Array.from({ length: size }, (_, i) => `<path d="M50 48L${at(i, 46)}" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`).join("")}`, `A pie cut into ${size} slices`, { max: 118 });
+      return wrap("teach-pies", `<div class="teach-pie-row">${one.repeat(groups)}</div>`, label);
     }
-    render();
-    return wrap;
+    const plates = Array.from({ length: groups }, (_, g) => `<div class="tv-tray teach-eg-group" style="--cols:${cols}">
+      ${Array.from({ length: size }, (_, i) => dealt != null && i * groups + g >= dealt ? `<span class="teach-eg-item teach-eg-hole"></span>`
+        : `<span class="tv-item teach-eg-item" style="animation-delay:${200 + (dealt != null ? i * groups + g : g * size + i) * 60}ms">${pick(g * size + i)}</span>`).join("")}</div>`);
+    const left = params.leftover || 0;   // items that did not fit into a full group
+    if (left) plates.push(`<div class="tv-tray teach-eg-group is-left" style="--cols:${left}">${Array.from({ length: left }, (_, i) => `<span class="tv-item teach-eg-item">${pick(groups * size + i)}</span>`).join("")}</div>`);
+    const total = groups * size, dense = total > 30;
+    // Too many plates for one line: split them into even lines (4 → 2 + 2, not 3 + 1).
+    const plateW = dense ? cols * 27 + 29 : cols * 39 + 40, fit = Math.max(1, Math.floor(580 / (plateW + 20)));
+    const per = Math.ceil(plates.length / Math.ceil(plates.length / fit)), lines = [];
+    for (let i = 0; i < plates.length; i += per) lines.push(`<div class="teach-eg-line">${plates.slice(i, i + per).join("")}</div>`);
+    return wrap(`teach-equalgroups${dense ? " is-dense" : ""}`, `<div class="teach-eg-row" role="img" aria-label="${dealt != null ? `${dealt} shared so far into ${groups} groups` : `${groups} groups of ${size}`}${left ? ` and ${left} left over` : ""}">${lines.join("")}</div>`, label);
   });
 
-  // ---- interactiveClock -----------------------------------------------
-  // Drag the minute hand around the dial; the hour hand interpolates.
-  // Digital readout shows the current time. Snap to 5-min increments.
-  register("interactiveClock", function ({
-    startHour = 12, startMinute = 0, targetHour = null, targetMinute = null,
-    label = null,
-  }) {
-    const wrap = h("div", { class: "teach-viz teach-iclock" });
-    let H = startHour, M = startMinute;
-    function render() {
-      const cx = 90, cy = 90, r = 76;
-      const hourDeg = ((H % 12) * 30) + (M / 60) * 30;
-      const minDeg = M * 6;
-      const hourLen = 38, minLen = 60;
-      const hx = cx + hourLen * Math.sin(hourDeg * Math.PI / 180);
-      const hy = cy - hourLen * Math.cos(hourDeg * Math.PI / 180);
-      const mx = cx + minLen * Math.sin(minDeg * Math.PI / 180);
-      const my = cy - minLen * Math.cos(minDeg * Math.PI / 180);
-      // Hour numbers
-      const nums = [];
-      for (let n = 1; n <= 12; n++) {
-        const a = n * 30 * Math.PI / 180;
-        const nx = cx + (r - 14) * Math.sin(a);
-        const ny = cy - (r - 14) * Math.cos(a) + 5;
-        nums.push(`<text x="${nx}" y="${ny}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="14" font-weight="800" fill="#6b5b95">${n}</text>`);
-      }
-      const padded = String(M).padStart(2, "0");
-      const targetHit = (targetHour != null && targetMinute != null &&
-                        H === targetHour && M === targetMinute);
-      const status = (targetHour != null)
-        ? `<div class="iclk-status ${targetHit ? 'iclk-hit' : ''}">
-             ${targetHit ? "✓ Got it!" : `Target: ${targetHour}:${String(targetMinute || 0).padStart(2, "0")}`}
-           </div>`
-        : "";
-      wrap.innerHTML = `
-        <svg class="iclk-svg" viewBox="0 0 180 180" role="img" aria-label="Clock at ${H}:${padded}">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff8ed" stroke="#6b5b95" stroke-width="3"/>
-          ${nums.join("")}
-          <line x1="${cx}" y1="${cy}" x2="${hx.toFixed(2)}" y2="${hy.toFixed(2)}" stroke="#3a2e5f" stroke-width="5" stroke-linecap="round"/>
-          <line x1="${cx}" y1="${cy}" x2="${mx.toFixed(2)}" y2="${my.toFixed(2)}" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round"/>
-          <circle cx="${cx}" cy="${cy}" r="3" fill="#3a2e5f"/>
-          <rect class="iclk-hit" x="0" y="0" width="180" height="180" fill="transparent" style="cursor: pointer"/>
-        </svg>
-        <div class="iclk-digital">${H}:${padded}</div>
-        ${status}
-        ${label ? `<div class="iclk-label">${label}</div>` : ""}
-      `;
-      const svg = wrap.querySelector(".iclk-svg");
-      const hit_ = wrap.querySelector(".iclk-hit");
-      function setFromXY(e) {
-        const rect = svg.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / rect.width * 180 - cx;
-        const y = (e.clientY - rect.top) / rect.height * 180 - cy;
-        // Compute angle from center, where 0deg = 12 o'clock (north).
-        let a = Math.atan2(x, -y) * 180 / Math.PI;
-        if (a < 0) a += 360;
-        // Snap to 5-min ticks (= 30deg each, since 60/5 = 12 ticks)
-        const minute = Math.round(a / 6) % 60;
-        M = minute;
-        render();
-      }
-      hit_.addEventListener("click", setFromXY);
-      // For drag: track pointer move within the SVG bounds
-      let dragging = false;
-      hit_.addEventListener("pointerdown", (e) => { dragging = true; setFromXY(e); hit_.setPointerCapture(e.pointerId); });
-      hit_.addEventListener("pointermove", (e) => { if (dragging) setFromXY(e); });
-      hit_.addEventListener("pointerup",   (e) => { dragging = false; hit_.releasePointerCapture(e.pointerId); });
-    }
-    render();
-    return wrap;
-  });
-
-  // ---- interactiveAreaGrid (tap-to-fill) ------------------------------
-  // Start with an empty rows×cols grid. Kid taps tiles to fill them.
-  // Counter updates live. Use for "what's the area?" by filling all,
-  // or "fill 6 tiles" with a target.
-  register("interactiveAreaGrid", function ({
-    rows = 3, cols = 4, targetCount = null, label = null,
-  }) {
-    const wrap = h("div", { class: "teach-viz teach-iag" });
-    const total = rows * cols;
-    const filled = new Set();
-    function render() {
-      const cell = 36;
-      const W = cols * cell + 4;
-      const H = rows * cell + 4;
-      const tiles = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const idx = r * cols + c;
-          const x = c * cell + 2, y = r * cell + 2;
-          const isFilled = filled.has(idx);
-          tiles.push(`<rect class="iag-tile ${isFilled ? 'iag-filled' : ''}"
-            data-idx="${idx}"
-            x="${x}" y="${y}" width="${cell - 2}" height="${cell - 2}"
-            fill="${isFilled ? '#ffd93d' : '#fff'}" stroke="#6b5b95" stroke-width="1.5"
-            style="cursor: pointer" tabindex="0"/>`);
+  // ---- barModel: parts laid into a tray that is exactly as long as the whole ----
+  register("barModel", function ({ whole = null, parts = [], label = null, unit = "" }, ctx) {
+    const W = lineW() - 40, x0 = 14, x1 = W - 22, H = 66, y = 40;
+    const sum = parts.reduce((s, p) => s + (p.value || 0), 0) || 1;
+    const open = whole === "?" || whole == null;          // whole: number, "?" or left out
+    const total = Math.max(sum, open ? 0 : whole), px = (x1 - x0) / total;
+    const amount = (v) => unit === "$" ? `$${v}` : `${v}${unit}`;
+    const out = [K.tray({ x: x0, y, w: x1 - x0, h: H })];
+    let x = x0;
+    parts.forEach((p, i) => {
+      const w = (p.value || 0) * px, c = p.color || SERIES[i % SERIES.length], txt = String(p.label || amount(p.value));
+      if (txt.trim() === "?") {
+        out.push(K.well({ x: x + 2, y: y + 2, w: w - 4, h: H - 4, c: "#ffe3ea", dash: COL.coral }) + unknown(x + w / 2, y + H / 2, 34));
+      } else {
+        const s = [20, 17, 16].find((q) => textW(txt, q) < w - 10);
+        out.push(K.block({ x: x + 1.5, y: y + 3, w: w - 3, h: H - 6, c, d: 7, r: 7, cls: "fb-shade", delay: 200 + i * 220,
+          extra: s ? K.text(x + w / 2, y + H / 2 + s * .35, txt, { s }) : "" }));
+        // Too narrow to hold its own label: the label goes above, on a leader.
+        if (!s) {
+          const lx = Math.max(x0 + textW(txt, 16) / 2, Math.min(x1 - textW(txt, 16) / 2, x + w / 2));
+          out.push(`<line x1="${n(x + w / 2)}" y1="${y - 12}" x2="${n(x + w / 2)}" y2="${y + 4}" stroke="${SOFT}" stroke-width="2"/>` + K.text(lx, 16, txt, { s: 16 }));
         }
       }
-      const count = filled.size;
-      const hit = (targetCount != null && count === targetCount);
-      const status = (targetCount != null)
-        ? `<div class="iag-status ${hit ? 'iag-hit' : ''}">
-             ${hit ? "✓ Got it!" : `Target: ${targetCount} tiles`}
-           </div>`
-        : "";
-      wrap.innerHTML = `
-        <svg class="iag-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${rows} by ${cols} grid">
-          ${tiles.join("")}
-        </svg>
-        <div class="iag-readout">Filled: <strong>${count}</strong> of ${total}</div>
-        ${status}
-        ${label ? `<div class="iag-label">${label}</div>` : ""}
-      `;
-      wrap.querySelectorAll(".iag-tile").forEach((t) => {
-        t.addEventListener("click", () => {
-          const i = parseInt(t.getAttribute("data-idx"), 10);
-          if (filled.has(i)) filled.delete(i); else filled.add(i);
-          render();
-        });
-      });
+      x += w;
+    });
+    // What the parts don't cover is left visibly empty: that gap IS the answer.
+    if (total - sum > 0) out.push(K.well({ x: x + 3, y: y + 2, w: x1 - x - 5, h: H - 4, c: "#ffe3ea", dash: COL.coral }) + unknown((x + x1) / 2, y + H / 2, 34));
+    const showWhole = whole != null || (ctx && ctx.practice);
+    if (showWhole) {
+      const by = y + H + 26;
+      out.push(`<path d="M${x0} ${by - 9}v9H${x1}v-9" fill="none" stroke="${SOFT}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`);
+      const found = parts.some((p) => String(p.label).trim() === "?");
+      out.push(whole != null || !found
+        ? K.chip((x0 + x1) / 2, by + 2, open ? "?" : amount(whole), { s: 20, c: open ? "#ffd5de" : COL.sun, ink: open ? "#b3204a" : INK, min: 48 }) : "");
     }
-    render();
-    return wrap;
+    return wrap("teach-barmodel teach-fraction", K.svg(W, y + H + (showWhole ? 52 : 26), out.join(""),
+      `Bar model: ${parts.map((p) => p.label || p.value).join(", ")}${whole != null ? `; whole bar is ${amount(whole)}` : ""}`), label);
   });
 
-  // ---- interactiveCoinPile --------------------------------------------
-  // A "coin bank" of denominations. Kid taps a coin to add to their
-  // "pile" (which appears below). Running total updates. Tap a piled
-  // coin to remove it.
-  register("interactiveCoinPile", function ({
-    targetCents = null, bank = ["quarter", "dime", "nickel", "penny"],
-    label = null,
+  // ==========================================================================
+  // Function machine
+  // ==========================================================================
+  register("functionTable", function (params = {}) {
+    const { rule = null, rows = [], activeRowIdx = null, machine = null, autoPlay = false, caption = null } = params;
+    const known = (v) => v !== null && v !== undefined && v !== "?";
+
+    function stage(active, mach) {
+      const slot = (x, on, val, col, word) => {
+        const ok = known(val), c = !on ? "#ffffff" : ok ? col : COL.coral;
+        return K.text(x + 39, 56, word, { s: 19, c: SOFT }) + (on
+          ? K.tile({ x, y: 68, w: 78, h: 70, c, t: 7, r: 14, extra: K.text(x + 39, 116, ok ? val : "?", { s: [36, 36, 36, 28, 25][Math.min(4, String(val).length)] }) })
+          : K.well({ x, y: 68, w: 78, h: 70, r: 14, c: "#f3edff" }));
+      };
+      const arrow = (x) => `<path d="M${x} 104h20" stroke="${SOFT}" stroke-width="7" stroke-linecap="round"/><polygon points="${x + 18},92 ${x + 36},104 ${x + 18},116" fill="${SOFT}"/>`;
+      const rc = rule ? COL.sun : COL.coral, txt = rule ? `${rule.op} ${rule.n}` : "?";
+      const rollers = Array.from({ length: 11 }, (_, i) => `<circle cx="${32 + i * 36}" cy="166" r="7" fill="${K.paint("ball", "#9a8bbf")}"/>`).join("");
+      const svgM = K.svg(424, 200, `${K.shadow(212, 184, 206, 12)}
+        ${K.tile({ x: 8, y: 146, w: 408, h: 13, c: COL.slate, t: 5, r: 7 })}${rollers}
+        <g class="ft-in-tile">${slot(18, !!mach, mach ? mach.in : null, COL.blue, "IN")}</g>${arrow(102)}
+        <g class="ft-rule-box${rule ? "" : " ft-rule-unknown"}">
+          ${K.machineBox(150, 20, txt, rc)}
+        </g>${arrow(288)}
+        <g class="ft-out-tile">${slot(330, !!(mach && mach.showOut), mach ? mach.out : null, COL.mint, "OUT")}</g>`,
+        `Function machine. Rule: ${txt}.${mach ? ` In: ${known(mach.in) ? mach.in : "unknown"}.` : ""}${mach && mach.showOut ? ` Out: ${known(mach.out) ? mach.out : "unknown"}.` : ""}`, { max: 440, cls: "ft-machine-svg" });
+      const cell = (v, cls) => `<span class="ft-cell ${known(v) ? cls : "is-unknown"}">${known(v) ? v : "?"}</span>`;
+      const table = `<div class="ft-grid" role="table" aria-label="In and out table">
+        <div class="ft-row ft-head" role="row"><span role="columnheader">IN</span><span role="columnheader">OUT</span></div>
+        ${rows.map((r, i) => `<div class="ft-row${active === i ? " is-active" : active != null ? " is-quiet" : ""}" role="row">${cell(r.in, "is-in")}<i aria-hidden="true">→</i>${cell(r.out, "is-out")}</div>`).join("")}</div>`;
+      return `<div class="ft-stage"><div class="ft-machine">${svgM}</div>${rows.length ? `<div class="ft-table">${table}</div>` : ""}</div>`;
+    }
+
+    const node = wrap("teach-functiontable", stage(activeRowIdx, machine) + (caption ? `<div class="tv-label">${caption}</div>` : ""));
+    if (!autoPlay || !rows.length) return node;
+
+    // Plays the rows through ONCE at a steady beat, then rests on the whole
+    // table. An endless loop would keep pulling the eye away from the numbers.
+    const again = h("button", { class: "btn tv-replay" }, "▶ Run the machine");
+    let timer = null;
+    const put = (html) => { const old = node.querySelector(".ft-stage"); if (old) old.outerHTML = html; };
+    const play = () => {
+      clearInterval(timer);
+      let i = 0;
+      again.disabled = true;
+      const tick = () => {
+        if (!node.isConnected) { clearInterval(timer); return; }
+        if (i >= rows.length) {
+          clearInterval(timer); put(stage(null, machine));
+          again.disabled = false; again.textContent = "↻ Run it again"; return;
+        }
+        put(stage(i, { in: rows[i].in, out: rows[i].out, showOut: true })); i++;
+      };
+      tick(); timer = setInterval(tick, 1700);
+    };
+    again.addEventListener("click", play);
+    node.appendChild(again);
+    const quiet = document.body.classList.contains("calm-mode") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!quiet) setTimeout(() => { if (node.isConnected) play(); }, 700);
+    return node;
+  });
+
+  // ==========================================================================
+  // Fractions
+  // ==========================================================================
+  // `num`/`numer` are both accepted. `wholes: N` shows N uncut wholes (5 = 5/1),
+  // all the same size, one under the other: a whole that shrinks when there are
+  // more of them would look like one bar being cut up.
+  register("fractionBar", function (params = {}) {
+    const { color = COL.coral, label = null, wholes = null, cuts = null } = params;
+    const denom = Math.max(1, params.denom != null ? params.denom : 4);
+    const num = params.num != null ? params.num : params.numer != null ? params.numer : 1;
+    const W = 600, x0 = 16, y = 20, H = 74, room = W - 40;
+    if (Number.isInteger(wholes) && wholes >= 1) {
+      const pitch = 66, bh = 38, w = 440;
+      const bars = Array.from({ length: wholes }, (_, i) => K.text(22, y + i * pitch + 28, i + 1, { s: 24, c: SOFT }) + K.fractionTray(56, y + i * pitch, w, bh, 1, 1, color, 200 + i * 220));
+      return wrap("teach-fraction", K.svg(w + 80, y + wholes * pitch, bars.join(""), `${wholes} whole bar${wholes > 1 ? "s" : ""}, all the same size`), label);
+    }
+    // `cuts`: relative sizes of UNEQUAL pieces — what a fair cut is not.
+    if (cuts) {
+      const sum = cuts.reduce((a, b) => a + b, 0);
+      let at = x0;
+      const pieces = cuts.map((c) => { const pw = room * c / sum, art = K.well({ x: at + 1.5, y: y + 2, w: pw - 3, h: H - 4, r: 6 }); at += pw; return art; });
+      return wrap("teach-fraction", K.svg(W, y + H + 30, K.tray({ x: x0, y, w: room, h: H }) + pieces.join(""), `A bar cut into ${cuts.length} pieces of different sizes`), label);
+    }
+    // More than one whole: draw as many whole trays as the fraction needs.
+    const trays = Math.max(1, Math.ceil(num / denom)), gap = 28, w = (room - gap * (trays - 1)) / trays;
+    const bars = Array.from({ length: trays }, (_, t) => K.fractionTray(x0 + t * (w + gap), y, w, H, Math.max(0, num - t * denom), denom, color, 200 + t * denom * 220));
+    return wrap("teach-fraction", K.svg(W, y + H + 30, bars.join(""), `Fraction bar: ${num} of ${denom} equal parts shaded`), label);
+  });
+
+  // Same-length trays, one above the other, with a guide dropped from the end
+  // of each shaded part so the two lengths can be compared by eye. `third` adds
+  // one more bar for "which of these three …?". `half` draws one bold line at 1/2
+  // through all bars instead: is each bar longer or shorter than a half?
+  register("fractionBarPair", function ({
+    top = { numer: 1, denom: 2 }, bottom = { numer: 1, denom: 3 }, third = null, topLabel = null, bottomLabel = null, label = null,
+    topColor = COL.coral, bottomColor = COL.blue, thirdColor = COL.mint, half = false,
   }) {
-    const VALUE = { quarter: 25, dime: 10, nickel: 5, penny: 1 };
-    const COLOR = { quarter: "#d4a373", dime: "#c4b5fd", nickel: "#9a8bbf", penny: "#ff7a93" };
-    const wrap = h("div", { class: "teach-viz teach-icp" });
-    const pile = [];
-    function render() {
-      const bankChips = bank.map((k) =>
-        `<button class="icp-bank-coin" data-coin="${k}" style="background:${COLOR[k]}; color: #fff">
-           ${VALUE[k]}¢
-         </button>`).join("");
-      const pileChips = pile.length
-        ? pile.map((k, i) =>
-            `<button class="icp-pile-coin" data-i="${i}" style="background:${COLOR[k]}; color: #fff" title="Tap to remove">
-               ${VALUE[k]}¢
-             </button>`).join("")
-        : `<span class="icp-empty">Tap a coin above to add it to your pile.</span>`;
-      const total = pile.reduce((s, k) => s + VALUE[k], 0);
-      const hit = (targetCents != null && total === targetCents);
-      const status = (targetCents != null)
-        ? `<div class="icp-status ${hit ? 'icp-hit' : ''}">
-             ${hit ? "✓ Got it!" : `Target: ${targetCents}¢`}
-           </div>`
-        : "";
-      wrap.innerHTML = `
-        <div class="icp-bank">${bankChips}</div>
-        <div class="icp-pile">${pileChips}</div>
-        <div class="icp-readout">Total: <strong>${total}¢</strong></div>
-        ${status}
-        ${label ? `<div class="icp-label">${label}</div>` : ""}
-      `;
-      wrap.querySelectorAll(".icp-bank-coin").forEach((b) => {
-        b.addEventListener("click", () => {
-          pile.push(b.getAttribute("data-coin"));
-          render();
-        });
-      });
-      wrap.querySelectorAll(".icp-pile-coin").forEach((p) => {
-        p.addEventListener("click", () => {
-          const i = parseInt(p.getAttribute("data-i"), 10);
-          pile.splice(i, 1);
-          render();
+    const W = lineW() - 20, x0 = 98, w = W - x0 - 24, H = 60, y1 = half ? 52 : 20, y2 = y1 + 102, yEnd = third ? y2 + 102 : y2;
+    const row = (f, c, y, lbl, base) => {
+      const d = Math.max(1, f.denom | 0), k = Math.max(0, Math.min(d, f.numer | 0)), end = x0 + w * k / d;
+      return { end, art: K.text(42, y + H / 2 + 9, lbl != null ? lbl : `${k}/${d}`, { s: lbl != null && String(lbl).length > 5 ? 17 : 27 }) + K.fractionTray(x0, y, w, H, k, d, c, base) };
+    };
+    const a = row(top, topColor, y1, topLabel, 200), b = row(bottom, bottomColor, y2, bottomLabel, 700);
+    const c = third ? row(third, thirdColor, yEnd, null, 1200) : null;
+    const guide = (x, col) => `<line x1="${n(x)}" y1="${y1 - 12}" x2="${n(x)}" y2="${yEnd + H + 14}" stroke="${K.dark(col, .4)}" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>`;
+    const mid = x0 + w / 2, ends = (q, f, col) => f.numer > 0 ? guide(q.end, col) : "";
+    const lines = half ? `<line x1="${mid}" y1="${y1 - 16}" x2="${mid}" y2="${yEnd + H + 16}" stroke="#fff" stroke-width="10" stroke-linecap="round"/><line x1="${mid}" y1="${y1 - 16}" x2="${mid}" y2="${yEnd + H + 16}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>` + K.chip(mid, 20, "1/2", { s: 20, c: COL.sun })
+      : (c ? ends(c, third, thirdColor) : "") + ends(a, top, topColor) + ends(b, bottom, bottomColor);
+    return wrap("teach-fraction teach-fraction-pair", K.svg(W, yEnd + H + 30, a.art + b.art + (c ? c.art : "") + lines,
+      `Compare ${top.numer}/${top.denom} and ${bottom.numer}/${bottom.denom}${third ? ` and ${third.numer}/${third.denom}` : ""}${half ? ", with a line at one half" : ""}`), label);
+  });
+
+  //   jumps: n   n arcs of one part each, from 0: "3/4 is three jumps of 1/4"
+  //   above: d   a second line on top, cut into d parts, joined to this one at the
+  //              marked place: two names for one point
+  register("fractionNumline", function ({ denom = 4, markAt = null, labelEvery = true, label = null, max = 1, jumps = 0, above = null }, ctx) {
+    const wholes = Math.max(1, max | 0), total = denom * wholes, W = lineW(), pad = 40, len = W - pad * 2, px = len / total;
+    const arc = jumps ? Math.min(46, 18 + px * .36) : 0, y = above ? 150 : (jumps ? arc + 26 : 8) + (markAt != null ? 64 : 0) + 14;
+    const X = (i) => pad + i * px, out = [];
+    // One line cut into `parts` per whole, with part `hot` lit up.
+    const line = (at, parts, hot) => {
+      const all = parts * wholes, gap = len / all, wide = (t, s) => textW(t, s) + 6 > gap;
+      out.push(rail(pad, pad + len, at));
+      for (let i = 0; i <= all; i++) {
+        const x = pad + i * gap, isWhole = i % parts === 0, name = isWhole ? String(i / parts) : `${i}/${parts}`;
+        out.push(`<line x1="${n(x)}" y1="${at - (isWhole ? 11 : 7)}" x2="${n(x)}" y2="${at + (isWhole ? 11 : 7)}" stroke="${isWhole ? INK : SOFT}" stroke-width="${isWhole ? 4.5 : 3}" stroke-linecap="round"/>`);
+        if (!isWhole && !labelEvery && i !== hot) continue;
+        const s = isWhole ? 22 : gap < 42 ? 15 : 18, low = !isWhole && i % 2 === 1 && wide(name, s) ? 22 : 0;
+        if (i === hot) {
+          const hide = asked(ctx, name) || (isWhole && asked(ctx, `${i}/${parts}`));
+          out.push(K.chip(x, at + 36 + low, hide ? "?" : name, { s, c: hide ? "#ffd5de" : COL.sun, ink: hide ? "#b3204a" : INK }));
+        } else out.push(K.text(x, at + 42 + low, name, { s, c: isWhole ? INK : SOFT }));
+      }
+    };
+    if (above) {
+      const x = X(markAt || 0);
+      line(26, above, (markAt || 0) * above / denom);
+      out.push(`<path d="M${n(x)} 82V${y - 14}m-8 -9l8 10l8 -10" fill="none" stroke="${K.dark(COL.sun, .34)}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+    }
+    line(y, denom, markAt);
+    for (let i = 0; i < jumps; i++) out.push(hop(X(i), X(i + 1), y - 9, arc, px >= 44 ? String(i + 1) : "", 200 + i * 280));
+    if (markAt != null && !above) out.push(marker(X(markAt), y - 10, 32));
+    const two = !labelEvery ? 0 : [...Array(total).keys()].some((i) => i % denom && textW(`${i}/${denom}`, px < 42 ? 15 : 18) + 6 > px) ? 22 : 0;
+    return wrap("teach-numline", K.svg(W, y + 62 + two, out.join(""), `Number line from 0 to ${wholes}, each whole cut into ${denom} equal parts${markAt != null ? `, marker on part ${markAt}` : ""}${jumps ? `, ${jumps} jumps from 0` : ""}${above ? `, with the same line cut into ${above} parts above it` : ""}`), label);
+  });
+
+  // ==========================================================================
+  // Geometry
+  // ==========================================================================
+  register("shapeGrid", function ({ shapes = [], label = null }) {
+    const size = [0, 230, 170, 140][shapes.length] || 112;
+    const tiles = shapes.map((s) => `<div class="teach-shape-tile" style="width:${size + 16}px">${K.svg(size + 16, size + 16, K.shape(s.kind, 8, 4, size, s.fill || COL.berry), s.kind)}
+      <div class="tv-label">${s.name || s.kind || "?"}</div></div>`);
+    return wrap("teach-shapegrid", `<div class="teach-shape-row">${tiles.join("")}</div>`, label);
+  });
+
+  // highlight: "sides" | "angles" (square corners get a square mark, others an
+  // arc) | "parallel" (each parallel pair shares a colour and an arrow count)
+  // lean: a rhombus standing on a side (a square that leans), not on a corner
+  register("quadShape", function ({ kind = "square", label = null, highlight = null, lean = false }) {
+    const S = 280, x = 20, y = 8, k = lean && kind === "rhombus" ? "rhombus-lean" : K.has(kind) ? kind : "quadrilateral", pts = K.shapePoints(k, x, y, S);
+    const out = [K.shape(k, x, y, S, COL.lilac, { t: 9, sw: 5 })];
+    const edge = (i) => [pts[i], pts[(i + 1) % 4]];
+    if (highlight === "sides") {
+      [0, 1, 2, 3].forEach((i) => { const [p, q] = edge(i); out.push(K.tube(`M${n(p[0])} ${n(p[1])}L${n(q[0])} ${n(q[1])}`, COL.coral, 9)); });
+      [0, 1, 2, 3].forEach((i) => { const [p, q] = edge(i); out.push(K.chip((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, i + 1, { s: 16, min: 28 })); });
+    }
+    if (highlight === "parallel") {
+      const dirOf = (i) => { const [p, q] = edge(i); return Math.atan2(q[1] - p[1], q[0] - p[0]); };
+      [[0, 2, COL.blue, 1], [1, 3, COL.coral, 2]].forEach(([i, j, c, arrows]) => {
+        if (Math.abs(Math.sin(dirOf(i) - dirOf(j))) > .02) return;
+        [i, j].forEach((e) => {
+          const [p, q] = edge(e); let a = dirOf(e) * 180 / Math.PI;
+          if (a > 90.1 || a <= -90) a += 180;           // both arrows of a pair point the same way
+          out.push(K.tube(`M${n(p[0])} ${n(p[1])}L${n(q[0])} ${n(q[1])}`, c, 9));
+          const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+          for (let t = 0; t < arrows; t++) out.push(`<path d="M-8 -12L6 0L-8 12" transform="translate(${n(mx)} ${n(my)}) rotate(${n(a)}) translate(${t * 14 - (arrows - 1) * 7} 0)" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`);
         });
       });
     }
-    render();
-    return wrap;
+    if (highlight === "angles") pts.forEach((p, i) => {
+      const u = (q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / L, (q[1] - p[1]) / L]; };
+      const a = u(pts[(i + 3) % 4]), b = u(pts[(i + 1) % 4]), right = Math.abs(a[0] * b[0] + a[1] * b[1]) < .02, r = right ? 30 : 36;
+      const A = [p[0] + a[0] * r, p[1] + a[1] * r], B = [p[0] + b[0] * r, p[1] + b[1] * r];
+      out.push(right
+        ? `<path d="M${n(p[0])} ${n(p[1])}L${n(A[0])} ${n(A[1])}L${n(A[0] + b[0] * r)} ${n(A[1] + b[1] * r)}L${n(B[0])} ${n(B[1])}Z" fill="${COL.sun}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`
+        : `<path d="M${n(p[0])} ${n(p[1])}L${n(A[0])} ${n(A[1])}A${r} ${r} 0 0 ${a[0] * b[1] - a[1] * b[0] > 0 ? 1 : 0} ${n(B[0])} ${n(B[1])}Z" fill="${COL.sun}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`);
+    });
+    return wrap("teach-quadshape", K.svg(S + 40, S + 28, out.join(""), label || kind), label);
   });
+
+  // sides: prints how long the top and the left side are
+  register("areaGrid", function ({ rows = 3, cols = 4, filled = null, label = null, sides = false }) {
+    const c = 50, pad = 18, g = sides ? 34 : 0, out = [K.tray({ x: pad, y: pad, w: cols * c, h: rows * c, rim: 9 })];
+    const on = (i) => filled == null ? true : Array.isArray(filled) ? filled.includes(i) : i < filled;
+    for (let i = 0; i < rows * cols; i++) {
+      const x = pad + (i % cols) * c, y = pad + Math.floor(i / cols) * c;
+      out.push(on(i)
+        ? K.tile({ x: x + 1.5, y: y + 1, w: c - 3, h: c - 6, c: COL.sun, t: 4, r: 6, cls: "ag-tile", delay: 200 + i * 60 })
+        : K.well({ x: x + 1.5, y: y + 1.5, w: c - 3, h: c - 3, r: 6 }));
+    }
+    const W = cols * c + pad * 2, H = rows * c + pad * 2 + 16;
+    if (sides) out.push(K.chip(pad + cols * c / 2, -14, cols, { s: 20, c: "#fff" }), K.chip(-16, pad + rows * c / 2, rows, { s: 20, c: "#fff" }));
+    return wrap("teach-areagrid", K.svg(W + g, H + g, out.join(""), `${rows} rows of ${cols} square tiles`, { x: -g, y: -g, max: (W + g) * 1.2 }), label);
+  });
+
+  // The edge is the subject, so the edge is the solid thing: a fence with one
+  // post per unit. `hide: "w" | "h" | "both"` hides a length; `traceEdge` is the
+  // edge being walked (0 top, 1 right, 2 bottom, 3 left), or a list of edges.
+  register("perimeterShape", function ({ w = 5, h: hh = 3, traceEdge = null, label = null, hide = null, unit = "" }) {
+    const u = Math.min(58, 440 / w, 230 / hh), pw = w * u, ph = hh * u, room = unit ? 24 : 0, x = 56 + room, y = 48;
+    const secret = hide, traced = traceEdge == null ? [] : [].concat(traceEdge), more = narrow() && pw > 300 ? 6 : 0;   // a wide fence shrinks a lot on a phone, its numbers must not
+    const c1 = [[x, y], [x + pw, y], [x + pw, y + ph], [x, y + ph]];
+    const out = [K.shadow(x + pw / 2, y + ph + 12, pw / 2 + 24, 12),
+      `<rect x="${n(x)}" y="${n(y)}" width="${n(pw)}" height="${n(ph)}" rx="4" fill="${K.paint("well", "#dff5e6")}"/>`];
+    const edges = [0, 1, 2, 3].map((i) => ({ i, p: c1[i], q: c1[(i + 1) % 4], len: i % 2 ? hh : w, unknown: secret === "both" || secret === (i % 2 ? "h" : "w") }));
+    // Lit edge last, so its glow is never cut by a neighbour.
+    edges.sort((a, b) => traced.includes(a.i) - traced.includes(b.i)).forEach(({ i, p, q, len, unknown: unk }) => {
+      const lit = traced.includes(i), c = lit ? COL.coral : COL.berry;
+      out.push(K.tube(`M${n(p[0])} ${n(p[1])}L${n(q[0])} ${n(q[1])}`, c, lit ? 14 : 9));
+      if (!unk) for (let t = 0; t <= len; t++) {
+        const px = p[0] + (q[0] - p[0]) * t / len, py = p[1] + (q[1] - p[1]) * t / len;
+        out.push(`<circle cx="${n(px)}" cy="${n(py)}" r="${u < 24 ? 3.4 : 5}" fill="#fff" stroke="${K.dark(c, .4)}" stroke-width="2"/>`);
+      }
+      const ox = [0, 34 + room / 2, 0, -34 - room / 2][i], oy = [-28, 0, 32, 0][i];
+      out.push(K.chip((p[0] + q[0]) / 2 + ox, (p[1] + q[1]) / 2 + oy, unk ? "?" : len + unit,
+        { s: (lit ? 22 : 18) + more, c: unk ? "#ffd5de" : lit ? COL.sun : "#fff", ink: unk ? "#b3204a" : INK }));
+    });
+    const W = pw + 112 + room * 2, H = ph + 106;
+    return wrap("teach-perimeter", K.svg(W, H, out.join(""), secret ? `Rectangle fence, one side length is hidden` : `Rectangle ${w}${unit} by ${hh}${unit}`, { max: Math.max(320, W * 1.1) }), label);
+  });
+
+  // ==========================================================================
+  // Time and money  (rulers, scales and jugs: measureViz.js)
+  // ==========================================================================
+  // The minute hand stops just short of the numbers: the number a hand points
+  // to is exactly what the child has to read, so it must never be covered.
+  // Minute hand is long and purple, hour hand is short and dark — on every
+  // clock in the app. Start / end clocks differ by the colour of their rim.
+  function clockFace(rim) {
+    const c = 120, r = 96, out = [K.shadow(c, 236, 78, 11),
+      `<circle cx="${c}" cy="${c + 6}" r="${r + 14}" fill="${K.dark(rim, .36)}"/><circle cx="${c}" cy="${c}" r="${r + 14}" fill="${K.paint("face", rim)}"/>
+       <circle cx="${c}" cy="${c}" r="${r + 1}" fill="${K.dark(rim, .3)}"/><circle cx="${c}" cy="${c + 1.5}" r="${r}" fill="#fffdf8"/>`];
+    for (let i = 0; i < 60; i++) {
+      const a = i * 6 * Math.PI / 180, five = i % 5 === 0, r1 = five ? r - 8 : r - 6;
+      out.push(`<line x1="${n(c + r1 * Math.sin(a))}" y1="${n(c - r1 * Math.cos(a))}" x2="${n(c + (r - 3) * Math.sin(a))}" y2="${n(c - (r - 3) * Math.cos(a))}" stroke="${five ? INK : "#b9aede"}" stroke-width="${five ? 4 : 2}" stroke-linecap="round"/>`);
+      if (five) out.push(K.text(c + (r - 20) * Math.sin(a), c - (r - 20) * Math.cos(a) + 7, i === 0 ? 12 : i / 5, { s: 20 }));
+    }
+    return out.join("");
+  }
+  // The resting angle is an inline transform; the sweep animation only plays on
+  // top. Without it, Calm mode (no animation) would leave both hands at 12.
+  function clockHands(H, M, shortOnly) {
+    const hd = (H % 12) * 30 + M / 2, md = M * 6;
+    const hand = (cls, deg, len, w, c) => `<g class="${cls}" style="--hand-deg:${deg}deg;transform-origin:120px 120px;transform:rotate(${deg}deg)">
+      <line x1="120" y1="126" x2="120" y2="${120 - len}" stroke="${K.dark(c, .3)}" stroke-width="${w + 3}" stroke-linecap="round"/>
+      <line x1="120" y1="126" x2="120" y2="${120 - len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/></g>`;
+    return hand("clock-hour-hand", hd, 38, 10, "#4b3a78") + (shortOnly ? "" : hand("clock-min-hand", md, 61, 6.5, "#8f6df2")) +
+      `<circle cx="120" cy="120" r="9" fill="${K.paint("ball", COL.sun)}" stroke="${INK}" stroke-width="2"/>`;
+  }
+  //   sweep:      shade the part of the hour the long hand travels, in minutes
+  //   fromStart:  with sweep, leave the hands at the start time (hour:00), so the
+  //               child reads where the shaded minutes end
+  //   noLongHand: the short hand only, for "where does the long hand point?"
+  function analogClock({ hour = 3, minute = 0, sweep = 0, fromStart = false, noLongHand = false }, rim = COL.berry, max = 270) {
+    if (noLongHand) {
+      return K.svg(240, 248, clockFace(rim) + clockHands(hour, minute, true), "Clock with only the short hand", { max });
+    }
+    if (sweep) {
+      const a = sweep * 6 * Math.PI / 180, r = 63;
+      const pie = sweep >= 60 ? `<circle cx="120" cy="120" r="${r}" fill="${COL.sun}" opacity=".75"/>`
+        : `<path d="M120 120V${120 - r}A${r} ${r} 0 ${sweep > 30 ? 1 : 0} 1 ${n(120 + r * Math.sin(a))} ${n(120 - r * Math.cos(a))}Z" fill="${COL.sun}" opacity=".75"/>`;
+      return K.svg(240, 248, clockFace(rim) + pie + (fromStart ? clockHands(hour, 0) : clockHands(12, sweep % 60)),
+        fromStart ? `Clock at ${hour}:00 with the next ${sweep} minutes shaded` : "Clock with the long hand's path shaded", { max });
+    }
+    return K.svg(240, 248, clockFace(rim) + clockHands(hour, minute), `Clock showing ${hour}:${String(minute).padStart(2, "0")}`, { max });
+  }
+  function digitalClock({ hour = 3, minute = 0, ampm = null }, rim = COL.berry, max = 300) {
+    const face = `${hour}:${String(minute).padStart(2, "0")}`;
+    return K.svg(290, 168, `${K.shadow(145, 152, 128, 11)}
+      <rect x="44" y="132" width="30" height="16" rx="7" fill="${K.dark(rim, .4)}"/><rect x="212" y="132" width="30" height="16" rx="7" fill="${K.dark(rim, .4)}"/>
+      ${K.block({ x: 12, y: 24, w: 252, h: 114, c: rim, d: 16, r: 22 })}
+      <rect x="28" y="42" width="220" height="78" rx="12" fill="#1d1440"/><rect x="28" y="42" width="220" height="34" rx="12" fill="#fff" opacity=".07"/>
+      <text x="${ampm ? 118 : 138}" y="101" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-size="58" font-weight="600" letter-spacing="3" fill="#ffe27a">${face}</text>
+      ${ampm ? K.text(218, 100, ampm, { s: 20, c: "#c4b5fd" }) : ""}`, `Digital clock showing ${face}${ampm ? " " + ampm : ""}`, { max });
+  }
+  register("clock", (p) => wrap("teach-clock", analogClock(p), p.label));
+  register("digitalClock", (p) => wrap("teach-digital-clock", digitalClock(p), p.label));
+  register("clockPair", function ({
+    mode = "analog", start = { hour: 2, minute: 0 }, end = { hour: 5, minute: 0 },
+    startLabel = "Start", endLabel = "End", arrowText = "", label = null,
+  }) {
+    const face = (t, digital, rim) => (digital ? digitalClock : analogClock)({ hour: t.hour, minute: t.minute || 0 }, rim, digital ? 230 : 220);
+    return wrap("teach-clock-pair", `<div class="teach-clock-pair-row">
+        <div class="teach-clock-pair-side is-start"><div class="teach-clock-pair-cap">${startLabel}</div>${face(start, mode === "digital", COL.mint)}</div>
+        <div class="teach-clock-pair-arrow"><span aria-hidden="true">➜</span>${arrowText ? `<b>${arrowText}</b>` : ""}</div>
+        <div class="teach-clock-pair-side is-end"><div class="teach-clock-pair-cap">${endLabel}</div>${face(end, mode !== "analog", COL.coral)}</div>
+      </div>`, label);
+  });
+
+  //   ticks: extra times to print on the line, with no hop drawn
+  //   hide:  times shown as "?" because the lesson has not found them yet
+  register("timeline", function ({ start = "9:00", end = "11:30", hops = [], ticks = [], hide: unknownTimes = [], label = null }, ctx) {
+    const min = (t) => { const [a, b] = String(t).split(":").map(Number); return a * 60 + (b || 0); };
+    const s = min(start), at = (t) => { const v = min(t); return v < s ? v + 720 : v; };   // 11:00 → 1:00 wraps past 12
+    const span = Math.max(1, at(end) - s), W = lineW(), pad = 46, y = hops.length ? 106 : 40;
+    const X = (t) => pad + (at(t) - s) / span * (W - pad * 2), out = [rail(pad, W - pad, y, "#cfe9fb")];
+    const times = [...new Set([start, ...ticks, ...hops.flatMap((q) => [q.from, q.to]), end])].sort((a, b) => at(a) - at(b));
+    let lastX = -99, low = false;
+    times.forEach((t) => {
+      const x = X(t), hide = asked(ctx, t) || unknownTimes.includes(t);
+      low = x - lastX < 62 ? !low : false; lastX = x;
+      out.push(`<line x1="${n(x)}" y1="${y - 10}" x2="${n(x)}" y2="${y + (low ? 42 : 12)}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`);
+      const ends = t === start || t === end;
+      out.push(K.chip(x, y + (low ? 60 : 34), hide ? "?" : t, { s: 18, c: hide ? "#ffd5de" : t === start ? "#b9f3da" : t === end ? "#ffc9d5" : "#fff", ink: hide ? "#b3204a" : INK, min: ends ? 58 : 50 }));
+    });
+    hops.forEach((q, i) => {
+      const fx = X(q.from), tx = X(q.to), txt = String(q.text || "").replace(/([a-z]+)$/i, " $1");
+      out.push(hop(fx, tx, y - 9, Math.min(52, 26 + (tx - fx) * .16), txt, 200 + i * 320));
+    });
+    return wrap("teach-timeline teach-numline", K.svg(W, y + 84, out.join(""), `Timeline from ${[start, end].map((t) => asked(ctx, t) || unknownTimes.includes(t) ? "an unknown time" : t).join(" to ")}`), label);
+  });
+
+  // ---- coins: real relative sizes, real metal colours, value on the face ----
+  const COINS = {
+    quarter: { d: 84, v: 25, c: "#b9c0cf", name: "quarter" }, nickel: { d: 73, v: 5, c: "#aab2c2", name: "nickel" },
+    penny: { d: 66, v: 1, c: "#d98a58", name: "penny" }, dime: { d: 62, v: 10, c: "#c6ccd9", name: "dime" },
+  };
+  function coinSvg(kind, zoom = 1) {
+    const q = COINS[kind] || COINS.penny, r = q.d / 2 - 3, m = q.d / 2;
+    const reeds = kind === "quarter" || kind === "dime" ? `stroke="${K.dark(q.c, .42)}" stroke-width="3" stroke-dasharray="1.6 2.4"` : `stroke="${K.dark(q.c, .3)}" stroke-width="2"`;
+    return `<svg viewBox="0 0 ${q.d} ${q.d + 6}" width="${Math.round(q.d * zoom)}" height="${Math.round((q.d + 6) * zoom)}" role="img" aria-label="${q.name}, ${q.v} cents">
+      <circle cx="${m}" cy="${m + 4}" r="${r}" fill="${K.dark(q.c, .45)}"/><circle cx="${m}" cy="${m}" r="${r}" fill="${K.paint("metal", q.c)}" ${reeds}/>
+      <circle cx="${m}" cy="${m}" r="${r - 6}" fill="${K.paint("metal", K.light(q.c, .18))}" stroke="${K.dark(q.c, .2)}" stroke-width="1.4"/>
+      ${K.text(m, m + r * .24, `${q.v}¢`, { s: Math.round(r * .72), c: kind === "penny" ? "#4a1f08" : "#29304a" })}</svg>`;
+  }
+  function billSvg(v) {
+    return `<svg viewBox="0 0 132 70" width="132" height="70" role="img" aria-label="${v} dollar bill">
+      <rect x="2" y="6" width="128" height="60" rx="6" fill="#2f7d59"/><rect x="2" y="2" width="128" height="60" rx="6" fill="${K.paint("face", "#a9e3bf")}"/>
+      <rect x="9" y="9" width="114" height="46" rx="4" fill="none" stroke="#3f8f69" stroke-width="2.4"/><circle cx="66" cy="32" r="19" fill="#e6f8ec" stroke="#3f8f69" stroke-width="2"/>
+      ${K.text(66, 39, `$${v}`, { s: String(v).length > 1 ? 18 : 22, c: "#14523a" })}</svg>`;
+  }
+  // Few coins are shown large: the coin itself is what the lesson is about.
+  // sizeFor: draw them as large as that many coins would be drawn.
+  register("coinSet", function ({ coins = [], label = null, sizeFor = coins.length }) {
+    const zoom = sizeFor === 1 ? 2.4 : sizeFor <= 3 ? 1.7 : sizeFor <= 5 ? 1.3 : 1;
+    const items = coins.map((k, i) => `<span class="teach-coin" style="animation-delay:${200 + i * 80}ms">${/^\d+$/.test(k) ? billSvg(k) : coinSvg(k, zoom)}</span>`);
+    return wrap(`teach-coinset${coins.length > 9 ? " is-dense" : ""}`, `<div class="teach-coin-row">${items.join("")}</div>`, label);
+  });
+
+  // ---- unitScale: how big one unit is next to another ----
+  // The label already says the amount ("1000 g"), so it is printed as written.
+  // When one side is many tiny pieces of the other (1 kg / 1000 g), it is drawn
+  // as the SAME block cut up small: same amount, more pieces.
+  register("unitScale", function ({ unitA = {}, unitB = {}, caption = "", note = null }) {
+    const H = 150, base = 142;
+    const cutUp = (me, other) => me.size <= 6 && me.count >= 12 && other.count > 0;
+    const pane = (me, other, c) => {
+      const lbl = String(me.label || ""), head = lbl.trim().split(/\s+/)[0], blocks = [];
+      if (/^\?/.test(lbl.trim())) blocks.push(K.well({ x: 62, y: 34, w: 136, h: 100, r: 16, c: "#ffe3ea", dash: COL.coral }) + unknown(130, 84, 52));
+      else if (isEmoji(head)) {
+        const s = Math.max(34, Math.min(112, me.size * 1.6));
+        blocks.push(K.shadow(130, base - 2, s * .5, 9) + `<text x="130" y="${n(base - s * .1)}" text-anchor="middle" font-size="${n(s)}">${head}</text>`);
+      } else {
+        const cut = cutUp(me, other), count = cut ? other.count : Math.min(me.count, 24);
+        const s = cut ? Math.min(64, other.size) * 1.25 : Math.max(9, me.size * 1.25), gap = cut || me.size > 24 ? 14 : 5;
+        const per = Math.max(1, Math.min(count, Math.floor(236 / (s + gap)))), rowW = per * (s + gap) - gap;
+        for (let i = 0; i < count; i++) {
+          const x = 130 - rowW / 2 + (i % per) * (s + gap), y = base - 6 - s - Math.floor(i / per) * (s + gap);
+          let grid = "";
+          if (cut) {
+            const cols = 10, rows = /min/.test(lbl) ? 6 : 10;
+            for (let k = 1; k < cols; k++) grid += `M${n(x + k * s / cols)} ${n(y)}v${n(s)}`;
+            for (let k = 1; k < rows; k++) grid += `M${n(x)} ${n(y + k * s / rows)}h${n(s)}`;
+          }
+          blocks.push(K.block({ x, y, w: s, h: s, c, d: Math.max(3, s * .16), r: Math.min(6, s * .2), cls: "tv-pop", delay: 200 + i * 60, extra: grid ? `<path d="${grid}" stroke="#fff" stroke-width="1.6" opacity=".9"/>` : "" }));
+        }
+        blocks.unshift(K.shadow(130, base - 2, Math.max(30, rowW / 2 + 16), 9));
+      }
+      const say = isEmoji(head) && lbl.trim() === head ? "" : lbl.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "");
+      return `<div class="tv-plate">${K.svg(260, H, blocks.join(""), lbl)}${say ? `<b>${say}</b>` : ""}</div>`;
+    };
+    const has = (q) => q && (q.count > 0 || String(q.label || "").trim());
+    return wrap("teach-unitscale", `<div class="tv-plates">${has(unitA) ? pane(unitA, unitB, COL.berry) : ""}${has(unitB) ? pane(unitB, unitA, COL.coral) : ""}</div>
+      ${caption ? `<div class="tv-label">${caption}</div>` : ""}${note ? `<div class="tv-note">${note}</div>` : ""}`);
+  });
+
+  // ==========================================================================
+  // Data
+  // ==========================================================================
+  // Bars are stacks of unit cubes seen straight on. There is deliberately no
+  // visible top face: on a tilted bar a child cannot tell which edge to read.
+  // highlight: label of the bar the lesson is talking about right now.
+  register("barChart", function ({ bars = [], yMax = null, label = null, highlight = null }, ctx) {
+    const W = narrow() ? 420 : 600, x0 = 52, y0 = 268, top = 26, peak = yMax || Math.max(...bars.map((b) => b.value || 0), 1);
+    const step = peak > 50 ? 10 : peak > 20 ? 5 : peak > 10 ? 2 : 1, max = Math.ceil(peak / step) * step, py = (y0 - top) / max;
+    const slot = (W - x0 - 14) / Math.max(1, bars.length), bw = Math.min(74, slot * .62), out = [K.shadow(x0 + (W - x0) / 2, y0 + 12, (W - x0) / 2, 10)];
+    for (let v = 0; v <= max; v += step) {
+      const y = y0 - v * py;
+      out.push(`<line x1="${x0}" y1="${n(y)}" x2="${W - 10}" y2="${n(y)}" stroke="${v ? "#d9cdf3" : SOFT}" stroke-width="${v ? 2 : 0}"/>` + K.text(x0 - 12, y + 6, v, { a: "end", s: 17, c: SOFT }));
+    }
+    bars.forEach((b, i) => {
+      const hh = (b.value || 0) * py, x = x0 + i * slot + (slot - bw) / 2, c = b.color || SERIES[i % SERIES.length];
+      let cuts = "";
+      if (step === 1) for (let k = 1; k < b.value; k++) cuts += `M${n(x + 1)} ${n(y0 - k * py)}h${n(bw - 2)}`;
+      out.push(`<g class="tv-rise" style="animation-delay:${200 + i * 160}ms">
+        <rect x="${n(x)}" y="${n(y0 - hh)}" width="${n(bw)}" height="${n(hh)}" rx="5" fill="${K.paint("rod", c)}" stroke="${K.dark(c, .42)}" stroke-width="2"/>
+        ${cuts ? `<path d="${cuts}" stroke="${K.dark(c, .3)}" stroke-width="2" opacity=".7"/>` : ""}</g>`);
+      // In a question the height is what the child reads off the scale.
+      if (!(ctx && ctx.practice)) out.push(K.chip(x + bw / 2, y0 - hh - 16, b.value, { s: 17, min: 32, c: highlight === b.label ? COL.sun : "#ffffff" }));
+      out.push(K.text(x + bw / 2, y0 + 42, b.label || "", { s: isEmoji(b.label) ? 30 : 19 }));
+    });
+    out.push(K.tile({ x: x0 - 6, y: y0, w: W - x0 - 2, h: 8, c: COL.slate, t: 4, r: 4 }));
+    const say = bars.map((b) => `${b.label}: ${b.value}`).join(", ");
+    return wrap("teach-barchart", K.svg(W, y0 + 58, out.join(""), `Bar chart. ${say}`), label);
+  });
+
+  // Bundles of five sticks; at a fixed scale, so rows can be compared by length.
+  function tallySvg(count, scale) {
+    const stick = (x) => K.tube(`M${x} 10V70`, "#d9965a", 8), out = [];
+    let x = 14, i = 0;
+    for (let left = count; left > 0; left -= 5) {
+      const k = Math.min(5, left), inner = Array.from({ length: Math.min(4, k) }, (_, j) => stick(x + j * 20)).join("") + (k === 5 ? K.tube(`M${x - 9} 62L${x + 69} 18`, "#c0703a", 8) : "");
+      out.push(`<g class="teach-tally-bundle" style="animation-delay:${200 + i++ * 180}ms">${inner}</g>`);
+      x += (k === 5 ? 80 : (k - 1) * 20) + 34;
+    }
+    const W = Math.max(60, x - 10);
+    return K.svg(W, 84, out.join(""), `Tally marks showing ${count}`, { max: W * scale });
+  }
+  register("tally", function ({ count = 5, label = null }) {
+    return wrap("teach-tally", tallySvg(count, 1.4), label);
+  });
+
+  // tallyChart — { rows: [{ label: "Foxes", count: 12 }, …] }
+  register("tallyChart", function ({ rows = [], label = null }) {
+    return wrap("teach-tallychart", rows.map((r) =>
+      `<div class="tv-tray tc-row"><b class="tc-label">${r.label}</b><div class="tc-marks">${tallySvg(r.count, 0.92)}</div></div>`).join(""), label);
+  });
+
+  //   list, used: the measurements still to be plotted, the first `used` crossed off
+  register("linePlot", function ({ min = 1, max = 8, step = 1, marks = [], unit = "", label = null, highlight = null, list = null, used = 0 }) {
+    const ticks = [], counts = {};
+    for (let v = min; v <= max + 1e-9; v += step) ticks.push(v);
+    marks.forEach((m) => { counts[m] = (counts[m] || 0) + 1; });
+    const col = 66, pad = 34, rowH = 30, W = pad * 2 + ticks.length * col, y = Math.max(3, ...Object.values(counts)) * rowH + 24, out = [];
+    let k = 0;
+    ticks.forEach((v, i) => {
+      const x = pad + i * col + col / 2, lit = highlight != null && [].concat(highlight).some((q) => Number(q) === Number(v));
+      if (lit) out.push(`<rect x="${x - col / 2 + 4}" y="4" width="${col - 8}" height="${y + 44}" rx="14" fill="#fff0b3" stroke="${COL.sun}" stroke-width="3"/>`);
+    });
+    out.push(rail(pad + col / 2, W - pad - col / 2, y));
+    ticks.forEach((v, i) => {
+      const x = pad + i * col + col / 2;
+      for (let q = 0; q < (counts[v] || 0); q++) {
+        const cy = y - 28 - q * rowH;
+        out.push(`<g class="lp-mark" style="animation-delay:${200 + k++ * 80}ms">${K.tube(`M${x - 8} ${cy - 8}L${x + 8} ${cy + 8}M${x + 8} ${cy - 8}L${x - 8} ${cy + 8}`, COL.coral, 6)}</g>`);
+      }
+      out.push(`<line x1="${x}" y1="${y - 8}" x2="${x}" y2="${y + 8}" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>` + K.text(x, y + 39, v, { s: 21 }));
+    });
+    if (unit) out.push(K.text(W / 2, y + 66, unit, { s: 20, c: SOFT }));
+    const row = list ? `<div class="lp-list" aria-label="Numbers to plot: ${list.join(", ")}. ${used} done.">${list.map((v, i) => `<span class="${i < used ? "is-used" : ""}">${v}</span>`).join("")}</div>` : "";
+    return wrap("teach-lineplot", row + K.svg(W, y + (unit ? 78 : 54), out.join(""), `Line plot. ${ticks.filter((v) => counts[v]).map((v) => `${counts[v]} at ${v}`).join(", ") || "No marks yet"}`, { max: Math.min(640, W * 1.15) }), label);
+  });
+
+  // `label` replaces the key line. showTally:false for questions where the
+  // running count would be the answer.
+  register("skipCountPicto", function ({ icon = "🐝", scale = 3, count = 6, label = null, showTally = true }, ctx) {
+    const cells = Array.from({ length: count }, (_, i) => `<div class="scp-cell" style="animation-delay:${200 + i * 90}ms"><span class="scp-icon">${icon}</span>${showTally ? `<span class="scp-tally${asked(ctx, (i + 1) * scale) ? " is-ask" : ""}">${asked(ctx, (i + 1) * scale) ? "?" : (i + 1) * scale}</span>` : ""}</div>`);
+    return wrap("teach-skipcountpicto", `<div class="scp-row">${cells.join("")}</div>`, label || `Each ${icon}: ${scale}  ·  count by ${scale}s`);
+  });
+
+  // highlight: label of the row being read (or a list of them).
+  //   row.more:  the row goes on for an unknown number of icons ("?")
+  //   row.total: what the whole row is worth, printed at its end
+  //   scale "?": the value of one icon is what the child has to find
+  //   key: the words of the key, when they are not "Key: each 🐞 means 2"
+  register("pictograph", function ({ rows = [], icon = "🐞", scale = 1, label = null, highlight = null, key = null }) {
+    const lit = highlight == null ? [] : [].concat(highlight);
+    let k = 0;
+    const out = rows.map((r) => `<div class="teach-pg-row${lit.includes(r.label) ? " is-lit" : ""}"><span class="teach-pg-row-label">${r.label}</span><span class="teach-pg-row-icons">
+      ${Array.from({ length: r.count }, () => `<span class="tv-item teach-pg-icon" style="animation-delay:${200 + k++ * 70}ms">${r.icon || icon}</span>`).join("")}${r.more ? `<span class="tv-item">…</span><span class="teach-pg-unknown">?</span>` : ""}</span>${r.total ? `<b class="teach-pg-total">${r.total}</b>` : ""}</div>`);
+    return wrap("teach-pictograph", `<div class="teach-pg-rows">${out.join("")}</div>${key || scale !== 1 ? `<div class="teach-pg-key">${key || `Key: each ${icon} means ${scale}`}</div>` : ""}`, label);
+  });
+
+  // ==========================================================================
+  // Practice questions
+  // ==========================================================================
+  // steps — a two-step story in order: a start amount, then each change, with an
+  // empty "?" after every one. Nothing is worked out for the child.
+  //   { start: "48 carrots", steps: [{ do: "− 9", why: "lost" }, { do: "+ 12", why: "pulled up" }] }
+  // A lesson fills a box once that step is worked out: { do: "− 9", why: "lost", now: 39 }.
+  register("steps", function ({ start = "", steps = [], label = null }) {
+    return wrap("teach-steps", `<div class="tv-steps"><span class="tv-step-box">${start}</span>${steps.map((s, i) =>
+      `<span class="tv-step-do"><b>${s.do}</b><small>${s.why || ""}</small><i aria-hidden="true">➜</i></span><span class="tv-step-box${s.now == null ? " is-unknown" : ""}${i === steps.length - 1 ? " is-goal" : ""}">${s.now == null ? "?" : s.now}</span>`).join("")}</div>`, label);
+  });
+
+  // twoSides — "true or false?" equations: work out each side, then compare.
+  register("twoSides", function ({ left = "", right = "", label = null }) {
+    const side = (t, c) => `<div class="tv-side is-${c}"><b>${t}</b><span class="tv-step-box is-unknown">?</span></div>`;
+    return wrap("teach-twosides", `<div class="tv-sides">${side(left, "a")}<span class="tv-sides-ask">same?</span>${side(right, "b")}</div>`, label);
+  });
+
+  // compareBars — two amounts side by side from the same starting line. What the
+  // longer one has extra is the empty gap: that gap is "how many more".
+  //   { a: { name: "Raccoon", value: 12 }, b: { name: "Owl", value: 7 }, gap: "?" | 5, unit: "cm" }
+  // Up to 20, every bar is cut into ones so the extra can be counted.
+  register("compareBars", function ({ a = {}, b = {}, gap = "?", unit = "", label = null }) {
+    const W = lineW() - 40, H = 52, x1 = W - 16, big = Math.max(a.value, b.value, 1), small = Math.min(a.value, b.value);
+    const x0 = Math.max(90, ...[a, b].map((r) => textW(r.name || "", 20) + 30)), px = (x1 - x0) / big, out = [], u = unit ? ` ${unit}` : "";
+    [a, b].forEach((r, i) => {
+      const y = 14 + i * (H + 24), w = r.value * px, c = [COL.berry, COL.blue][i];
+      let cuts = "";
+      if (big <= 20) for (let k = 1; k < r.value; k++) cuts += `M${n(x0 + k * px)} ${y + 1}v${H - 2}`;
+      out.push(K.text(x0 - 14, y + H / 2 + 7, r.name || "", { a: "end", s: 20 }));
+      out.push(K.block({ x: x0, y, w, h: H, c, d: 7, r: 7, cls: "fb-shade", delay: 200 + i * 260,
+        extra: (cuts ? `<path d="${cuts}" stroke="${K.dark(c, .3)}" stroke-width="2" opacity=".55"/>` : "") }));
+      // Both numbers sit at the left end, clear of the line where the bars part.
+      out.push(K.chip(x0 + Math.min(w / 2, 46), y + H / 2, `${r.value}${u}`, { s: 20, c: "#fff", min: 44 }));
+      if (r.value === small && small < big) {
+        const gx = x0 + w + 9, gw = x1 - gx;
+        out.push(gap === "?" ? K.well({ x: gx, y: y + 1, w: gw, h: H - 2, c: "#ffe3ea", dash: COL.coral }) + unknown(gx + gw / 2, y + H / 2, 32)
+          : K.well({ x: gx, y: y + 1, w: gw, h: H - 2, c: "#fff0b3", dash: "#d9a400" }) + K.chip(gx + gw / 2, y + H / 2, `${gap}${u}`, { s: 20, c: COL.sun, min: 40 }));
+      }
+    });
+    const top = 6, bottom = 14 + 2 * H + 24 + 10, ex = x0 + small * px;
+    out.push(`<path d="M${n(ex + 4)} ${top}V${bottom}" stroke="${COL.coral}" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/>`);
+    return wrap("teach-comparebars", K.svg(W, bottom + 6, out.join(""),
+      `${a.name}: ${a.value}${u}. ${b.name}: ${b.value}${u}. ${gap === "?" ? "How many more?" : `Difference: ${gap}${u}`}`), label);
+  });
+
+  // clues — riddle clues as separate cards, each with a picture of what to check.
+  //   { clues: [{ check: "sides"|"corners"|"equal"|"square"|"parallel"|"uneven", text: "4 equal sides" }] }
+  const CLUE = {
+    sides: K.tube("M8 36L44 14", COL.blue, 7),
+    corners: K.tube("M10 12V38H42", COL.berry, 5) + `<circle cx="10" cy="38" r="8" fill="${COL.coral}" stroke="${INK}" stroke-width="2"/>`,
+    equal: K.tube("M8 17H44", COL.mint, 7) + K.tube("M8 35H44", COL.mint, 7),
+    uneven: K.tube("M8 17H44", COL.peach, 7) + K.tube("M8 35H26", COL.peach, 7),
+    square: K.tube("M12 8V40H44", COL.berry, 5) + `<path d="M12 26H26V40" fill="none" stroke="#d6335a" stroke-width="3.5"/>`,
+    parallel: K.tube("M10 14L44 14", COL.coral, 6) + K.tube("M8 36L42 36", COL.coral, 6),
+  };
+  register("clues", function ({ clues = [], label = null }) {
+    return wrap("teach-clues", `<div class="tv-clues">${clues.map((c) =>
+      `<div class="tv-clue">${K.svg(52, 52, CLUE[c.check] || CLUE.sides, "", { role: 'aria-hidden="true"' })}<b>${c.text}</b></div>`).join("")}</div>`, label);
+  });
+
+  // ==========================================================================
+  // Story
+  // ==========================================================================
+  // picture: a second viz spec that draws the story's own amounts under the text.
+  register("storyProblem", function ({ scene = "🐿️", story = "", chips = [], highlight = null, label = null, picture = null }, ctx) {
+    const pic = picture ? window.MR.Viz.render(picture, ctx) : null;
+    const id = window.MR.Art && window.MR.Art.picture(scene);
+    const art = id ? window.MR.Art.img(id, { cls: "teach-story-art" }) : `<span class="teach-story-emoji">${scene}</span>`;
+    // The numbers are what the child has to carry into the maths: make them pop
+    // (but not the "1" in "Step 1"). The question itself is underlined.
+    const text = String(story)
+      .replace(/([^.!?]*\?)\s*$/, (m, q) => q.replace(/^(\s*)(.*)$/s, '$1<u class="tv-ask">$2</u>'))
+      .replace(/(Step\s+)?(\d+(?:[.,]\d+)?)/g, (m, step, num) => step ? m : `<b class="tv-num">${num}</b>`);
+    return wrap("teach-storyproblem", `<div class="teach-story-panel">${art}<div><p class="teach-story-text">${text}</p>
+      ${chips.length ? `<div class="teach-story-chips">${chips.map((c) => `<span class="teach-op-chip${c === highlight ? " lit" : ""}">${c}</span>`).join("")}</div>` : ""}</div></div>${pic ? pic.outerHTML : ""}`, label);
+  });
+
+  // ==========================================================================
+  // Hands-on pictures (the child does the action that builds the idea).
+  // The drawing is built once and then updated in place, so keyboard focus and
+  // an ongoing drag survive every change.
+  // ==========================================================================
+  function handsOn(cls, art, label, say, goal) {
+    const node = h("div", { class: `teach-viz tv-hands ${cls}` });
+    node.innerHTML = `${art}<div class="tv-readout"><span class="tv-now" aria-live="polite"></span>${goal ? `<span class="tv-goal"></span>` : ""}</div>${label ? `<div class="tv-label">${label}</div>` : ""}`;
+    const now = node.querySelector(".tv-now"), g = node.querySelector(".tv-goal");
+    return { node, set(html, hit) {
+      now.innerHTML = html;
+      if (g) { g.textContent = hit ? "✓ You did it!" : goal; g.classList.toggle("is-hit", !!hit); }
+    } };
+  }
+  const onKey = (el, fn) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } });
+
+  // words: count the parts in words and never print a fraction, for the question
+  // "which fraction is this?"
+  register("interactiveFractionBar", function ({ denominator = 4, startNumer = 0, targetNumer = null, label = null, color = COL.coral, words = false }) {
+    const d = Math.max(1, Math.min(20, denominator | 0));
+    let k = Math.max(0, Math.min(d, startNumer | 0));
+    const ui = handsOn("teach-ifb", `<div class="ifb-bar" style="--ifb-color:${color};--ifb-dark:${K.dark(color, .34)}">${Array.from({ length: d }, (_, i) => `<button type="button" class="ifb-seg" data-i="${i}"></button>`).join("")}</div>`,
+      label, null, targetNumer == null ? "" : words ? `Shade ${targetNumer} of the ${d} parts` : `Make ${targetNumer}/${d}`);
+    const segs = [...ui.node.querySelectorAll(".ifb-seg")];
+    const paint = () => {
+      segs.forEach((s, i) => { s.classList.toggle("ifb-shaded", i < k); s.setAttribute("aria-pressed", i < k); s.setAttribute("aria-label", `Part ${i + 1} of ${d}`); });
+      ui.set(words ? `<strong>${k}</strong> of <strong>${d}</strong> parts shaded` : `Shaded: <strong>${k}/${d}</strong>`, targetNumer != null && k === targetNumer);
+    };
+    segs.forEach((s, i) => s.addEventListener("click", () => { k = i + 1 <= k ? i : i + 1; paint(); }));
+    paint();
+    return ui.node;
+  });
+
+  register("interactiveNumberLine", function ({ min = 0, max = 10, step = 1, startAt = null, targetValue = null, showZones = false, label = null }) {
+    const W = lineW(), pad = 44, y = 96, px = (W - pad * 2) / (max - min), X = (v) => pad + (v - min) * px, out = [];
+    // The halfway number rounds up, so the two zones meet just before it.
+    const mid = (min + max) / 2 - step / 2;
+    if (showZones) out.push(
+      K.tile({ x: pad - 24, y: y - 74, w: X(mid) - pad + 23, h: 118, c: "#c9ecfe", t: 5, r: 16 }), K.tile({ x: X(mid) + 1, y: y - 74, w: W - pad + 23 - X(mid), h: 118, c: "#c4f5df", t: 5, r: 16 }));
+    out.push(rail(X(min), X(max), y));
+    for (let v = min; v <= max; v += step) {
+      const end = v === min || v === max;
+      out.push(`<line x1="${n(X(v))}" y1="${y - 9}" x2="${n(X(v))}" y2="${y + 9}" stroke="${INK}" stroke-width="${end ? 5 : 3}" stroke-linecap="round"/>` + K.text(X(v), y + 33, v, { s: end ? 22 : 17 }));
+    }
+    const ui = handsOn("teach-inl", K.svg(W, 158, `${out.join("")}<g class="inl-marker"></g><rect class="inl-area" x="0" y="0" width="${W}" height="158" rx="16"/>`,
+      `Number line from ${min} to ${max}`, { cls: "inl-svg", role: `role="slider" tabindex="0" aria-valuemin="${min}" aria-valuemax="${max}"` }), label, null, targetValue != null ? `Find ${targetValue}` : "");
+    const s = ui.node.querySelector("svg"), m = ui.node.querySelector(".inl-marker");
+    let at = startAt;
+    const paint = () => {
+      m.innerHTML = at != null ? marker(X(at), y - 9, 50, 21) : "";
+      s.setAttribute("aria-valuenow", at != null ? at : min);
+      ui.set(at != null ? `You are on <strong>${at}</strong>` : "Tap the line.", targetValue != null && at === targetValue);
+    };
+    const to = (v) => { at = Math.max(min, Math.min(max, min + Math.round((v - min) / step) * step)); paint(); };
+    const fromX = (e) => { const r = s.getBoundingClientRect(); to(min + ((e.clientX - r.left) / r.width * W - pad) / px); };
+    let drag = false;
+    s.addEventListener("pointerdown", (e) => { drag = true; s.setPointerCapture(e.pointerId); fromX(e); });
+    s.addEventListener("pointermove", (e) => { if (drag) fromX(e); });
+    ["pointerup", "pointercancel"].forEach((t) => s.addEventListener(t, () => { drag = false; }));
+    s.addEventListener("keydown", (e) => {
+      const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (by) { e.preventDefault(); to((at != null ? at : min) + by * step); }
+    });
+    paint();
+    return ui.node;
+  });
+
+  // The minute hand is dragged in 5-minute jumps; passing 12 moves the hour on
+  // (or back), exactly as a real clock does.
+  register("interactiveClock", function ({ startHour = 12, startMinute = 0, targetHour = null, targetMinute = null, label = null }) {
+    let H = startHour, M = startMinute;
+    const two = (v) => String(v).padStart(2, "0");
+    const ui = handsOn("teach-iclock", K.svg(240, 248, `${clockFace(COL.berry)}<g class="iclk-hands">${clockHands(H, M)}</g>`, "Clock you can set", { max: 280, cls: "iclk-svg", role: 'role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="55"' }),
+      label, null, targetHour != null ? `Make ${targetHour}:${two(targetMinute || 0)}` : "");
+    const s = ui.node.querySelector("svg"), hh = s.querySelector(".clock-hour-hand"), mh = s.querySelector(".clock-min-hand");
+    [hh, mh].forEach((g) => { g.style.animation = "none"; });
+    const paint = () => {
+      hh.style.transform = `rotate(${(H % 12) * 30 + M / 2}deg)`; mh.style.transform = `rotate(${M * 6}deg)`;
+      s.setAttribute("aria-valuenow", M); s.setAttribute("aria-valuetext", `${H}:${two(M)}`);
+      ui.set(`<strong class="iclk-digital">${H}:${two(M)}</strong>`, targetHour != null && H === targetHour && M === (targetMinute || 0));
+    };
+    const to = (m) => {
+      const next = (m + 60) % 60;
+      if (M >= 45 && next <= 15) H = H % 12 + 1; else if (M <= 15 && next >= 45) H = (H + 10) % 12 + 1;
+      M = next; paint();
+    };
+    const fromXY = (e) => {
+      const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 240 - 120, y = (e.clientY - r.top) / r.height * 248 - 120;
+      const next = Math.round(((Math.atan2(x, -y) * 180 / Math.PI + 360) % 360) / 30) % 12 * 5;
+      if (next !== M) to(next);
+    };
+    let drag = false;
+    s.addEventListener("pointerdown", (e) => { drag = true; s.setPointerCapture(e.pointerId); fromXY(e); });
+    s.addEventListener("pointermove", (e) => { if (drag) fromXY(e); });
+    ["pointerup", "pointercancel"].forEach((t) => s.addEventListener(t, () => { drag = false; }));
+    s.addEventListener("keydown", (e) => {
+      const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+      if (by) { e.preventDefault(); to(M + by); }
+    });
+    paint();
+    return ui.node;
+  });
+
+  register("interactiveAreaGrid", function ({ rows = 3, cols = 4, targetCount = null, label = null }) {
+    const total = rows * cols, on = new Set();
+    const ui = handsOn("teach-iag", `<div class="iag-grid" style="--cols:${cols}">${Array.from({ length: total }, (_, i) => `<button type="button" class="iag-tile" aria-label="Tile ${i + 1}"></button>`).join("")}</div>`,
+      label, null, targetCount != null ? `Fill ${targetCount} tiles` : "");
+    const tiles = [...ui.node.querySelectorAll(".iag-tile")];
+    const paint = () => {
+      tiles.forEach((t, i) => { t.classList.toggle("iag-filled", on.has(i)); t.setAttribute("aria-pressed", on.has(i)); });
+      ui.set(`Filled: <strong>${on.size}</strong>`, targetCount != null && on.size === targetCount);
+    };
+    tiles.forEach((t, i) => t.addEventListener("click", () => { if (on.has(i)) on.delete(i); else on.add(i); paint(); }));
+    paint();
+    return ui.node;
+  });
+
+  // interactiveGroups — division by making groups: each tap takes `size` things
+  // out of the pile and puts them on their own plate. Nothing says beforehand how
+  // many plates there will be; that is what the child finds out.
+  //   { count: 18, size: 6, emoji: "🫐", into: "bowl" | "group" }
+  register("interactiveGroups", function ({ count = 12, size = 3, emoji = "🔵", into = "group", label = null }) {
+    const most = Math.floor(count / size), Word = into === "bowl" ? "Bowls" : "Groups", cols = size <= 4 ? 2 : size <= 9 ? 3 : 4;
+    const ui = handsOn("teach-igr", `<div class="tv-tray igr-pile"></div><div class="igr-plates"></div>
+      <div class="igr-buttons"><button type="button" class="btn btn-primary igr-go">${into === "bowl" ? `Put ${size} in a bowl` : `Make a group of ${size}`}</button><button type="button" class="btn btn-ghost igr-again">↻ Start again</button></div>`, label);
+    const [pile, plates, go, again] = [".igr-pile", ".igr-plates", ".igr-go", ".igr-again"].map((q) => ui.node.querySelector(q));
+    let made = 0;
+    const items = (k) => `<span class="tv-item">${thing(emoji)}</span>`.repeat(k);
+    const paint = () => {
+      const left = count - made * size;
+      pile.innerHTML = left ? items(left) : `<span class="icp-empty">None left</span>`;
+      while (plates.children.length > made) plates.lastChild.remove();
+      while (plates.children.length < made) plates.insertAdjacentHTML("beforeend", `<div class="tv-tray teach-eg-group" style="--cols:${cols}">${items(size)}</div>`);
+      const on = document.activeElement;   // a button that is switched off loses the keyboard
+      go.disabled = made >= most; again.disabled = made === 0;
+      if (on === go && go.disabled) again.focus(); else if (on === again && again.disabled) go.focus();
+      ui.set(`${Word}: <strong>${made}</strong> · Left: <strong>${left}</strong>`);
+    };
+    go.addEventListener("click", () => { if (made < most) { made++; paint(); } });
+    again.addEventListener("click", () => { made = 0; paint(); });
+    paint();
+    return ui.node;
+  });
+
+  register("interactiveCoinPile", function ({ targetCents = null, bank = ["quarter", "dime", "nickel", "penny"], label = null }) {
+    const pile = [];
+    const ui = handsOn("teach-icp", `<div class="icp-bank" aria-label="Coin bank">${bank.map((k) => `<button type="button" class="icp-coin" data-coin="${k}" aria-label="Add a ${k}">${coinSvg(k)}</button>`).join("")}</div><div class="icp-pile" aria-label="Your pile"></div>`,
+      label, null, targetCents != null ? `Make ${targetCents}¢` : "");
+    const box = ui.node.querySelector(".icp-pile");
+    const paint = () => {
+      box.innerHTML = pile.length ? pile.map((k, i) => `<button type="button" class="icp-coin" data-i="${i}" aria-label="Take back a ${k}">${coinSvg(k)}</button>`).join("") : `<span class="icp-empty">Tap a coin to add it here.</span>`;
+      const total = pile.reduce((s, k) => s + COINS[k].v, 0);
+      ui.set(`Total: <strong>${total}¢</strong>`, targetCents != null && total === targetCents);
+    };
+    ui.node.querySelector(".icp-bank").addEventListener("click", (e) => { const b = e.target.closest("[data-coin]"); if (b) { pile.push(b.dataset.coin); paint(); } });
+    box.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { pile.splice(Number(b.dataset.i), 1); paint(); } });
+    paint();
+    return ui.node;
+  });
+
+  // Shared with measureViz.js.
+  window.MR.VizKit = { wrap, asked, unknown, lineW };
 })();

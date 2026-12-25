@@ -28,8 +28,8 @@
         emoji: "↩️",
         idea: {
           hook: "If you hop 3 forward, then 3 back, you end up right where you started. Plus and minus are like that — one undoes the other.",
-          viz: { type: "numberLine", params: { min: 0, max: 12, at: 6, hops: [6], visited: [] } },
-          caption: "Raccoon hops +3 to get to 6. To undo, subtract 3 and land back on 3.",
+          viz: { type: "numberLine", params: { min: 0, max: 12, at: 6, hops: [4, 5, 6], visited: [3] } },
+          caption: "Raccoon starts on 3 and hops 3 forward, to 6. To undo, hop 3 back and land on 3 again.",
         },
         watchMe: [
           { text: "Start on 5.",
@@ -66,7 +66,7 @@
         emoji: "🌞",
         idea: {
           hook: "When three numbers belong together — like 4, 6, and 10 — you can write four different true sentences with them. They're a math family.",
-          viz: { type: "factFamily", params: { a: 4, b: 6, product: 10, op: "+", revealCount: 4 } },
+          viz: { type: "factFamily", params: { a: 4, b: 6, product: 10, op: "+", revealCount: 4, mark: 0 } },
           caption: "4 + 6 = 10. 6 + 4 = 10. 10 − 4 = 6. 10 − 6 = 4. Same family.",
         },
         watchMe: [
@@ -98,6 +98,8 @@
             viz: { type: "factFamily", params: { a: 4, b: 8, product: 12, op: "+", revealCount: 1 } },
             options: ["12 − 4 = 8", "8 − 4 = 4", "12 − 10 = 2"],
             answer: "12 − 4 = 8",
+            hint: "A subtraction sentence starts with the biggest number. Which one is that?",
+            why: "12 is the whole. 4 and 8 are the parts. So 12 − 4 = 8 is in the family.",
           },
         ],
       },

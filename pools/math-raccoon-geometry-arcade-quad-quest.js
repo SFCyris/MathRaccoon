@@ -8,7 +8,7 @@
  *     "kind":    "categorize",
  *     "prompt":  "Sort by number of sides.",
  *     "buckets": [ { "id": "tri", "label": "Triangle · 3" }, ... ],
- *     "tokens":  [ { "text": "🔺", "bucket": "tri" }, ... ],
+ *     "tokens":  [ { "text": "Shape A", "shape": "triangle", "bucket": "tri" }, ... ],
  *     "hint":    "Count sides."
  *   }
  *
@@ -20,54 +20,53 @@ MR.Pools.register({
   "askedPerRound": 5,
   "questions": [
     { "kind": "categorize",
-      "prompt": "Sort each shape into the correct polygon family.",
+      "prompt": "Count the sides. Put each shape in its box.",
       "buckets": [
-        { "id": "tri",  "label": "🔺 Triangle (3 sides)" },
-        { "id": "quad", "label": "◻️ Quadrilateral (4 sides)" },
-        { "id": "pent", "label": "⬠ Pentagon (5 sides)" }
+        { "id": "tri",  "label": "Triangle (3 sides)" },
+        { "id": "quad", "label": "Quadrilateral (4 sides)" },
+        { "id": "pent", "label": "Pentagon (5 sides)" }
       ],
       "tokens": [
-        { "text": "🔺",  "bucket": "tri"  },
-        { "text": "⬛",  "bucket": "quad" },
-        { "text": "▭",  "bucket": "quad" },
-        { "text": "⬠",  "bucket": "pent" },
-        { "text": "◇",  "bucket": "quad" },
-        { "text": "⛰",  "bucket": "tri"  }
+        { "text": "Shape A", "shape": "triangle", "bucket": "tri" },
+        { "text": "Shape B", "shape": "square", "bucket": "quad" },
+        { "text": "Shape C", "shape": "rectangle", "bucket": "quad" },
+        { "text": "Shape D", "shape": "pentagon", "bucket": "pent" },
+        { "text": "Shape E", "shape": "rhombus", "bucket": "quad" },
+        { "text": "Shape F", "shape": "right-triangle", "bucket": "tri" }
       ],
       "hint": "Count the straight sides of each shape." },
 
     { "kind": "categorize",
-      "prompt": "Has 4 right angles, or not?",
+      "prompt": "Does the shape have 4 right angles?",
       "buckets": [
         { "id": "rt",  "label": "📐 4 right angles"      },
         { "id": "not", "label": "↗️ No right angles"      }
       ],
       "tokens": [
-        { "text": "Square",        "bucket": "rt"  },
-        { "text": "Rectangle",     "bucket": "rt"  },
-        { "text": "Rhombus (tilted)", "bucket": "not" },
-        { "text": "Parallelogram", "bucket": "not" },
-        { "text": "Trapezoid",     "bucket": "not" },
-        { "text": "Book corner",   "bucket": "rt"  }
+        { "text": "Square", "shape": "square",        "bucket": "rt"  },
+        { "text": "Rectangle", "shape": "rectangle",     "bucket": "rt"  },
+        { "text": "Rhombus", "shape": "rhombus", "bucket": "not" },
+        { "text": "Parallelogram", "shape": "parallelogram", "bucket": "not" },
+        { "text": "Trapezoid", "shape": "trapezoid",     "bucket": "not" },
+        { "text": "Door", "shape": "rectangle", "bucket": "rt"  }
       ],
       "hint": "Right angles look like the corner of a page." },
 
     { "kind": "categorize",
-      "prompt": "Sort by number of parallel-side pairs.",
+      "prompt": "Does the shape have 2 long sides and 2 short sides?",
       "buckets": [
-        { "id": "two", "label": "2 pairs parallel" },
-        { "id": "one", "label": "1 pair parallel"  },
-        { "id": "zero","label": "0 pairs parallel" }
+        { "id": "yes", "label": "✅ 2 long, 2 short" },
+        { "id": "no",  "label": "❌ No" }
       ],
       "tokens": [
-        { "text": "Square",        "bucket": "two"  },
-        { "text": "Rectangle",     "bucket": "two"  },
-        { "text": "Rhombus",       "bucket": "two"  },
-        { "text": "Trapezoid",     "bucket": "one"  },
-        { "text": "Parallelogram", "bucket": "two"  },
-        { "text": "Kite",          "bucket": "zero" }
+        { "text": "Square", "shape": "square",        "bucket": "no"  },
+        { "text": "Rectangle", "shape": "rectangle",     "bucket": "yes" },
+        { "text": "Rhombus", "shape": "rhombus",       "bucket": "no"  },
+        { "text": "Triangle", "shape": "triangle",      "bucket": "no"  },
+        { "text": "Parallelogram", "shape": "parallelogram", "bucket": "yes" },
+        { "text": "Kite", "shape": "kite",          "bucket": "yes" }
       ],
-      "hint": "Parallelograms (incl. squares/rectangles/rhombuses) have 2 pairs. Trapezoid = 1 pair. Kite = 0." },
+      "hint": "Compare the sides of one shape. Can you find two that are longer than the other two?" },
 
     { "kind": "categorize",
       "prompt": "Is it a quadrilateral?",
@@ -76,63 +75,67 @@ MR.Pools.register({
         { "id": "no",  "label": "❌ Not a quadrilateral"         }
       ],
       "tokens": [
-        { "text": "Square",   "bucket": "yes" },
-        { "text": "Triangle", "bucket": "no"  },
-        { "text": "Hexagon",  "bucket": "no"  },
-        { "text": "Rhombus",  "bucket": "yes" },
-        { "text": "Circle",   "bucket": "no"  },
-        { "text": "Kite",     "bucket": "yes" }
+        { "text": "Square", "shape": "square",   "bucket": "yes" },
+        { "text": "Triangle", "shape": "triangle", "bucket": "no"  },
+        { "text": "Hexagon", "shape": "hexagon",  "bucket": "no"  },
+        { "text": "Rhombus", "shape": "rhombus",  "bucket": "yes" },
+        { "text": "Circle", "shape": "circle",   "bucket": "no"  },
+        { "text": "Kite", "shape": "kite",     "bucket": "yes" }
       ],
       "hint": "Quadrilaterals have exactly 4 straight sides." },
 
     { "kind": "categorize",
-      "prompt": "Is every SQUARE also a …?",
+      "prompt": "Which names fit EVERY square?",
+      "sceneShape": "square",
+      "fact": "Rectangle: 4 right angles. Rhombus: 4 equal sides. Parallelogram: 2 pairs of parallel sides.",
       "buckets": [
-        { "id": "yes", "label": "✅ Yes (square fits)" },
-        { "id": "no",  "label": "❌ No"               }
+        { "id": "yes", "label": "Yes, every square" },
+        { "id": "no",  "label": "No, not every square" }
       ],
       "tokens": [
-        { "text": "… rectangle?",    "bucket": "yes" },
-        { "text": "… rhombus?",      "bucket": "yes" },
-        { "text": "… parallelogram?","bucket": "yes" },
-        { "text": "… triangle?",     "bucket": "no"  },
-        { "text": "… trapezoid?",    "bucket": "no"  },
-        { "text": "… quadrilateral?","bucket": "yes" }
+        { "text": "rectangle",    "bucket": "yes" },
+        { "text": "rhombus",      "bucket": "yes" },
+        { "text": "parallelogram","bucket": "yes" },
+        { "text": "triangle",     "bucket": "no"  },
+        { "text": "pentagon",     "bucket": "no"  },
+        { "text": "quadrilateral","bucket": "yes" }
       ],
-      "hint": "A square passes every test a rectangle/rhombus/parallelogram passes." },
+      "hint": "A square has 4 equal sides and 4 right angles. Does it have what the name needs?" },
 
     { "kind": "categorize",
-      "prompt": "Is every RECTANGLE also a …?",
+      "prompt": "Which names fit EVERY rectangle?",
+      "sceneShape": "rectangle",
+      "fact": "Rectangle: 4 right angles. Rhombus: 4 equal sides. Parallelogram: 2 pairs of parallel sides.",
       "buckets": [
-        { "id": "yes", "label": "✅ Yes (rectangle fits)" },
-        { "id": "no",  "label": "❌ No"                  }
+        { "id": "yes", "label": "Yes, every rectangle" },
+        { "id": "no",  "label": "No, not every rectangle" }
       ],
       "tokens": [
-        { "text": "… parallelogram?",  "bucket": "yes" },
-        { "text": "… quadrilateral?",  "bucket": "yes" },
-        { "text": "… square?",         "bucket": "no"  },
-        { "text": "… rhombus?",        "bucket": "no"  },
-        { "text": "… trapezoid?",      "bucket": "no"  },
-        { "text": "… has 4 sides?",    "bucket": "yes" }
+        { "text": "parallelogram",  "bucket": "yes" },
+        { "text": "quadrilateral",  "bucket": "yes" },
+        { "text": "square",         "bucket": "no"  },
+        { "text": "rhombus",        "bucket": "no"  },
+        { "text": "triangle",       "bucket": "no"  },
+        { "text": "shape with 4 sides",    "bucket": "yes" }
       ],
-      "hint": "Long thin rectangles aren't squares or rhombuses — their sides aren't all equal." },
+      "hint": "A rectangle can be long and thin. Then its 4 sides are not all equal." },
 
     { "kind": "categorize",
-      "prompt": "Sort by exact shape name.",
+      "prompt": "Which name fits best? Put each card in its box.",
       "buckets": [
-        { "id": "sq",  "label": "⬛ Square"    },
-        { "id": "rec", "label": "▭ Rectangle"  },
-        { "id": "rh",  "label": "◇ Rhombus"    }
+        { "id": "sq",  "label": "Square"    },
+        { "id": "rec", "label": "Rectangle"  },
+        { "id": "rh",  "label": "Rhombus"    }
       ],
       "tokens": [
         { "text": "4 equal sides + 4 right angles",   "bucket": "sq"  },
         { "text": "2 long + 2 short + 4 right angles", "bucket": "rec" },
         { "text": "4 equal sides, NO right angles",   "bucket": "rh"  },
-        { "text": "A tilted square",                   "bucket": "rh"  },
-        { "text": "A stretched square",                "bucket": "rec" },
-        { "text": "A tilted diamond shape",            "bucket": "rh"  }
+        { "text": "Shape A", "shape": "rhombus", "bucket": "rh"  },
+        { "text": "Shape B", "shape": "rectangle", "bucket": "rec" },
+        { "text": "Shape C", "shape": "square", "bucket": "sq"  }
       ],
-      "hint": "Square needs BOTH equal sides AND right angles." },
+      "hint": "First check: are all 4 sides equal? Then check: are there right angles?" },
 
     { "kind": "categorize",
       "prompt": "Sort shapes by their NUMBER OF SIDES.",
@@ -143,12 +146,12 @@ MR.Pools.register({
         { "id": "6", "label": "6 sides" }
       ],
       "tokens": [
-        { "text": "Triangle",      "bucket": "3" },
-        { "text": "Quadrilateral", "bucket": "4" },
-        { "text": "Pentagon",      "bucket": "5" },
-        { "text": "Hexagon",       "bucket": "6" },
-        { "text": "Rhombus",       "bucket": "4" },
-        { "text": "Honeycomb cell","bucket": "6" }
+        { "text": "Triangle", "shape": "triangle",      "bucket": "3" },
+        { "text": "Quadrilateral", "shape": "quadrilateral", "bucket": "4" },
+        { "text": "Pentagon", "shape": "pentagon",      "bucket": "5" },
+        { "text": "Hexagon", "shape": "hexagon",       "bucket": "6" },
+        { "text": "Rhombus", "shape": "rhombus",       "bucket": "4" },
+        { "text": "Honeycomb cell", "shape": "hexagon","bucket": "6" }
       ],
       "hint": "Tri: 3 sides, quad: 4, penta: 5, hexa: 6." },
 
@@ -159,30 +162,30 @@ MR.Pools.register({
         { "id": "closed", "label": "📦 Closed (no gap)"   }
       ],
       "tokens": [
-        { "text": "Letter C",   "bucket": "open"   },
-        { "text": "Square",     "bucket": "closed" },
-        { "text": "Letter U",   "bucket": "open"   },
-        { "text": "Triangle",   "bucket": "closed" },
-        { "text": "Rainbow arc","bucket": "open"   },
-        { "text": "Pentagon",   "bucket": "closed" }
+        { "text": "Letter C", "shape": "c",   "bucket": "open"   },
+        { "text": "Square", "shape": "square",     "bucket": "closed" },
+        { "text": "Letter U", "shape": "u",   "bucket": "open"   },
+        { "text": "Triangle", "shape": "triangle",   "bucket": "closed" },
+        { "text": "Rainbow arc", "shape": "arc","bucket": "open"   },
+        { "text": "Pentagon", "shape": "pentagon",   "bucket": "closed" }
       ],
-      "hint": "Closed = every side connects end-to-end with no gaps." },
+      "hint": "In a closed shape every side meets the next one. There are no gaps." },
 
     { "kind": "categorize",
-      "prompt": "Which group does the shape belong to?",
+      "prompt": "Are all the sides the same length?",
       "buckets": [
-        { "id": "reg", "label": "🔷 Regular (all sides equal)" },
-        { "id": "irr", "label": "🧩 Irregular (sides differ)"  }
+        { "id": "reg", "label": "All sides equal" },
+        { "id": "irr", "label": "Some sides differ"  }
       ],
       "tokens": [
-        { "text": "Square",      "bucket": "reg" },
-        { "text": "Rectangle",   "bucket": "irr" },
-        { "text": "Rhombus",     "bucket": "reg" },
-        { "text": "Trapezoid",   "bucket": "irr" },
-        { "text": "Kite",        "bucket": "irr" },
-        { "text": "Equilateral triangle", "bucket": "reg" }
+        { "text": "Square", "shape": "square",      "bucket": "reg" },
+        { "text": "Rectangle", "shape": "rectangle",   "bucket": "irr" },
+        { "text": "Rhombus", "shape": "rhombus",     "bucket": "reg" },
+        { "text": "Trapezoid", "shape": "trapezoid",   "bucket": "irr" },
+        { "text": "Kite", "shape": "kite",        "bucket": "irr" },
+        { "text": "This triangle", "shape": "triangle", "bucket": "reg" }
       ],
-      "hint": "'Regular' means all sides are the same length." },
+      "hint": "Look along each side. Is one longer than another?" },
 
     { "kind": "categorize",
       "prompt": "Sort these shapes by how many angles (corners).",
@@ -192,12 +195,12 @@ MR.Pools.register({
         { "id": "5", "label": "5 angles" }
       ],
       "tokens": [
-        { "text": "Triangle",  "bucket": "3" },
-        { "text": "Rhombus",   "bucket": "4" },
-        { "text": "Pentagon",  "bucket": "5" },
-        { "text": "Square",    "bucket": "4" },
-        { "text": "Kite",      "bucket": "4" },
-        { "text": "Yield sign","bucket": "3" }
+        { "text": "Triangle", "shape": "triangle",  "bucket": "3" },
+        { "text": "Rhombus", "shape": "rhombus",   "bucket": "4" },
+        { "text": "Pentagon", "shape": "pentagon",  "bucket": "5" },
+        { "text": "Square", "shape": "square",    "bucket": "4" },
+        { "text": "Kite", "shape": "kite",      "bucket": "4" },
+        { "text": "Yield sign", "shape": "triangle-down","bucket": "3" }
       ],
       "hint": "Number of angles equals number of sides." },
 
@@ -208,12 +211,12 @@ MR.Pools.register({
         { "id": "no",  "label": "↗️ No right angles"   }
       ],
       "tokens": [
-        { "text": "Square",    "bucket": "yes" },
-        { "text": "Rectangle", "bucket": "yes" },
-        { "text": "Rhombus",   "bucket": "no"  },
-        { "text": "Parallelogram", "bucket": "no" },
-        { "text": "Right triangle","bucket": "yes" },
-        { "text": "Pentagon",  "bucket": "no"  }
+        { "text": "Square", "shape": "square",    "bucket": "yes" },
+        { "text": "Rectangle", "shape": "rectangle", "bucket": "yes" },
+        { "text": "Rhombus", "shape": "rhombus",   "bucket": "no"  },
+        { "text": "Parallelogram", "shape": "parallelogram", "bucket": "no" },
+        { "text": "Right triangle", "shape": "right-triangle","bucket": "yes" },
+        { "text": "Pentagon", "shape": "pentagon",  "bucket": "no"  }
       ],
       "hint": "Right angles make a perfect L-corner." }
   ]

@@ -7,7 +7,7 @@
     moduleId: "arithmetic",
     order: 15,
     title: "Ch. 15 — Thousand-Star Sky",
-    description: "Read, expand, and round four-digit skies.",
+    description: "Read numbers with 4 digits. Round them to the nearest 100.",
     emoji: "🌌",
     accent: "#a78bfa",
     requires: "ch-ari-14-honey-hunt",

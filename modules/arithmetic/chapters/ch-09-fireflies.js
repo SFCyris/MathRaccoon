@@ -7,14 +7,14 @@
     moduleId: "arithmetic",
     order: 9,
     title: "Ch. 9 — Firefly Formation",
-    description: "Arrange fireflies into arrays for the summer dance.",
+    description: "Count firefly groups for the summer dance.",
     emoji: "✨",
     accent: "#ff7a93",
     requires: "ch-ari-08-hedgehog-heist",
     narrative: {
       intro: [
-        { speaker: "narrator",  text: "Fireflies blink into rows and columns." },
-        { speaker: "fireflies", text: "We want to dance in a perfect array! Multiply to see how many of us are in the show." },
+        { speaker: "narrator",  text: "Fireflies blink in groups. Every group has the same number." },
+        { speaker: "fireflies", text: "We want to dance in equal groups! Multiply to see how many of us are in the show." },
       ],
       outro: [
         { speaker: "narrator",  text: "The meadow glows like a starfield." },

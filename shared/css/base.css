@@ -23,7 +23,7 @@
   --c-geometry:    #6ee7b7;
   --c-data:        #c4b5fd;
 
-  --grad-sky:  linear-gradient(180deg, #ffe1ec 0%, #fff4d6 35%, #d9f5ff 100%);
+  --grad-sky:  linear-gradient(180deg, #8fd0fb 0%, #c4e7fd 34%, #ffeeda 62%, #dff3c8 100%);
 
   --radius-lg: 28px;
   --radius-md: 18px;
@@ -40,9 +40,22 @@
   --anim-slow: 0.6s;
 }
 
+/* ---------- Solid surfaces ---------- *
+ * Lit top edge, visible thickness, soft ground shadow; light always comes
+ * from above. Declared on every element, not on :root: a custom property is
+ * resolved where it is declared, so only this way does an element's own
+ * --edge colour reach its shadow.
+ */
+:root { --edge: #cdbff0; }
+*, *::before, *::after {
+  --lift-1: inset 0 2px 0 rgba(255,255,255,.9), 0 4px 0 var(--edge), 0 8px 12px -4px rgba(58,36,102,.28);
+  --lift-2: inset 0 3px 0 rgba(255,255,255,.95), 0 7px 0 var(--edge), 0 18px 26px -8px rgba(58,36,102,.38);
+  --lift-3: inset 0 3px 0 rgba(255,255,255,.95), 0 10px 0 var(--edge), 0 28px 38px -12px rgba(58,36,102,.48);
+}
+
 /* ---------- Reset ---------- */
 *, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; height: 100%; }
+html, body { margin: 0; padding: 0; min-height: 100%; }
 body {
   font-family: var(--font-body);
   color: var(--c-ink);
@@ -64,36 +77,22 @@ a { color: var(--c-berry); }
   min-height: 100vh;
 }
 
-/* ---------- Background scene (trees, flowers, clouds, creatures) ---------- */
+/* ---------- Background scene ---------- *
+ * Layers and motion live in theme3d.css.
+ */
 #background-scene {
   position: fixed;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
-}
-.bg-creature {
-  position: absolute;
-  will-change: transform;
-  opacity: 0.85;
-}
-.bg-creature.bg-cloud   { opacity: 0.95; }
-.bg-creature.bg-scenery { opacity: 1; }
-
-@media (max-width: 720px) {
-  .bg-creature.bg-scenery { display: none; }
+  background: var(--grad-sky);   /* stays still while the page scrolls */
 }
 
-.bg-sparkles { position: absolute; inset: 0; pointer-events: none; }
-.bg-sparkle {
-  position: absolute;
-  font-size: 1.4rem;
-  color: var(--c-sun);
-  animation: sparkle-twinkle 2.4s ease-in-out infinite;
-  text-shadow: 0 0 8px rgba(255, 217, 61, 0.55);
-}
-
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
+/* A new page moves the focus to its heading for screen readers. That is not a
+   control, so it shows no focus ring. */
+[tabindex="-1"]:focus { outline: none; }
 
 /* ---------- Calm mode ---------- *
  * Toggle via body.calm-mode. Disables non-essential animations.
@@ -105,8 +104,6 @@ body.calm-mode *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01s !important;
 }
-body.calm-mode .bg-creature,
-body.calm-mode .bg-sparkles { display: none; }
 
 /* ---------- High contrast ---------- *
  * Toggle via body.high-contrast. Swaps to stronger color pairs
@@ -127,6 +124,11 @@ body.high-contrast {
   --shadow-soft: 0 0 0 2px #111;
   --shadow-pop:  0 6px 0 #111;
 }
+body.high-contrast, body.high-contrast * {
+  --lift-1: 0 0 0 2px #111;
+  --lift-2: 0 0 0 2px #111;
+  --lift-3: 0 0 0 2px #111;
+}
 body.high-contrast .card,
 body.high-contrast .tile,
 body.high-contrast .btn {
@@ -137,6 +139,8 @@ body.high-contrast .btn {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;   /* endless ones would flicker */
     transition-duration: 0.01s !important;
   }
 }

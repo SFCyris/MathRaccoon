@@ -1,5 +1,5 @@
 /*!
- * audio.js — music + voice (narration).
+ * audio.js — music + reading aloud.
  *
  * Music: if a file is wired via MR.Audio.setMusicSrc("…mp3"), we play that
  *   through an <audio> element. With no file wired, we fall back to a
@@ -7,7 +7,7 @@
  *
  *   The procedural track is a small lofi study-beat:
  *
- *     • Drums   — boom-bap kit. Kick on 1 & 3, light snare on 2 & 4, closed
+ *     • Drums   — boom-bap kit. No kick drum. Light snare on 2 & 4, closed
  *                 hi-hat on every 8th, one open hat on the last & of the
  *                 bar. The whole drum bus is low-passed at 4.5 kHz for the
  *                 muffled cassette character. ±8 ms timing jitter on every
@@ -23,20 +23,20 @@
  *   chord per 2 bars (≈6.67 s); full loop ≈26.7 s. The "answer" notes are
  *   randomly chosen each pass so the loop never sounds identical.
  *
- * Voice (narration): plays a clip if MR.Audio.playLine({ audio }) is given a
- *   URL; otherwise no-op (caller shows text).
+ * Reading aloud: when "Read" is on, MR.Audio.readScreen() speaks every element
+ *   marked data-read inside #screen, with the device's own voice. Voices that
+ *   run on a server are never used: the text can hold the child's name.
  */
 (function () {
   const S = window.MR.Storage;
   let musicEl = null;
-  let voiceEl = null;
   let proc = null;
 
   function ensureMusic() {
     if (musicEl) return musicEl;
     musicEl = document.createElement("audio");
     musicEl.loop = true;
-    musicEl.volume = S.getSettings().volume || 0.4;
+    musicEl.volume = S.getSettings().volume;
     return musicEl;
   }
 
@@ -63,7 +63,7 @@
     const master = ctx.createGain();
     master.gain.value = 0;
     master.connect(limiter);
-    const targetVol = (S.getSettings().volume || 0.4) * 0.55;
+    const targetVol = S.getSettings().volume * 0.55;
     master.gain.linearRampToValueAtTime(targetVol, ctx.currentTime + 0.6);
 
     // Drum bus: kit sits under the piano now (no kick — see scheduleBar).
@@ -77,7 +77,7 @@
     drumBus.connect(drumLp);
     drumLp.connect(master);
 
-    // Tape wobble — applied only to pad/bass to keep drums tight.
+    // Tape wobble — only on the bass, to keep the drums tight.
     const lfo = ctx.createOscillator();
     lfo.frequency.value = 0.09;
     const lfoGain = ctx.createGain();
@@ -524,7 +524,93 @@
     };
   }
 
+  // -------- Reading aloud ------------------------------------------------
+  const synth = window.speechSynthesis;
+  const NICE_VOICE = /Samantha|Ava|Allison|Google US|Aria|Jenny|Zira|Karen|Daniel/;
+
+  function localVoice() {
+    const all = synth.getVoices().filter((v) => v.localService && /^en/i.test(v.lang));
+    const us = all.filter((v) => /US$/i.test(v.lang));
+    return us.find((v) => v.default) || us.find((v) => NICE_VOICE.test(v.name))
+      || all.find((v) => v.default) || all.find((v) => NICE_VOICE.test(v.name)) || us[0] || all[0] || null;
+  }
+
+  const PARTS = { 2: "half", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 8: "eighth", 10: "tenth", 12: "twelfth" };
+  function sayFraction(all, n, d) {
+    if (!PARTS[d]) return `${n} over ${d}`;
+    return `${n} ${n === "1" ? PARTS[d] : d === "2" ? "halves" : PARTS[d] + "s"}`;
+  }
+  /** Turn written maths into words: "7 × 8 = ?" → "7 times 8 equals what?" */
+  function sayable(text) {
+    return String(text || "")
+      // "Each 🐶 means 2 dogs": here the picture is a word of the sentence.
+      .replace(/\b(each) \p{Extended_Pictographic}/giu, "$1 picture")
+      .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, " ")
+      .replace(/(\d+)\/(\d+)/g, sayFraction)
+      .replace(/_{2,}/g, " blank ")
+      .replace(/([=+−×÷(]\s*)\?/g, "$1 what?")
+      .replace(/×/g, " times ").replace(/÷/g, " divided by ")
+      .replace(/−|(\d) - (?=\d)/g, "$1 minus ")
+      .replace(/\+/g, " plus ").replace(/=/g, " equals ")
+      .replace(/\$(\d+)/g, "$1 dollars").replace(/¢/g, " cents")
+      .replace(/(\d) ?cm\b/g, "$1 centimeters").replace(/(\d) ?mL\b/g, "$1 milliliters")
+      .replace(/(\d) ?kg\b/g, "$1 kilograms").replace(/(\d) ?g\b/g, "$1 grams").replace(/(\d) ?min\b/g, "$1 minutes")
+      .replace(/→|·/g, ", ").replace(/\s+/g, " ")
+      .replace(/(^|[^\d.,/])1 (dollar|cent|centimeter|milliliter|kilogram|gram|minute)s\b/g, "$11 $2").trim();
+  }
+
+  /** The words of an element as they should be heard: no pictures, "2/4" for a stacked fraction. */
+  function wordsOf(el) {
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('[role="img"][aria-label]:not(svg)').forEach((n) => n.replaceWith(` ${n.getAttribute("aria-label")} `));
+    copy.querySelectorAll('svg, [aria-hidden="true"]').forEach((n) => n.remove());
+    // Blocks and line breaks are pauses, not joined words.
+    copy.querySelectorAll("br, p, div").forEach((n) => n.after(" "));
+    copy.querySelectorAll(".speaker-chip").forEach((n) => n.after(": "));
+    return copy.textContent.trim();
+  }
+
+  // Waits for the voices of a browser that loads them late. Only the newest
+  // text may wait: older ones belong to a screen that is gone.
+  let waiting = null;
+  function stopWaiting() { if (waiting) { synth.removeEventListener("voiceschanged", waiting); waiting = null; } }
+
+  /** Say a string or the words of an element, if reading aloud is on. */
+  function speak(what) {
+    const words = sayable(what instanceof Element ? wordsOf(what) : what);
+    if (!synth || !words || !S.getSettings().voiceOn) return;
+    synth.cancel();
+    stopWaiting();
+    const say = () => {
+      stopWaiting();
+      const voice = localVoice();
+      if (!voice || !S.getSettings().voiceOn) return;
+      const u = new SpeechSynthesisUtterance(words);
+      u.voice = voice; u.lang = voice.lang;
+      u.rate = 0.9;
+      u.volume = S.getSettings().volume > 0 ? 1 : 0;
+      synth.speak(u);
+    };
+    // Some browsers load their voices late, on the first request.
+    if (synth.getVoices().length) say();
+    else { waiting = say; synth.addEventListener("voiceschanged", say); }
+  }
+
+  /** Can this device read aloud without sending the text anywhere? */
+  function canRead() { return !!synth && (!synth.getVoices().length || !!localVoice()); }
+
   const Audio = {
+    canRead, sayable, speak,
+
+    /** Read the parts of the page marked data-read, in page order. */
+    readScreen() {
+      const parts = Array.from(document.querySelectorAll("#screen [data-read]"), (el) => {
+        const t = wordsOf(el);
+        return /[.!?:]$/.test(t) ? t : `${t}.`;
+      });
+      speak(parts.join(" "));
+    },
+
     setMusicSrc(src) { ensureMusic().src = src; },
 
     startMusic() {
@@ -548,23 +634,11 @@
     },
 
     setVolume(v) {
-      S.setSettings({ volume: v });
       if (musicEl) musicEl.volume = v;
-      if (voiceEl) voiceEl.volume = v;
       if (proc) proc.setVolume(v);
     },
 
-    // Narration: plays an audio file if provided; otherwise no-op (caller shows text).
-    playLine({ audio }) {
-      if (!audio || !S.getSettings().voiceOn) return;
-      try {
-        if (voiceEl) { voiceEl.pause(); voiceEl.currentTime = 0; }
-        voiceEl = new window.Audio(audio);
-        voiceEl.volume = S.getSettings().volume || 0.6;
-        voiceEl.play().catch(() => {});
-      } catch (e) {}
-    },
-    stopLine() { if (voiceEl) voiceEl.pause(); },
+    stopLine() { if (synth) { stopWaiting(); synth.cancel(); } },
   };
 
   window.MR = window.MR || {};

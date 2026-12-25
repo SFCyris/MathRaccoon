@@ -9,7 +9,7 @@
     order: 1,
     title: "Ch. 1 — Tally Twinkle",
     description: "Add tally columns with the little bat.",
-    emoji: "📊",
+    emoji: "tally",
     accent: "#c4b5fd",
     requires: null,
     narrative: {
@@ -20,11 +20,12 @@
       ],
       outro: [
         { speaker: "bat",      text: "Data is just counting — with style." },
-        { speaker: "narrator", text: "Each column shows a tidy, flappable total." },
+        { speaker: "narrator", text: "Every row of marks has its total now." },
       ],
     },
-    engine: "arithmetic",
-    engineConfig: { op: "+", digits: 2, problemsPerRound: 5 },
+    engine: "wordProblem",
+    engineConfig: { topics: ["tally"], problemsPerRound: 5 },
+    learnOp: "dat-op-graphs",
     rewards: { critterOnPass: null, journalEntry: "dat-ch-01" },
   });
 })();

@@ -14,10 +14,10 @@
       {
         id: "equal-parts",
         title: "Equal Parts",
-        subtitle: "Every slice the same.",
+        subtitle: "Every part the same size.",
         emoji: "🍰",
         idea: {
-          hook: "A fraction only works if all the parts are the same size. A pie cut into 4 equal slices is cut into fourths.",
+          hook: "In a fraction, all the parts are the same size. This bar is cut into 4 equal parts. Each part is one fourth.",
           viz: { type: "fractionBar", params: { denom: 4, num: 1, label: "1/4 of the bar is shaded" } },
         },
         watchMe: [
@@ -31,16 +31,18 @@
         ],
         practice: [
           {
-            prompt: "Tap segments to shade 3 out of 4 parts. Then pick the fraction.",
-            viz: { type: "interactiveFractionBar", params: { denominator: 4, targetNumer: 3, label: "Tap a segment to shade it. The readout shows your fraction." } },
+            prompt: "Shade 3 of the 4 parts. Tap each part. Which fraction did you make?",
+            viz: { type: "interactiveFractionBar", params: { denominator: 4, targetNumer: 3, words: true, label: "Tap a part to shade it." } },
             options: ["1/4", "3/4", "4/3"],
             answer: "3/4",
+            hint: "The top number is how many parts are shaded. The bottom number is how many parts there are.",
           },
           {
             prompt: "What fraction is shaded?",
             viz: { type: "fractionBar", params: { denom: 6, num: 2 } },
             options: ["1/6", "2/6", "4/6"],
             answer: "2/6",
+            hint: "Count the shaded parts for the top. Count all the parts for the bottom.",
           },
         ],
       },
@@ -66,12 +68,16 @@
             viz: { type: "fractionBar", params: { denom: 5, num: 4 } },
             options: ["4/1", "4/5", "5/4"],
             answer: "4/5",
+            hint: "Count all the parts first. That is the bottom number. Then count the shaded parts.",
+            why: "5 equal parts. 4 are shaded. That is 4/5.",
           },
           {
             prompt: "What's this fraction?",
             viz: { type: "fractionBar", params: { denom: 10, num: 3 } },
             options: ["3/10", "7/10", "10/3"],
             answer: "3/10",
+            hint: "Count all the parts first. That is the bottom number. Then count the shaded parts.",
+            why: "10 equal parts. 3 are shaded. That is 3/10.",
           },
         ],
       },
@@ -82,28 +88,33 @@
         emoji: "⚖️",
         idea: {
           hook: "When two fractions share the same denominator, just compare the top numbers. 3/5 is more than 2/5 because 3 > 2.",
-          viz: { type: "fractionBar", params: { denom: 5, num: 3, label: "3/5" } },
+          viz: { type: "fractionBarPair", params: { top: { numer: 3, denom: 5 }, bottom: { numer: 2, denom: 5 } } },
         },
         watchMe: [
           { text: "Compare 2/6 and 4/6. Both are out of 6.",
             viz: { type: "fractionBar", params: { denom: 6, num: 2, label: "2/6" } } },
           { text: "4/6 has more shaded parts.",
             viz: { type: "fractionBar", params: { denom: 6, num: 4, label: "4/6" } } },
-          { text: "So 4/6 > 2/6.", equation: "4/6 > 2/6" },
+          { text: "So 4/6 > 2/6.",
+            viz: { type: "fractionBarPair", params: { top: { numer: 4, denom: 6 }, bottom: { numer: 2, denom: 6 } } },
+            equation: "4/6 > 2/6" },
         ],
         practice: [
           {
             prompt: "Which is bigger, 3/8 or 5/8?",
-            viz: { type: "fractionBar", params: { denom: 8, num: 5, label: "5/8" } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 3, denom: 8 }, bottom: { numer: 5, denom: 8 } } },
             options: ["3/8", "5/8", "they're equal"],
             answer: "5/8",
+            hint: "The parts are the same size. Which bar has more parts shaded?",
+            why: "The parts are the same size. 5 parts are more than 3 parts.",
           },
           {
             prompt: "Which is bigger, 1/2 or 3/4?",
             viz: { type: "fractionBarPair", params: { top: { numer: 1, denom: 2 }, bottom: { numer: 3, denom: 4 } } },
             options: ["1/2", "3/4", "they're equal"],
             answer: "3/4",
-            hint: "1/2 is the same as 2/4. Compare 2/4 and 3/4."
+            hint: "Look at both bars. Which one has the longer shaded part?",
+            why: "1/2 is the same as 2/4. 3 fourths are more than 2 fourths."
           },
         ],
       },

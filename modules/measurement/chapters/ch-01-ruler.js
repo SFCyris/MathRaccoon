@@ -16,7 +16,7 @@
       intro: [
         { speaker: "narrator",     text: "A tiny tailor-mouse runs a ribbon shop at the edge of the valley." },
         { speaker: "tailor-mouse", text: "My measuring tape is tangled, {NAME}! Help me add ribbon lengths — every centimeter counts." },
-        { speaker: "raccoon",      text: "Centimeters are just numbers with 'cm' tucked on the end." },
+        { speaker: "raccoon",      text: "A centimeter is about as wide as your finger. Count how many fit." },
       ],
       outro: [
         { speaker: "tailor-mouse", text: "Every ribbon trimmed just right. Thank you, {NAME}!" },

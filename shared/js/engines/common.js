@@ -12,8 +12,10 @@
     }
     return a;
   }
-  function buildOptions(answer, deltas = [1, -1, 2, -2, 10, -10]) {
-    const set = new Set([answer]);
+  // likely: what comes out with a typical mistake (a forgotten zero, the other
+  // ten). These are always among the choices; the rest are near numbers.
+  function buildOptions(answer, deltas = [1, -1, 2, -2, 10, -10], likely = []) {
+    const set = new Set([answer, ...likely.filter((v) => Number.isInteger(v) && v > 0)].slice(0, 4));
     const pool = deltas.map((d) => answer + d).filter((v) => v > 0 && v !== answer);
     for (const v of shuffle(pool)) { set.add(v); if (set.size >= 4) break; }
     let tries = 0;

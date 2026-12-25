@@ -7,7 +7,7 @@
     id: "arc-word-wander",
     moduleId: "arithmetic",
     title: "Word Wander",
-    description: "Single-step story problems: put together, take apart, compare.",
+    description: "Short stories: put together, take away, compare.",
     emoji: "📖",
     accent: "#ffd6a5",
     engine: "wordProblem",

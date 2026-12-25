@@ -7,7 +7,7 @@
     id: "arc-unit-match",
     moduleId: "measurement",
     title: "Unit Match",
-    description: "Drag each item into the right unit bucket — or match equivalent amounts.",
+    description: "Grams or kilograms? Put each thing in the right box.",
     emoji: "🔄",
     accent: "#6ee7b7",
     engine: "dragDrop",

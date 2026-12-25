@@ -7,7 +7,7 @@
     id: "arc-fence-frenzy",
     moduleId: "geometry",
     title: "Fence Frenzy",
-    description: "Walk the edge — sum every side to find the perimeter.",
+    description: "Walk along the edge. Add up every side.",
     emoji: "🚧",
     accent: "#6ee7b7",
     engine: "wordProblem",

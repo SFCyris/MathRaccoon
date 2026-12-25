@@ -9,7 +9,7 @@
     order: 1,
     title: "Ch. 1 — Shape Scout",
     description: "Sketch shapes and tally their sides with the turtle.",
-    emoji: "🔷",
+    emoji: "shapes",
     accent: "#7dd3fc",
     requires: null,
     narrative: {
@@ -23,8 +23,9 @@
         { speaker: "narrator", text: "The turtle blinks slowly and smiles." },
       ],
     },
-    engine: "arithmetic",
-    engineConfig: { op: "+", digits: 1, problemsPerRound: 5 },
+    engine: "wordProblem",
+    engineConfig: { poolId: "geo-arcade-shape-sleuth", problemsPerRound: 5 },
+    learnOp: "geo-op-shapes",
     rewards: { critterOnPass: null, journalEntry: "geo-ch-01" },
   });
 })();

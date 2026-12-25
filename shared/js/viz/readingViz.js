@@ -4,6 +4,12 @@
  * Registered types:
  *   wordBreak   — shows a word broken into morpheme parts, each color-labeled
  *   exampleList — a definition plus a list of worked examples
+ *   sentence    — the word, sentence or passage being studied, key parts marked
+ *   likePair    — the two things a simile compares, side by side
+ *   wordPair    — a word and the empty place for its synonym or antonym
+ *   letterTiles — a word as letter tiles, for sounds and spelling
+ *   scene       — what a sentence is about, as pictures
+ *   saying      — an idiom: what the words say, and a "?" for what it means
  *   richText    — escape hatch: renders an HTML string inside a soft card
  */
 (function () {
@@ -49,7 +55,7 @@
     const wrap = h("div", { class: "teach-viz reading-example-list" });
     if (definition) {
       const def = h("div", { class: "rex-def" });
-      def.innerHTML = `<strong>Definition:</strong> ${definition}`;
+      def.innerHTML = definition;
       wrap.appendChild(def);
     }
     if (examples.length) {
@@ -57,13 +63,108 @@
       const list = h("ul", { class: "rex-list" });
       examples.forEach((ex) => {
         const li = h("li", { class: "rex-item" });
-        li.innerHTML = `<span class="rex-text">"${ex.text}"</span>${
+        li.innerHTML = `<span class="rex-text">${ex.text}</span>${
           ex.note ? `<span class="rex-arrow">→</span><span class="rex-note">${ex.note}</span>` : ""
         }`;
         list.appendChild(li);
       });
       wrap.appendChild(list);
     }
+    return wrap;
+  });
+
+  // ---- sentence ----
+  //   params: {
+  //     text: "The [clever|describes] fox hid the key.",  // or an array, one entry per line
+  //     note: "clever tells us about the fox",            // optional — shown below
+  //     pics: ["🦊", "🔑"],                                // optional — what it is about
+  //     solved: "…"                                       // optional — text after the answer (teach.js)
+  //   }
+  //   [word]        marks a word (or part of one: "[k|silent]night")
+  //   [word|label]  also names its job, right underneath
+  //   ___           is the blank to fill, drawn like every other unknown.
+  //                 blankMark: "" leaves it empty, for questions about end
+  //                 marks, where a printed "?" would look like an answer.
+  register("sentence", function ({ text = "", note = "", blankMark = "?", pics = [] }) {
+    const lines = Array.isArray(text) ? text : [text];
+    const len = (t) => t.replace(/\|[^\]]*\]/g, "").replace(/\[|\]/g, "").length;
+    const plain = len(lines[0]), list = lines.length > 1 && lines.every((t) => len(t) <= 11);
+    const size = list ? "is-wordlist" : lines.length > 1 ? "is-passage" : plain <= 11 ? "is-word" : plain <= 19 ? "is-phrase" : "is-line";
+    const wrap = h("div", { class: `teach-viz reading-sentence ${size}` });
+    if (pics.length) wrap.appendChild(window.MR.Viz.render({ type: "scene", params: { pics } }));
+    const page = h("div", { class: "rs-page" });
+    lines.forEach((line) => {
+      const p = h("p", { class: "rs-line" + (/\[[^\]]*\|/.test(line) ? " has-labels" : "") });
+      p.innerHTML = line
+        .replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (m, word, label) =>
+          `<span class="rs-mark">${word}${label ? `<small>${label}</small>` : ""}</span>`)
+        .replace(/_{2,}/g, '<span class="rs-blank" role="img" aria-label="blank">' + (blankMark || "&nbsp;") + "</span>");
+      page.appendChild(p);
+    });
+    wrap.appendChild(page);
+    if (note) wrap.appendChild(h("div", { class: "tv-label" }, note));
+    return wrap;
+  });
+
+  // ---- likePair ----
+  //   params: { a: { icon: "😊", text: "her smile" }, b: { icon: "☀️", text: "the sun" } }
+  //   a.many: "his hands ARE like ice"
+  //   Shows WHAT is compared. How they are alike stays the child's question.
+  //   Things with no emoji of their own are drawn, here and in scenes.
+  const DRAWN = {
+    ribbon: `<svg viewBox="0 0 64 56"><path d="M4 40C14 8 24 8 30 28s16 18 30-14" fill="none" stroke="#b3264f" stroke-width="13" stroke-linecap="butt"/><path d="M4 40C14 8 24 8 30 28s16 18 30-14" fill="none" stroke="#ff7a93" stroke-width="8"/><path d="M8 32C15 13 22 13 27 28" fill="none" stroke="#ffd0da" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+    silk: `<svg viewBox="0 0 64 56"><path d="M5 12c10-6 18 5 28 0s18-5 26 1c-4 10 2 18-1 30-9 6-17-4-26 1s-18 5-27-2c4-11-3-19 0-30Z" fill="#b79bff" stroke="#6a4bc0" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 13c3 10-3 18 1 29M33 13c4 11-3 18 0 30M47 11c3 10-2 19 1 30" fill="none" stroke="#8d6fe0" stroke-width="3" stroke-linecap="round"/><path d="M24 14c3 9-2 16 1 26M40 13c3 9-2 17 0 28" fill="none" stroke="#e6dcff" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    room: `<svg viewBox="0 0 64 56"><path d="M4 4H60V52H4Z" fill="#ffe9c9" stroke="#8a6a3c" stroke-width="3" stroke-linejoin="round"/><path d="M4 52L16 38H48L60 52Z" fill="#d9a066" stroke="#8a6a3c" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 38V4M48 38V4" stroke="#e3c08c" stroke-width="2"/><rect x="23" y="11" width="18" height="14" rx="2" fill="#a9e2fd" stroke="#8a6a3c" stroke-width="2.5"/><path d="M32 11v14" stroke="#8a6a3c" stroke-width="2"/><rect x="22" y="33" width="20" height="9" rx="3" fill="#a78bfa" stroke="#5b3fa8" stroke-width="2"/><path d="M25 42v4M39 42v4" stroke="#5b3fa8" stroke-width="3" stroke-linecap="round"/></svg>`,
+    "drinking-glass": `<svg viewBox="0 0 64 56"><path d="M18 5H46L42 51H22Z" fill="#e8f7ff" fill-opacity=".75" stroke="#5a8fb0" stroke-width="3" stroke-linejoin="round"/><path d="M19.4 21H44.6L42 51H22Z" fill="#8fd6f7" fill-opacity=".6"/><path d="M24 11l2 33" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    rug: `<svg viewBox="0 0 64 56"><path d="M6 12v32M58 12v32" stroke="#cfc3ea" stroke-width="7" stroke-dasharray="3 3"/><rect x="9" y="8" width="46" height="40" rx="5" fill="#fff" stroke="#b9a8e6" stroke-width="3"/><rect x="17" y="16" width="30" height="24" rx="3" fill="none" stroke="#e4daf8" stroke-width="4"/></svg>`,
+    oven: `<svg viewBox="0 0 64 56"><rect x="8" y="3" width="48" height="50" rx="6" fill="#8d83b5" stroke="#4b3a78" stroke-width="3"/><circle cx="19" cy="12" r="3.4" fill="#fff"/><circle cx="32" cy="12" r="3.4" fill="#fff"/><circle cx="45" cy="12" r="3.4" fill="#fff"/><rect x="15" y="22" width="34" height="23" rx="4" fill="#ffb347" stroke="#4b3a78" stroke-width="3"/><path d="M20 40h24" stroke="#ff6a3d" stroke-width="5" stroke-linecap="round"/></svg>`,
+    blanket: `<svg viewBox="0 0 64 56"><g fill="#fff" stroke="#b9a8e6" stroke-width="3" stroke-linejoin="round"><rect x="6" y="37" width="52" height="14" rx="7"/><rect x="6" y="24" width="52" height="14" rx="7"/><path d="M13 10h38a7 7 0 0 1 7 7v22c-4 4-8-2-12 1s-8 3-11 0-7-4-11-1V24H13a7 7 0 0 1 0-14Z"/></g><path d="M24 17h27M31 24v11M42 24v10M51 24v11" fill="none" stroke="#e4daf8" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    river: `<svg viewBox="0 0 64 56"><ellipse cx="32" cy="31" rx="31" ry="23" fill="#8fdc9a" stroke="#4b9a62" stroke-width="2"/><path d="M40 9c-15 6 9 12-7 20-12 6-14 12-10 24h22c-4-11 1-14 7-21 8-10-11-13-4-22Z" fill="#5cc3f5" stroke="#2d86bd" stroke-width="2" stroke-linejoin="round"/><path d="M36 28c-5 4-8 6-8 11M41 41c0-4 3-6 5-9" fill="none" stroke="#e3f6ff" stroke-width="3" stroke-linecap="round"/></svg>`,
+    gold: `<svg viewBox="0 0 64 56"><path d="M18 14H46L58 44H6Z" fill="#ffd93d" stroke="#a87b00" stroke-width="3" stroke-linejoin="round"/><path d="M18 14H46L43 24H21Z" fill="#fff0a8"/><path d="M46 6l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fff" stroke="#e0b400" stroke-width="1"/></svg>`,
+  };
+  const picture = (name, cls = "") => DRAWN[name] || window.MR.Art.glyph(name, cls, "reading");
+  window.MR.Viz.picture = picture;   // the boards use the same pictures
+  register("likePair", function ({ a = {}, b = {} }) {
+    const wrap = h("div", { class: "teach-viz reading-likepair" });
+    const card = (o) => `<div class="rlp-card"><span class="rlp-icon" aria-hidden="true">${picture(o.icon)}</span><b>${o.text}</b></div>`;
+    wrap.innerHTML = `${card(a)}<span class="rlp-like">${a.many ? "are" : "is"} like</span>${card(b)}`;
+    return wrap;
+  });
+
+  // ---- wordPair ----
+  //   params: { word: "happy", rel: "same" | "opposite" }
+  register("wordPair", function ({ word = "", rel = "same" }) {
+    const wrap = h("div", { class: `teach-viz reading-wordpair is-${rel}` });
+    wrap.innerHTML = `<b class="rwp-word">${word}</b><span class="rwp-rel"><i aria-hidden="true">${rel === "same" ? "≈" : "⇄"}</i>${rel === "same" ? "same meaning" : "opposite"}</span><b class="rwp-word is-unknown">?</b>`;
+    return wrap;
+  });
+
+  // ---- letterTiles ----
+  //   params: { word: "knight" }
+  register("letterTiles", function ({ word = "" }) {
+    const wrap = h("div", { class: "teach-viz reading-letters", "aria-label": word });
+    wrap.setAttribute("role", "img");
+    [...word].forEach((c) => wrap.appendChild(h("span", { class: "rlt-tile" }, c)));
+    return wrap;
+  });
+
+  // ---- scene ----
+  //   params: { pics: ["🐿️", "🌰"] }
+  //   What a sentence or story is about, as one to four things on the ground.
+  //   Animals are the app's own 3D characters. It never shows the answer.
+  register("scene", function ({ pics = [] }) {
+    const wrap = h("div", { class: "teach-viz reading-scene", "aria-hidden": "true" });
+    wrap.innerHTML = pics.map((p) => `<span class="rsc-thing">${picture(p, "rsc-art")}</span>`).join("");
+    return wrap;
+  });
+
+  // ---- saying ----
+  //   params: { pics: ["🍰"] } — the words of an idiom taken literally. Marked as
+  //   "the words say", so nobody takes the picture for the meaning.
+  register("saying", function ({ pics = [] }) {
+    const wrap = h("div", { class: "teach-viz reading-wordpair is-saying" });
+    wrap.innerHTML = `<div class="rlp-card"><span class="rlp-icon" aria-hidden="true">${pics.map((p) => picture(p)).join("")}</span><b>The words say</b></div>
+      <span class="rlp-like">but it means</span><b class="rwp-word is-unknown">?</b>`;
     return wrap;
   });
 
