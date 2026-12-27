@@ -158,7 +158,7 @@ body.calm-mode .teach-strat-card:hover, body.calm-mode .tile:hover .mr-art { tra
 .story-node.locked .story-emoji { filter: grayscale(0.5); opacity: 0.7; }
 .story-chip { background: #fff; color: var(--c-ink-soft); box-shadow: 0 2px 0 var(--edge); }
 .story-emoji, .teach-op-emoji, .teach-strat-emoji { filter: drop-shadow(0 7px 4px rgba(58, 36, 102, 0.3)); }
-.story-emoji { font-size: 3.7rem; height: 92px; display: grid; place-items: center; margin: 10px 0 6px; line-height: 1; }
+.story-emoji { font-size: 3.7rem; height: 92px; display: grid; place-items: center; margin: 10px 0 14px; line-height: 1; }
 .story-emoji .mr-art { width: 104px; height: 104px; max-width: none; }
 .story-badge, .teach-op-count { color: #2d2250; text-shadow: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 3px 0 color-mix(in srgb, var(--a) 60%, #5a4590); }
 .story-node.locked .story-badge { background: #e4deef; }
@@ -339,6 +339,9 @@ body.calm-mode .teach-strat-card:hover, body.calm-mode .tile:hover .mr-art { tra
 .locked :is(.trophy-emoji, .journal-emoji-top) .mr-art { filter: grayscale(0.55); opacity: 0.6; }
 .group-emoji .mr-art { width: 60px; height: 60px; }
 .gallery-lead { font-size: 1.05rem; }
+.gallery-part + .gallery-part { margin-top: 34px; padding-top: 20px; border-top: 4px dashed #e6defa; }
+.gallery-part-title { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; font-family: var(--font-display); font-size: 1.5rem; }
+.gallery-part-title .mr-art { width: 64px; height: 64px; object-fit: contain; }
 .reward-toast { border: 0; box-shadow: var(--lift-3); --edge: #e2bc2c; }
 /* In the empty corner next to the title, so it never lies on an answer or on "Not quite". */
 @media (min-width: 701px) { .reward-toast { left: auto; right: 18px; bottom: auto; top: 84px; transform: none; } }
@@ -390,8 +393,11 @@ body.calm-mode .teach-strat-card:hover, body.calm-mode .tile:hover .mr-art { tra
 .is-wordlist .rs-line { font-family: var(--font-display); font-size: 2.5rem; font-weight: 700; line-height: 1.5; text-align: center; }
 .rs-mark { position: relative; display: inline-block; padding: 0 .18em; border-radius: .24em; line-height: 1.35; background: linear-gradient(#ffeb99, #ffd93d); box-shadow: 0 4px 0 #c99f0c; }
 .is-word .rs-mark { padding: 0 .1em; }
-/* The label hangs under its word without widening it: letters keep their place. */
+.rs-keep { white-space: nowrap; }
+/* The label hangs under its word without widening it: letters keep their place.
+   On the smallest phones the label of a last word ends where the word ends. */
 .rs-mark small { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-align: center; white-space: nowrap; color: #6b5b95; }
+@media (max-width: 340px) { .rs-mark.is-last small { left: auto; right: 0; transform: none; } }
 .rs-blank { display: inline-block; min-width: 2.2em; border-radius: .25em; background: #ffd5de; color: #b3204a; box-shadow: inset 0 0 0 3px #ff7a93; line-height: 1.35; text-align: center; font-family: var(--font-display); }
 
 /* ---------- Drag-and-drop widgets ---------- */
@@ -546,6 +552,7 @@ body.calm-mode .teach-strat-card:hover, body.calm-mode .tile:hover .mr-art { tra
 .tv-step-box.is-unknown:not(.is-goal) { opacity: 0.75; }
 .tv-side .tv-step-box.is-unknown { opacity: 1; }
 .tv-steps { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 10px; }
+.tv-step { display: inline-flex; align-items: center; gap: 10px; }   /* an arrow and its box stay together */
 .tv-step-do { display: grid; justify-items: center; line-height: 1.1; color: var(--c-ink); }
 .tv-step-do b { font-size: 1.4rem; font-weight: 700; }
 .tv-step-do small { font-size: 1rem; font-weight: 600; color: var(--c-ink-soft); }

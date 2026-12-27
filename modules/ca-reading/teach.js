@@ -1,0 +1,255 @@
+/*!
+ * Golden State Reader · Teaching Corner (California grade 4: RL.4, RI.4, L.4).
+ * Written with the short forms of core/author.js.
+ */
+(function () {
+  const { v, q, lesson } = MR.Author;
+  const op = (id, label, emoji, tagline, accent, strategies) => MR.Content.registerOp({ id, moduleId: "ca-reading", label, emoji, tagline, accent, strategies });
+  const word = (...parts) => v("wordBreak", { parts: parts.map(([text, mean], i) => ({ text, mean, role: ["prefix", "root", "suffix"][i] })) });
+  const line = (text, pics) => v("sentence", { text, ...(pics && { pics }) });
+  const list = (definition, examples, arrow = false) => v("exampleList", { definition, examples, label: "", arrow });
+  const scene = (...pics) => v("scene", { pics });
+  const like = (a, b, metaphor) => v("likePair", { a: { icon: a[0], text: a[1] }, b: { icon: b[0], text: b[1] }, ...(metaphor && { metaphor }) });
+  const saying = (...pics) => v("saying", { pics });
+  const means = (pic, text) => v("saying", { pics: [pic], means: text });
+  const train = (...cars) => v("wordTrain", { cars });
+  const idea = (main, ...details) => v("mainIdea", { main, details });
+  const flow = (kind, ...boxes) => v("textFlow", { kind, boxes });
+
+  // ==== Word parts (L.4.4b) ================================================
+  op("ca-read-op-roots", "Word Parts", "🌱", "Big words are made of small old pieces.", "#6ee7b7", [
+    lesson("old-pieces", "Old Pieces", "Find the parts. Put the meanings together.", "🧩",
+      ["Many long words are built from <strong>small old parts</strong>. Every part has a meaning.", word(["tele", "far"], ["scope", "look at"]), "A telescope is a tool to look at things far away."],
+      [["Look at the word <strong>photograph</strong>. It has two parts.", word(["photo", "?"], ["graph", "?"])],
+        ["<strong>Photo</strong> means light. <strong>Graph</strong> means write.", word(["photo", "light"], ["graph", "write"])],
+        ["Put them together: something written with light. That is a <strong>picture from a camera</strong>.", word(["photo", "light"], ["graph", "write"])]],
+      [q("<strong>Micro</strong> means very small. What is a microscope?", word(["micro", "very small"], ["scope", "look at"]), ["a tool to look at the moon", "a tool to look at very small things", "a very small bed"], "a tool to look at very small things", "Put the meanings together: very small and look at.", "With a microscope you look at very small things."),
+        q("<strong>Auto</strong> means self. What do you write in an <strong>autograph</strong>?", word(["auto", "self"], ["graph", "write"]), ["your own name", "a long story", "a street sign"], "your own name", "Who writes it? The word part auto tells you.", "In an autograph you write your own name yourself."),
+        q("Which word has something to do with <strong>far away</strong>?", word(["?", "far"], ["?", "…"]), ["telephone", "microphone", "autograph"], "telephone", "With a telescope you look at things far away. Which word begins the same way?", "Telephone starts with tele. You can talk to somebody far away.",
+          { after: word(["tele", "far"], ["phone", "sound"]) })]),
+    lesson("word-family", "Word Families", "One part, many words.", "👪",
+      ["Know <strong>one</strong> part, and you can read <strong>many</strong> words.", line(["trans[port]", "ex[port]", "[port]able"]), "Port means carry. All three words have to do with carrying."],
+      [["The part <strong>port</strong> means carry.", word(["port", "carry"])],
+        ["<strong>Trans</strong> means across. To <strong>transport</strong> is to carry something across the land.", word(["trans", "across"], ["port", "carry"])],
+        ["<strong>Able</strong> means can be. Something <strong>portable</strong> can be carried.", word(["port", "carry"], ["able", "can be"])]],
+      [q("Which one is <strong>portable</strong>?", word(["port", "carry"], ["able", "can be"]), ["a mountain", "a small radio", "a bridge"], "a small radio", "Which one can you carry?", "You can carry a small radio. So it is portable."),
+        q("<strong>Bio</strong> means life. What does biology study?", word(["bio", "life"], ["logy", "study of"]), ["old coins", "living things", "roads"], "living things", "Put the meanings together: life and study of.", "Biology is the study of living things."),
+        q("Which word belongs to the family of <strong>visible</strong>?", line(["[vis]ible", "in[vis]ible"]), ["violin", "vision", "village"], "vision", "Vis means see. Which word has to do with your eyes?", "Vision is what you see with your eyes. It has the part vis.")]),
+  ]);
+
+  // ==== Words from their sentence (L.4.4a, L.4.4c) =========================
+  op("ca-read-op-context", "Clue Words", "🔎", "The words around it help you.", "#7dd3fc", [
+    lesson("look-around", "Look Around the Word", "Read before it and after it.", "👀",
+      ["You do not know a word? <strong>Do not stop.</strong> Read the words around it. They are clues.", line(["The desert is [arid].", "It almost never rains there."], ["☀️"]), "It almost never rains. So arid means very dry."],
+      [["Read this: The path was <strong>hazardous</strong>. What could that mean?", line(["The path was [hazardous]."], ["🏔️"])],
+        ["Read on. There is <strong>ice</strong>, and <strong>rocks</strong> are falling.", line(["The path was [hazardous].", "It was icy, and rocks were falling."], ["🏔️"])],
+        ["Ice and falling rocks can hurt you. So hazardous means <strong>dangerous</strong>.", line(["The path was [dangerous].", "It was icy, and rocks were falling."], ["🏔️"])],
+        ["Check it: put your word in the sentence. Does it make sense? <strong>Yes!</strong>", null]],
+      [q("What does <strong>timid</strong> mean?", line(["The fox is [timid].", "It hides when it hears a sound."], ["🦊"]), ["brave", "shy", "hungry"], "shy", "What does the fox do when it hears a sound?", "It hides. So timid means shy."),
+        q("What does <strong>drowsy</strong> mean?", line(["Sam was [drowsy].", "His eyes closed, and his head sank down."], ["🌙"]), ["sleepy", "angry", "fast"], "sleepy", "What are his eyes doing?", "His eyes closed. So drowsy means sleepy."),
+        q("Which words are the <strong>clue</strong> for vast?", line(["The valley is [vast].", "You need a whole day to cross it."], ["🌻"]), ["The valley is", "a whole day to cross it"], "a whole day to cross it", "Which words tell you how big the valley is?", "You need a whole day to cross it. So vast means very big.")]),
+    lesson("two-meanings", "One Word, Two Meanings", "Which one fits here?", "✌️",
+      ["Some words have <strong>two meanings</strong>. The sentence shows which one fits.", line(["The [bark] of the tree is thick.", "I heard the dog [bark]."], ["🌳", "🐶"]), "Same word, but two different things."],
+      [["What is a <strong>bill</strong>? A dictionary shows two meanings.", list("<strong>bill</strong>", [{ text: "1", note: "a paper that says what you must pay" }, { text: "2", note: "the beak of a bird" }])],
+        ["Read the sentence. Who has the bill?", line(["The pelican caught a fish with its [bill]."], ["ca-pelican"])],
+        ["A pelican is a bird. So meaning <strong>2</strong> fits: the beak.", line(["The pelican caught a fish with its [beak]."], ["ca-pelican"])]],
+      [q("What does <strong>bank</strong> mean here?", line(["We sat on the [bank] of the river."], ["river"]), ["a place for money", "the land beside a river"], "the land beside a river", "Where are the people sitting?", "They sit next to the river. That is the bank."),
+        q("What does <strong>light</strong> mean here?", line(["The basket is [light].", "I can lift it with one finger."], ["🧺"]), ["not heavy", "not dark"], "not heavy", "What can you do with the basket?", "You can lift it with one finger. So it is not heavy."),
+        q("You are not sure what a word means. Which book tells you?", scene("📖"), ["a cookbook", "a dictionary", "a comic"], "a dictionary", "It lists words from A to Z.", "A dictionary tells you what words mean.")]),
+  ]);
+
+  // ==== Sayings (L.4.5a, L.4.5b) ===========================================
+  op("ca-read-op-sayings", "What People Mean", "💬", "The words say one thing. They mean another.", "#86efac", [
+    lesson("like-and-is", "Like a … Is a …", "Two things that are alike in one way.", "🪞",
+      ["Writers <strong>compare</strong> two things to help you imagine them. Ask: how are they alike?", like(["🌫️", "the fog"], ["blanket", "a blanket"]), "Both cover something."],
+      [["“The fog lay <strong>like</strong> a blanket.” The word <strong>like</strong> tells you: this is a <strong>simile</strong>.", like(["🌫️", "the fog"], ["blanket", "a blanket"])],
+        ["“The lake <strong>was</strong> a mirror.” Here there is no like. This is a <strong>metaphor</strong>.", like(["lake", "the lake"], ["🪞", "a mirror"], true)],
+        ["The lake is not really made of glass. Ask: how are they <strong>alike</strong>? You can see the sky in both.", like(["lake", "the lake"], ["🪞", "a mirror"], true)]],
+      [q("“The train was as slow as a snail.” How are they <strong>alike</strong>?", like(["🚂", "the train"], ["🐌", "a snail"]), ["Both are slow.", "Both are small.", "Both have wheels."], "Both are slow.", "How does a snail move?", "The sentence says as slow as. Both are slow."),
+        q("“The desert is an oven.” What does it mean?", like(["🌵", "the desert"], ["oven", "an oven"], true), ["You can bake there.", "It is very hot.", "It is a small box."], "It is very hot.", "How does an oven feel?", "An oven is very hot. So is the desert."),
+        q("Which one is a <strong>simile</strong>?", scene("🎵"), ["Her voice was music.", "Her voice was like music.", "Her voice was loud."], "Her voice was like music.", "Look for the word like or as.", "A simile uses like or as. This one says: like music.")]),
+    lesson("idioms", "Not What It Says", "Idioms and old sayings.", "🐴",
+      ["An <strong>idiom</strong> means something different from what its words say. You have to <strong>learn</strong> what it means.", saying("🐴"), "“Hold your horses!” means: wait!"],
+      [["Dad says: “Let's <strong>hit the road</strong>!” Does he want to hit the street?", saying("🛣️")],
+        ["No! Look at what happens. Everybody gets into the car. The trip starts.", list("“Hit the road”", [{ text: "The words say", note: "hit the street" }, { text: "It means", note: "start the trip" }])],
+        ["You do not know a saying? You can always <strong>ask</strong>: “What do you mean?”", null]],
+      [q("Zoe wanted to dive. Then she <strong>got cold feet</strong>. What does it mean?", saying("🦶"), ["Her feet were wet.", "She was scared to do it.", "She needed new shoes."], "She was scared to do it.", "Did Zoe dive? Why not?", "To get cold feet means to be scared just before you do something.",
+        { after: means("🦶", "to be scared") }),
+        q("“<strong>Look before you leap.</strong>” What should you do?", saying("🐸"), ["Think first.", "Jump high.", "Close your eyes."], "Think first.", "What comes first: looking or jumping?", "It means: think before you do something.",
+          { after: means("🐸", "think first") }),
+        q("It snows here <strong>once in a blue moon</strong>. How often does it snow?", saying("🌙"), ["every night", "almost never", "every Monday"], "almost never", "A blue moon is very rare.", "Once in a blue moon means almost never.",
+          { after: means("🌙", "almost never") })]),
+  ]);
+
+  // ==== Grammar tools (L.4.1a, b, c, g) ====================================
+  op("ca-read-op-grammar", "Small Helper Words", "🔧", "Who, when, must, too.", "#ffb077", [
+    lesson("who-which-where", "Who, That, Where", "Words that add more about something.", "🔗",
+      ["Small words can <strong>join</strong> more information to another word.", list("Which word fits?", [{ text: "a person", note: "who" }, { text: "a thing", note: "that, which" }, { text: "a place", note: "where" }, { text: "a time", note: "when" }, { text: "a reason", note: "why" }]), "First ask: is it a person, a thing, a place, a time or a reason?"],
+      [["The girl found the gold. She told nobody. We can say it in <strong>one</strong> sentence.", line("The girl ___ found the gold told nobody.", ["gold"])],
+        ["A girl is a <strong>person</strong>. So we use <strong>who</strong>.", line("The girl [who] found the gold told nobody.", ["gold"])],
+        ["A beach is a <strong>place</strong>. So we use <strong>where</strong>.", line("This is the beach [where] the sea lions sleep.", ["ca-sea-lion"])],
+        ["The hat <strong>belongs</strong> to the miner. So we use <strong>whose</strong>.", line("The miner [whose] hat blew away laughed.", ["🤠"])]],
+      [q("Which word fits?", line("The boy ___ lives next door has a kite.", ["🪁"]), ["which", "who", "where"], "who", "Is a boy a person, a thing or a place?", "A boy is a person. So we use who."),
+        q("Which word fits?", line("Here is the map ___ shows the trail.", ["🗺️"]), ["who", "when", "that"], "that", "Is a map a person, a thing or a time?", "A map is a thing. So we use that."),
+        q("Which word fits?", line("I remember the day ___ we got our dog.", ["🐶"]), ["when", "where", "who"], "when", "Is a day a place or a time?", "A day is a time. So we use when.")]),
+    lesson("sound-same", "Words That Sound the Same", "Same sound, other letters.", "👂",
+      ["Some words <strong>sound the same</strong>, but we write them in different ways. The meaning tells you which one is right.", list("They sound the same", [{ text: "their", note: "it belongs to them" }, { text: "there", note: "a place" }, { text: "they're", note: "they are" }]), "Ask: what does the word mean here?"],
+      [["In these words the small mark (') stands for letters that are left out. It is called an <strong>apostrophe</strong>. <strong>They're</strong> is short for <strong>they are</strong>.", list("Two words in one", [{ text: "they're", note: "they are" }, { text: "you're", note: "you are" }, { text: "it's", note: "it is" }], true)],
+        ["Test it: say the <strong>long</strong> form. “You are a good climber.” That makes sense. So we write <strong>you're</strong>.", line("[You're] a good climber.", ["ca-bighorn"])],
+        ["“The fox licks it is paw.” That makes <strong>no</strong> sense. So we write <strong>its</strong>. The paw belongs to the fox.", line("The fox licks [its] paw.", ["ca-island-fox"])],
+        ["<strong>Two</strong> is the number. <strong>Too</strong> means also, or more than is good. In all other places we write <strong>to</strong>.", list("Three more", [{ text: "two", note: "the number 2" }, { text: "too", note: "also, or more than is good" }, { text: "to", note: "I go to the lake" }])]],
+      [q("Which word fits?", line("The otters hold ___ paws.", ["🦦", "🦦"]), ["there", "their", "they're"], "their", "Who do the paws belong to?", "The paws belong to the otters. So we write their."),
+        q("Which word fits?", line("___ raining outside.", ["🌧️"]), ["Its", "It's"], "It's", "Say “it is” in the gap. Does that make sense?", "“It is raining outside” makes sense. The short form is it's."),
+        q("Which word fits?", line("This hat is ___ big for me.", ["🤠"]), ["to", "two", "too"], "too", "Does the missing word tell how many hats? Or does it tell how big the hat is?", "Too big means: bigger than is good for me."),
+        q("Which word fits?", line("Is this ___ map?", ["🗺️"]), ["your", "you're"], "your", "Say “you are” in the gap. Does that make sense?", "“Is this you are map?” makes no sense. The map belongs to you. So we write your.")]),
+    lesson("ing-times", "It Was Raining", "Now, before, later.", "⏱️",
+      ["Something goes on for a while? Use <strong>‑ing</strong>. The small word in front tells you <strong>when</strong>.", v("textFlow", { kind: "order", heads: ["before", "now", "later"], boxes: ["I was walking", "I am walking", "I will be walking"] }), "Was: before. Am: now. Will be: later."],
+      [["<strong>Yesterday</strong> at noon. That is before now. Use <strong>was</strong> or <strong>were</strong>.", line("Yesterday at noon I [was walking].")],
+        ["<strong>Right now</strong>. Use <strong>am</strong>, <strong>is</strong> or <strong>are</strong>.", line("Right now I [am walking].")],
+        ["<strong>Tomorrow</strong> at noon. That is later. Use <strong>will be</strong>.", line("Tomorrow at noon I [will be walking].")]],
+      [q("Which words fit?", line("Right now the bird ___ a song.", ["🐦", "🎵"]), ["was singing", "is singing", "will be singing"], "is singing", "Right now: is it before, now or later?", "Right now means now. So the bird is singing."),
+        q("Which words fit?", line("Last night we ___ when the phone rang.", ["🍕"]), ["were eating", "are eating", "will be eating"], "were eating", "Last night: is it before, now or later?", "Last night is before now. So we were eating."),
+        q("Which words fit?", line("Tomorrow at ten I ___ in the lake.", ["lake"]), ["was swimming", "were swimming", "will be swimming"], "will be swimming", "Tomorrow: is it before, now or later?", "Tomorrow is later. So I will be swimming.")]),
+    lesson("can-must-might", "Can, Must, Might", "How sure? Is it a rule?", "🚦",
+      ["Small words tell you if something is <strong>possible</strong>, a <strong>rule</strong>, or only <strong>maybe</strong>.", list("Three helper words", [{ text: "can", note: "you are able to" }, { text: "must", note: "it is a rule" }, { text: "might", note: "maybe" }]), "Must is strong. Might is not sure."],
+      [["An otter <strong>can</strong> swim. It is able to do it.", line("An otter [can] swim.", ["🦦"])],
+        ["You <strong>must</strong> stay on the trail. It is a rule in the park.", line("You [must] stay on the trail.", ["🥾"])],
+        ["It <strong>might</strong> rain. Maybe yes, maybe no.", line("It [might] rain today.", ["🌧️"])]],
+      [q("It is a rule. Which word fits?", line("You ___ stop at a red light.", ["🚦"]), ["might", "must"], "must", "Can you choose, or do you have to do it?", "You have to stop. It is a rule. So we use must."),
+        q("You are not sure. Which word fits?", line("We ___ see a whale today.", ["ca-gray-whale"]), ["might", "must"], "might", "Do you know it, or is it a maybe?", "Nobody knows if a whale will come. So we use might."),
+        q("You ask politely. Which word fits?", line("___ I have some milk, please?", ["🥛"]), ["Must", "May"], "May", "Which word asks for permission?", "May I …? is a polite way to ask for something.")]),
+  ]);
+
+  // ==== Sentences (L.4.1d, f, L.4.2a, b, c) =============================
+  op("ca-read-op-sentences", "Build Sentences", "🚂", "Every part in its place.", "#ff9bb3", [
+    lesson("whole-sentence", "A Whole Sentence", "Who? And what happens?", "✅",
+      ["A sentence needs <strong>two parts</strong>: who or what it is about, and what happens.", train(["who?", "The pelican"], ["what happens?", "dives."]), "Both parts are there. It is a whole sentence."],
+      [["“The big brown pelican.” What does it do? We do not know. A part is <strong>missing</strong>.", train(["who?", "The big brown pelican"], ["what happens?", "?"])],
+        ["Now both parts are there.", train(["who?", "The big brown pelican"], ["what happens?", "catches a fish."])],
+        ["“The train stopped we got out.” These are <strong>two</strong> sentences that run together.", line("The train stopped we got out.", ["🚂"])],
+        ["Put a period and a capital letter between them.", line("The train stopped[.] [W]e got out.", ["🚂"])]],
+      [q("What is <strong>missing</strong>?", line("Under the old wooden bridge.", ["wooden-bridge"]), ["Nothing. It is a sentence.", "who does something"], "who does something", "Do you know who it is about?", "We only know where. We do not know who does something."),
+        q("Which one is a <strong>whole sentence</strong>?", scene("🐸"), ["The frog on the rock.", "The frog jumps.", "Very high and far."], "The frog jumps.", "Look for who and for what happens.", "The frog: who. Jumps: what happens."),
+        q("Where does the first sentence <strong>end</strong>?", line("The sun went down it got cold.", ["🌞"]), ["after sun", "after down", "after got"], "after down", "Read it out loud. Where do you stop?", "The sun went down. It got cold.")]),
+    lesson("word-order", "Words in a Row", "Size before color.", "🚃",
+      ["Use many words to describe a thing? They stand in a <strong>fixed order</strong>.", train(["how many", "two"], ["size", "small"], ["color", "red"], ["thing", "boats"]), "Two small red boats. Not: red small two boats."],
+      [["Start with the <strong>number</strong>, or with a, an or the.", train(["how many", "three"], ["", "…"], ["", "…"], ["thing", "stones"])],
+        ["Then what you <strong>think</strong>. Then the <strong>size</strong>. Then how <strong>old</strong>.", train(["how many", "a"], ["you think", "pretty"], ["size", "little"], ["age", "old"], ["thing", "box"])],
+        ["Then the <strong>color</strong>. At the end, what it is <strong>made of</strong>.", train(["how many", "a"], ["size", "big"], ["color", "brown"], ["made of", "leather"], ["thing", "bag"])]],
+      [q("Which order is <strong>right</strong>?", train(["how many", "a"], ["size", "?"], ["color", "?"], ["thing", "dog"]), ["a white big dog", "a big white dog"], "a big white dog", "Which word tells the size? Which word tells the color?", "Big is the size. White is the color. So: a big white dog.",
+        { after: train(["how many", "a"], ["size", "big"], ["color", "white"], ["thing", "dog"]) }),
+        q("Which word comes <strong>first</strong>?", train(["how many", "?"], ["size", "tiny"], ["color", "green"], ["thing", "frogs"]), ["two", "leafy", "blue"], "two", "The first car asks: how many?", "Two is a number. It tells how many.",
+          { after: train(["how many", "two"], ["size", "tiny"], ["color", "green"], ["thing", "frogs"]) }),
+        q("Which order is <strong>right</strong>?", train(["how many", "?"], ["age", "?"], ["made of", "?"], ["thing", "bridge"]), ["an old wooden bridge", "a wooden old bridge"], "an old wooden bridge", "Which word tells how old it is? Which word tells what it is made of?", "Old is the age. Wooden is what it is made of. The age comes first.",
+          { after: train(["how many", "an"], ["age", "old"], ["made of", "wooden"], ["thing", "bridge"]) })]),
+    lesson("commas-quotes", "Commas and Quotation Marks", "Show where a part begins.", "🖋️",
+      ["Little marks help the reader. A <strong>comma</strong> stands before the word that joins two sentences.", line("It was cold[,] so we made a fire.", ["🔥"]), "The words so, and, but and or can join two whole sentences."],
+      [["Here are two sentences: It was cold. We made a fire.", line(["It was cold.", "We made a fire."], ["🔥"])],
+        ["Join them with <strong>so</strong>. Put a <strong>comma</strong> before it.", line("It was cold[, so] we made a fire.", ["🔥"])],
+        ["Somebody speaks? Put <strong>quotation marks</strong> around the words that are said.", line("Mia said, [“]Look at the whale![”]", ["ca-gray-whale"])],
+        ["The comma goes between <strong>said</strong> and the first mark.", line("Mia said[,] “Look at the whale!”", ["ca-gray-whale"])]],
+      [q("Where does the <strong>comma</strong> go?", line("I was tired but I kept walking.", ["🥾"]), ["after was", "after tired", "after but"], "after tired", "The comma stands before the joining word but.", "I was tired, but I kept walking."),
+        q("Which words does Ben <strong>say</strong>?", line("Ben said, “I see a fox.”", ["🦊"]), ["Ben said", "I see a fox."], "I see a fox.", "Look inside the marks.", "The words between the marks are the words that Ben says."),
+        q("Which one is <strong>right</strong>?", scene("🗺️"), ["Ana asked “Where is the map?”", "Ana asked, “Where is the map?”", "“Ana asked, Where is the map?”"], "Ana asked, “Where is the map?”", "First the comma. Then the marks around Ana's words.", "The comma stands after asked. The marks go around Ana's words.")]),
+  ]);
+
+  // ==== Main idea and details (RI.4.1, RI.4.2, RI.4.8) =====================
+  op("ca-read-op-main-idea", "Main Idea", "🏠", "One roof, many posts.", "#c4b5fd", [
+    lesson("roof-and-posts", "Roof and Posts", "Details hold up the main idea.", "🏠",
+      ["The <strong>main idea</strong> is the most important thing the text says. The <strong>details</strong> hold it up, like posts hold up a roof.", idea("Sea otters help the kelp forest.", "Otters eat sea urchins.", "Sea urchins eat kelp.", "With otters, more kelp can grow."), "Every detail fits under the roof."],
+      [["Read three details about the island fox.", idea("?", "It is about 1 foot tall.", "It weighs 4 or 5 pounds.", "It is as small as a cat.")],
+        ["What do all three have in <strong>common</strong>? They all tell how small it is.", idea("?", "It is about 1 foot tall.", "It weighs 4 or 5 pounds.", "It is as small as a cat.")],
+        ["So the main idea is: <strong>The island fox is small.</strong>", idea("The island fox is small.", "It is about 1 foot tall.", "It weighs 4 or 5 pounds.", "It is as small as a cat.")],
+        ["“The sea is blue” does not fit. It says nothing about how small the fox is.", null]],
+      [q("What is the <strong>main idea</strong>?", idea("?", "It rests in a cool burrow.", "It stores water in its body.", "It eats desert plants."), ["Deserts are far away.", "The tortoise can live in the desert.", "Plants need water."], "The tortoise can live in the desert.", "What do all three details tell about?", "All three tell how the tortoise lives in a hot, dry place.",
+        { after: idea("The tortoise can live in the desert.", "It rests in a cool burrow.", "It stores water in its body.", "It eats desert plants.") }),
+        q("Which detail <strong>fits</strong>?", idea("Condors are very big birds.", "They weigh up to 25 pounds.", "?"), ["They live in California.", "Their wings are over 9 feet wide.", "Many people like them."], "Their wings are over 9 feet wide.", "Which one tells how big they are?", "The main idea is: very big. The width of the wings fits.",
+          { after: idea("Condors are very big birds.", "They weigh up to 25 pounds.", "Their wings are over 9 feet wide.") }),
+        q("Which detail does <strong>not</strong> fit?", idea("The redwood is a giant tree."), ["It can grow over 300 feet tall.", "It is taller than most buildings.", "Deer live in the forest."], "Deer live in the forest.", "Which one says nothing about how big the tree is?", "Deer have nothing to do with how big the tree is.")]),
+    lesson("say-it-short", "Say It Short", "What is a summary?", "✂️",
+      ["A <strong>summary</strong> tells the most important parts in a <strong>few words</strong>. Small details stay out.", idea("Sea otters help the kelp forest.", "Otters eat sea urchins.", "Sea urchins eat kelp."), "Summary: Otters eat the urchins that eat the kelp. So they help the kelp forest."],
+      [["Read this short text.", line(["Leo's boat had a hole.", "It was a green boat.", "Leo put wood over the hole.", "Now the boat floats again."], ["⛵"])],
+        ["What is <strong>important</strong>? The hole, the wood, and that the boat floats again.", line(["[Leo's boat had a hole.]", "It was a green boat.", "[Leo put wood over the hole.]", "[Now the boat floats again.]"], ["⛵"])],
+        ["“It was a green boat” is a small <strong>detail</strong>. You can leave it out, and the story still makes sense.", null],
+        ["Now say it in <strong>your own words</strong>: “Leo fixed the hole in his boat.”", null]],
+      [q("Which sentence can you <strong>leave out</strong> of a summary?", line(["Mia lost her dog.", "She looked for him all day.", "Her socks were blue.", "At last she found him."], ["🐶"]), ["Mia lost her dog.", "Her socks were blue.", "At last she found him."], "Her socks were blue.", "Which sentence is not important for the story?", "The story still makes sense when you do not know the color of her socks."),
+        q("Which one is the best <strong>summary</strong>?", line(["Ana wanted to bake bread.", "She had no flour.", "Her neighbor gave her some.", "They ate the warm bread together."], ["🥖"]), ["The bread was warm.", "Ana could bake her bread because her neighbor gave her flour.", "They ate the warm bread together."], "Ana could bake her bread because her neighbor gave her flour.", "Which one tells about the whole story?", "It tells what Ana wanted and how her neighbor helped. The other two are only small parts."),
+        q("How <strong>long</strong> is a good summary?", scene("📝"), ["longer than the text", "as long as the text", "much shorter than the text"], "much shorter than the text", "A summary tells only the most important parts.", "Small details stay out. So a summary is much shorter.")]),
+    lesson("prove-it", "Show Me Where", "Put your finger on the sentence.", "👆",
+      ["An answer needs <strong>proof</strong>. Find the sentence in the text that shows it.", line(["The otter wraps her pup in kelp.", "[So the pup does not float away.]"], ["🦦"]), "Why does she do it? The second sentence is the proof."],
+      [["Question: Why did people build a bridge for animals?", line(["The road is very wide.", "Many cars drive on it.", "Animals could not cross it safely."], ["ca-mountain-lion"])],
+        ["Read every sentence. Which one gives the <strong>reason</strong>?", line(["The road is very wide.", "Many cars drive on it.", "[Animals could not cross it safely.]"], ["ca-mountain-lion"])],
+        ["Now answer: “They built it <strong>because</strong> animals could not cross the road safely.”", null]],
+      [q("Which sentence shows that the frog is <strong>tired</strong>?", line(["The frog hopped all day.", "Now its eyes are closing.", "The pond is green."], ["🐸"]), ["The pond is green.", "Now its eyes are closing."], "Now its eyes are closing.", "What do your eyes do when you are tired?", "Closing eyes show that somebody is tired."),
+        q("Why does Mia take a <strong>coat</strong>?", line(["Mia looks out of the window.", "Snow is falling.", "She takes her coat."], ["❄️"]), ["because it is cold outside", "because she is at the beach", "because it is new"], "because it is cold outside", "What does Mia see when she looks out?", "Snow is falling. So it is cold outside."),
+        q("Which question can the text <strong>answer</strong>?", line(["The lighthouse stands in San Diego.", "It was first lit in 1855."], ["lighthouse"]), ["Who painted the lighthouse?", "Where is the lighthouse?", "How much did it cost?"], "Where is the lighthouse?", "Look for a sentence that gives you the answer.", "The text says: It stands in San Diego.")]),
+  ]);
+
+  // ==== How a text is built (RI.4.3, RI.4.5) ===============================
+  op("ca-read-op-structure", "How a Text Is Built", "🧱", "Order, cause, problem, compare.", "#ffd93d", [
+    lesson("cause-effect", "Why Did It Happen?", "Cause and effect.", "➡️",
+      ["The <strong>cause</strong> is why something happens. The <strong>effect</strong> is what happens then.", flow("cause", "It rained all night.", "The trail is full of mud."), "Signal words: because, so."],
+      [["Ask: <strong>What happened?</strong> That is the effect.", flow("cause", "?", "The ice cream melted.")],
+        ["Ask: <strong>Why?</strong> That is the cause.", flow("cause", "The sun was hot.", "The ice cream melted.")],
+        ["Test it with <strong>so</strong>: The sun was hot, <strong>so</strong> the ice cream melted. It makes sense!", null]],
+      [q("What is the <strong>cause</strong>?", flow("cause", "?", "The Pony Express stopped."), ["The telegraph was faster.", "The horses liked to run.", "Letters are made of paper."], "The telegraph was faster.", "Why did nobody need the riders any more?", "The telegraph was faster, so the Pony Express stopped.",
+        { after: flow("cause", "The telegraph was faster.", "The Pony Express stopped.") }),
+        q("What could be the <strong>effect</strong>?", flow("cause", "Otters eat many sea urchins.", "?"), ["The sea gets warmer.", "More kelp can grow.", "Otters learn to fly."], "More kelp can grow.", "Sea urchins eat kelp. What happens when there are fewer of them?", "Fewer sea urchins eat less kelp. So more kelp can grow.",
+          { after: flow("cause", "Otters eat many sea urchins.", "More kelp can grow.") }),
+        q("Which word shows a <strong>cause</strong>?", line("We stayed home ___ it was raining.", ["🌧️"]), ["because", "but", "or"], "because", "Which word answers the question why?", "Because tells you why: it was raining.")]),
+    lesson("four-plans", "Four Plans", "How did the writer build it?", "🗺️",
+      ["Writers use <strong>plans</strong>. If you know the plan, the text is easier to read.", list("Four plans", [{ text: "Order", note: "first, next, last" }, { text: "Cause and effect", note: "because, so" }, { text: "Problem and solution", note: "problem, solve" }, { text: "Compare", note: "both, but" }]), "Look for the signal words."],
+      [["<strong>Order</strong>: things happen one after the other. Look for years, or for first, next, last.", flow("order", "1848: gold is found", "1850: a new state", "1869: the railroad is done")],
+        ["<strong>Problem and solution</strong>: something is wrong. Then somebody helps.", flow("problem", "Only 27 condors were left.", "People raised chicks and set them free.")],
+        ["<strong>Compare</strong>: what is the same, and what is different?", flow("compare", "Whales and otters live in the sea.", "Only the otter has thick fur.")]],
+      [q("Which <strong>plan</strong> is this?", flow("order", "Find dry wood.", "Stack the wood.", "Light the fire."), ["compare", "order", "problem and solution"], "order", "Look at the small words on top of the boxes.", "First, next, last: the steps stand in order."),
+        q("What is the <strong>solution</strong>?", flow("problem", "Animals could not cross the wide road.", "?"), ["People built a bridge for animals.", "The road was very loud.", "Animals sleep at night."], "People built a bridge for animals.", "What helps the animals?", "With a bridge the animals can cross. That solves the problem.",
+          { after: flow("problem", "Animals could not cross the wide road.", "People built a bridge for animals.") }),
+        q("“Frogs and toads both hop. <strong>But</strong> toads have dry skin.” Which plan is this?", scene("🐸"), ["order", "compare", "cause and effect"], "compare", "Look for the words both and but.", "Both tells what is the same. But tells what is different.")]),
+    lesson("words-and-charts", "Words and Pictures Together", "Charts and time lines tell you more.", "📊",
+      ["A text can have a <strong>chart</strong>, a <strong>time line</strong> or a <strong>picture</strong>. They tell you things that the words do not say.", v("barChart", { bars: [{ label: "1987", value: 27 }, { label: "2025", value: 607 }], yMax: 700 }), "How many condors were there? The chart shows it."],
+      [["First read the <strong>words</strong>. How many condors are there? The words do not say it.", line("Today there are many more condors than in 1987.", ["ca-condor"])],
+        ["Now read the <strong>chart</strong>. Every bar is one year. In 1987 there were 27 condors. In 2025 there were 607.", v("barChart", { bars: [{ label: "1987", value: 27 }, { label: "2025", value: 607 }], yMax: 700 })],
+        ["A <strong>time line</strong> shows what came first. Read it from the first box to the last box.", flow("order", "1848: gold is found", "1850: a new state", "1869: the railroad is done")]],
+      [q("The text says: “We saw many animals.” What <strong>more</strong> does the chart tell you?", v("barChart", { bars: [{ label: "otters", value: 4 }, { label: "pelicans", value: 9 }, { label: "whales", value: 2 }], yMax: 10 }), ["what the animals eat", "how many there were of each animal", "how old the animals were"], "how many there were of each animal", "What do the numbers on the side count?", "Every bar counts one kind of animal: 4 otters, 9 pelicans and 2 whales."),
+        q("What happened <strong>after</strong> 1848 and <strong>before</strong> 1869?", flow("order", "1848: gold is found", "1850: a new state", "1869: the railroad is done"), ["Gold was found.", "California became a state.", "The railroad was done."], "California became a state.", "Look at the box in the middle.", "1850 is between 1848 and 1869. In 1850 California became a state."),
+        q("You want to know what the tail of a whale <strong>looks like</strong>. What helps you most?", scene("ca-gray-whale"), ["a time line", "a bar chart", "a photo"], "a photo", "Which one shows you the shape?", "A photo shows you what something looks like.")]),
+    lesson("was-there", "Was the Writer There?", "Firsthand and secondhand.", "👁️",
+      ["Some writers <strong>were there</strong>. They write what they saw. That is <strong>firsthand</strong>. Other writers learned about it later. That is <strong>secondhand</strong>.", list("Two kinds of texts", [{ text: "firsthand", note: "the writer was there" }, { text: "secondhand", note: "the writer was not there" }]), "Ask: did the writer see it?"],
+      [["This is from a letter: “<strong>I saw</strong> the first train come in. <strong>We</strong> all cheered.” The writer was there. It is <strong>firsthand</strong>.", line(["“[I] saw the first train come in.", "[We] all cheered.”"], ["✉️", "🚂"])],
+        ["This is from a new book: “In 1869 the first train came in. The people cheered.” The writer was not there. It is <strong>secondhand</strong>.", line(["“In 1869 the first train came in.", "The people cheered.”"], ["📖", "🚂"])],
+        ["A firsthand text shows how it <strong>felt</strong>. A secondhand text often tells <strong>more facts</strong>. It is good to read both.", list("What do they give you?", [{ text: "firsthand", note: "what one person saw and felt" }, { text: "secondhand", note: "facts from many people and books" }])]],
+      [q("Which one is <strong>firsthand</strong>?", scene("🌋"), ["a new book about an old volcano", "a diary by a girl who saw the volcano"], "a diary by a girl who saw the volcano", "Which writer was there?", "The girl saw the volcano herself. So her diary is firsthand."),
+        q("Today Ben writes a report about the year 1849. Is his report <strong>firsthand</strong> or <strong>secondhand</strong>?", scene("📝"), ["firsthand", "secondhand"], "secondhand", "Was Ben alive in 1849?", "Ben was not there in 1849. He read about it. So his report is secondhand."),
+        q("You want to know how it <strong>felt</strong> to ride for the Pony Express. What do you read?", scene("🐴"), ["a letter from a rider", "a list of horse names", "a map of the road"], "a letter from a rider", "Who knows how it felt?", "The rider was there. A letter can tell what the rider saw and felt.")]),
+  ]);
+
+  // ==== Stories (RL.4.1, RL.4.2, RL.4.3) ===================================
+  op("ca-read-op-theme", "Inside a Story", "💛", "How do they feel? What do they learn?", "#fda4af", [
+    lesson("feelings", "Look for Feelings", "What does the body show?", "🙂",
+      ["A story does not always <strong>say</strong> how somebody feels. It <strong>shows</strong> it.", line(["Sam's hands were [shaking].", "He looked at the dark forest."], ["🌲", "🌙"]), "Shaking hands in the dark: Sam is afraid."],
+      [["Ask three questions: What does the person <strong>do</strong>? What do they <strong>say</strong>? What <strong>happened</strong>?", list("Three questions", [{ text: "do", note: "He smiles and jumps." }, { text: "say", note: "“We did it!”" }, { text: "happened", note: "His team won." }])],
+        ["Put the clues together. He smiles, he jumps, his team won. He is <strong>happy and proud</strong>.", null],
+        ["A smile does not always mean happy. So use <strong>all</strong> the clues, not only one.", null]],
+      [q("How does Lily feel?", line(["Lily stamped her foot.", "“That is not fair!” she shouted."], ["🦶"]), ["angry", "sleepy", "proud"], "angry", "What does she do? What does she say?", "She stamps and shouts: That is not fair! Lily is angry."),
+        q("How does Max feel?", line(["Max looked at the empty dog bed.", "A tear ran down his face."], ["🐶"]), ["excited", "sad", "bored"], "sad", "What is on his face? What is missing?", "A tear and an empty dog bed: Max is sad."),
+        q("Which sentence <strong>shows</strong> that Eva is proud?", scene("🖼️"), ["Eva has a red bike.", "Eva held up her picture for everybody to see."], "Eva held up her picture for everybody to see.", "What do you do when you like your own work?", "She wants everybody to see her picture. She is proud of it.")]),
+    lesson("who-tells", "Who Tells It?", "First person and third person.", "🗣️",
+      ["Somebody <strong>tells</strong> every story. Is it a person <strong>in</strong> the story? Or somebody <strong>outside</strong>?", list("Who tells it?", [{ text: "first person", note: "somebody in the story (I, my, we)" }, { text: "third person", note: "somebody outside the story (he, she, they)" }]), "Look for I and my."],
+      [["“<strong>I</strong> ran to the river. <strong>My</strong> hands were cold.” The person who ran tells it. This is <strong>first person</strong>.", line(["[I] ran to the river.", "[My] hands were cold."], ["river"])],
+        ["“<strong>She</strong> ran to the river. <strong>Her</strong> hands were cold.” Somebody else tells it. This is <strong>third person</strong>.", line(["[She] ran to the river.", "[Her] hands were cold."], ["river"])],
+        ["Be careful with words that people <strong>say</strong>. Skip the words inside the quotation marks. The other words are: said Leo. There is no I and no my. So this is <strong>third person</strong>.", line("“I am cold,” [said Leo].", ["❄️"])]],
+      [q("Who tells this story?", line(["I climbed the hill.", "My legs were tired."], ["🥾"]), ["first person", "third person"], "first person", "Look for the words I and my.", "The words are I and my. Somebody in the story tells it."),
+        q("Who tells this story?", line(["Max opened the box.", "He showed his mom the gift."], ["📦"]), ["first person", "third person"], "third person", "Do you see I and my? Or he and his?", "The words are he and his. Somebody outside the story tells it."),
+        q("Which sentence is in the <strong>first person</strong>?", scene("⛵"), ["She sat in the boat.", "They sat in the boat.", "I sat in the boat."], "I sat in the boat.", "In which sentence does the person in the boat tell the story?", "The person who sat in the boat tells it: I sat in the boat.")]),
+    lesson("message", "The Message", "What can we learn from it?", "💌",
+      ["The <strong>theme</strong> is the message of a story. It is true for other people, too.", flow("order", "Fern falls down.", "Fern keeps practicing.", "Fern wins."), "Message: If you keep trying, you get better."],
+      [["Look at the <strong>start</strong>. What does Crow do?", flow("order", "Crow keeps all his seeds.", "?", "?")],
+        ["What <strong>happens</strong> then?", flow("order", "Crow keeps all his seeds.", "A storm breaks his nest. Quail shares with him.", "?")],
+        ["How does he <strong>change</strong> at the end?", flow("order", "Crow keeps all his seeds.", "A storm breaks his nest. Quail shares with him.", "Crow shares his seeds, too.")],
+        ["The message is not only about crows. It is for everybody: <strong>Sharing is good.</strong>", null]],
+      [q("A mouse is small. But it bites the net and saves the big lion. What is the <strong>message</strong>?", scene("🐭"), ["Lions are heavy.", "Even small friends can help.", "Nets are easy to buy."], "Even small friends can help.", "Who helps whom?", "The small mouse saves the big lion. So small friends can help, too."),
+        q("Which one is a <strong>message</strong> and not only a detail?", scene("📖"), ["The boy had a blue hat.", "The boy lived in a tent.", "Telling the truth is important."], "Telling the truth is important.", "Which one is true for other people, too?", "It is true for everybody, not only for the boy in the story."),
+        q("Nora hides the broken cup. She feels bad all day. Then she tells Mom and feels better. What does she <strong>learn</strong>?", flow("order", "Nora hides the cup.", "She feels bad.", "She tells Mom."), ["It is better to tell the truth.", "Cups are easy to break.", "Hiding things is fun."], "It is better to tell the truth.", "When does Nora feel better?", "She feels better after she tells the truth.")]),
+  ]);
+})();

@@ -1,0 +1,199 @@
+/*!
+ * grade4.css — the California Trail (grade 4): stacked fractions and the
+ * pictures of viz/grade4Viz.js that are built from HTML.
+ */
+
+/* ---------- Stacked fractions (ui/stacked.js) ---------- */
+.fr {
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.05;
+  font-size: 0.86em;
+  margin: 0.06em 0.12em;
+  white-space: nowrap;
+}
+.fr > b { display: block; font: inherit; font-weight: 700; padding: 0 0.16em; color: inherit; background: none; }
+.fr > b:first-child { border-bottom: 0.11em solid currentColor; padding-bottom: 0.06em; }
+.fr > b:last-child { padding-top: 0.08em; }
+/* The slash is for reading aloud and copying only. */
+.fr > i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fr-mixed, .fr-keep { white-space: nowrap; }
+.fr-mixed { word-spacing: -.3em; }   /* close together: "1 1/4  1 1/2" is two numbers, not four */
+.answer-btn .fr { font-size: 0.92em; }
+
+/* ---------- Rows of figures, rectangles and grids ---------- */
+.g4-figs, .g4-rects, .g4-grids { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px 26px; width: 100%; }
+.g4-fig, .g4-rect, .g4-grid { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.g4-fig { flex: 0 1 168px; min-width: 92px; }
+.g4-figs.is-solo .g4-fig { flex-basis: 290px; }
+.g4-grids { align-items: flex-start; }
+.g4-rects { align-items: center; gap: 16px 30px; }
+.g4-rect { flex: 0 0 auto; max-width: 100%; }
+.g4-rect svg { width: auto; max-width: 100%; }
+.g4-grid { flex: 1 1 130px; max-width: 236px; }
+.g4-fig b, .g4-rect b, .g4-grid b {
+  min-width: 40px; padding: 3px 14px; border-radius: 999px;
+  background: #fff; box-shadow: 0 2px 0 #ddd0f7;
+  font-size: 1.16rem; text-align: center; color: #3a2e5f;
+}
+.g4-grid .fr b, .g4-table .fr b { min-width: 0; border-radius: 0; background: none; box-shadow: none; font-size: 1em; }
+.g4-grid .fr b { padding: 0 0.2em; }
+:is(.g4-grid b, .g4-table td, .g4-car b, .g4-box, .g4-post, .g4-roof).is-ask { color: #b3204a; }
+.g4-grid > b.is-ask { background: #ffd5de; }
+
+/* ---------- Two-column table for units ---------- */
+.g4-table { border-collapse: separate; border-spacing: 10px 7px; font-family: var(--font-display); }
+.g4-table th { padding: 7px 18px 9px; border-radius: 14px; background: #ffe27a; box-shadow: 0 4px 0 #d9a92b; font-size: 1.12rem; font-weight: 700; color: #3a2e5f; }
+.g4-table td:not(.g4-rule) { min-width: 112px; padding: 7px 14px 9px; border-radius: 12px; text-align: center; font-size: 1.36rem; font-weight: 700; color: #2f2450; }
+.g4-table .is-in { background: #cfe0ff; box-shadow: 0 4px 0 #8fb0ee; }
+.g4-table .is-out { background: #c9f4e0; box-shadow: 0 4px 0 #7fd3ae; }
+.g4-table td.is-ask { background: #ffe3ea; box-shadow: inset 0 0 0 3px #ff7a93; }
+.g4-rule { text-align: center; vertical-align: middle; padding: 0 4px; }
+.g4-rule span { display: block; padding: 5px 12px 7px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #ddd0f7; font-size: 1.1rem; font-weight: 700; white-space: nowrap; color: #5b3fc4; }
+.g4-rule i { display: block; margin-top: 6px; font-style: normal; font-size: 1.7rem; line-height: 1; color: #7c5ce0; }
+
+/* ---------- The numbers of a story ---------- */
+.g4-amounts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: 100%; }
+.g4-am { flex: 0 1 190px; min-width: 132px; padding: 12px 12px 14px; border-radius: 18px; text-align: center; background: #dbe8ff; box-shadow: 0 5px 0 #92b0e8; font-size: 1.08rem; font-weight: 600; line-height: 1.25; }
+.g4-am:nth-child(2) { background: #d3f5e5; box-shadow: 0 5px 0 #82cfac; }
+.g4-am:nth-child(3) { background: #fff0b8; box-shadow: 0 5px 0 #dcb84a; }
+.g4-am b { display: block; font-family: var(--font-display); font-size: 1.9rem; line-height: 1.15; color: #2f2450; }
+.g4-am-pic { display: block; height: 56px; font-size: 2.6rem; line-height: 56px; }
+.g4-am-pic .mr-art { width: 56px; height: 56px; object-fit: contain; }
+.g4-am.is-ask { display: flex; flex-direction: column; justify-content: center; background: #ffe3ea; box-shadow: inset 0 0 0 3px #ff7a93; }
+.g4-am.is-ask b { color: #b3204a; }
+
+/* ---------- Main idea: a roof on posts ---------- */
+.g4-idea { width: min(100%, 560px); }
+.g4-idea small, .g4-box small, .g4-car small { display: block; font-size: 0.9rem; font-weight: 700; color: #54457f; }
+.g4-roof { margin: 0 auto; padding: 18px 40px 14px; text-align: center; background: linear-gradient(#ffe27a, #ffd23f); clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%); }
+/* The slanted cut would cut a border away: the line is the roof itself, with a smaller white roof on it. */
+body.high-contrast .g4-roof { position: relative; background: #111; }
+body.high-contrast .g4-roof::before { content: ""; position: absolute; inset: 2px 5px; background: #fff; clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%); }
+body.high-contrast .g4-roof > * { position: relative; }
+.g4-roof b { font-size: 1.24rem; line-height: 1.25; color: #3a2e5f; }
+.g4-posts { display: flex; gap: 10px; padding: 0 12px; }
+.g4-post { flex: 1 1 0; min-width: 0; padding: 10px 10px 14px; text-align: center; border-radius: 0 0 14px 14px; background: linear-gradient(#e2ecff, #c5d9ff); box-shadow: 0 6px 0 #92b0e8; font-size: 1.04rem; font-weight: 600; line-height: 1.25; }
+.g4-post:nth-child(even) { background: linear-gradient(#dcf8ea, #bfeed8); box-shadow: 0 6px 0 #82cfac; }
+:is(.g4-roof, .g4-post).is-ask :is(b, span) { display: inline-block; min-width: 46px; padding: 0 12px; border-radius: 12px; background: #ffe3ea; color: #b3204a; font-size: 1.7rem; font-weight: 700; }
+
+/* ---------- How a text is built ---------- */
+.g4-flow { display: flex; align-items: stretch; justify-content: center; gap: 10px; width: 100%; }
+.g4-box { flex: 0 1 230px; padding: 10px 14px 14px; border-radius: 16px; text-align: center; font-size: 1.08rem; font-weight: 600; line-height: 1.28; background: #dbe8ff; box-shadow: 0 5px 0 #92b0e8; }
+.g4-box small { margin-bottom: 4px; }
+.g4-box.is-1 { background: #d3f5e5; box-shadow: 0 5px 0 #82cfac; }
+.g4-box.is-2 { background: #fff0b8; box-shadow: 0 5px 0 #dcb84a; }
+.g4-box.is-3 { background: #ffe0d2; box-shadow: 0 5px 0 #e2a488; }
+.g4-box.is-ask { background: #ffe3ea; box-shadow: inset 0 0 0 3px #ff7a93; }
+.g4-box.is-ask span { font-size: 1.8rem; font-weight: 700; color: #b3204a; }
+.g4-arrow { align-self: center; font-style: normal; font-size: 1.9rem; line-height: 1; color: #7c5ce0; }
+
+/* ---------- Word train ---------- */
+.g4-train { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 12px; }
+.g4-car { position: relative; min-width: 82px; padding: 8px 14px 12px; margin-bottom: 12px; border-radius: 14px; text-align: center; background: #dbe8ff; box-shadow: 0 5px 0 #92b0e8; }
+.g4-car + .g4-car::before { content: ""; position: absolute; left: -13px; bottom: 6px; width: 14px; height: 5px; background: #6b5b95; }
+.g4-car b { display: block; font-size: 1.28rem; color: #2f2450; }
+.g4-car b.is-ask { border-radius: 8px; background: #ffe3ea; }
+.g4-car i { position: absolute; bottom: -14px; left: 14px; width: 17px; height: 17px; border-radius: 50%; background: #6b5b95; box-shadow: inset 0 0 0 4px #cbbcf0; }
+.g4-car i:last-child { left: auto; right: 14px; }
+.g4-car.is-1 { background: #d3f5e5; box-shadow: 0 5px 0 #82cfac; }
+.g4-car.is-2 { background: #fff0b8; box-shadow: 0 5px 0 #dcb84a; }
+.g4-car.is-3 { background: #ffe0d2; box-shadow: 0 5px 0 #e2a488; }
+.g4-car.is-4 { background: #ece2ff; box-shadow: 0 5px 0 #b9a3ea; }
+.g4-car.is-5 { background: #ffdde6; box-shadow: 0 5px 0 #eb9db2; }
+
+/* ---------- California map ---------- */
+.g4-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 1rem; font-weight: 600; }
+.g4-key span { display: inline-flex; align-items: center; gap: 6px; }
+.g4-key i { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 2px #6b5b95; }
+
+/* ---------- Board: make this angle ---------- */
+.dd-angle { align-items: center; gap: 12px; }
+.dd-an-svg { display: block; width: 100%; max-width: 520px; height: auto; touch-action: pan-y; overflow: visible; }
+.dd-an-hand { cursor: grab; outline: none; touch-action: none; }
+.dd-an-hand:active { cursor: grabbing; }
+.dd-an-hand:focus-visible .dd-an-knob { stroke: #111; stroke-width: 5; }
+.dd-an-steps { display: flex; gap: 14px; justify-content: center; }
+.dd-an-steps button { min-width: 64px; min-height: 48px; padding: 4px 16px 6px; border: 2px solid #6b5b95; border-radius: 14px; background: #fff; font: 700 1.2rem var(--font-display); color: #3a2e5f; cursor: pointer; }
+.dd-an-steps button:hover { background: #fff8ed; }
+
+@media (max-width: 700px) {
+  .g4-figs { gap: 10px 12px; }
+  .g4-figs:not(.is-solo) .g4-fig { flex: 1 1 92px; max-width: 150px; }
+  .g4-flow:not(.is-compare) { flex-direction: column; align-items: center; }
+  .g4-flow:not(.is-compare) .g4-box { flex: none; width: min(100%, 300px); }
+  .g4-flow:not(.is-compare) .g4-arrow { transform: rotate(90deg); font-size: 1.5rem; }
+  .g4-table { border-spacing: 7px 6px; }
+  .g4-table td:not(.g4-rule) { min-width: 82px; padding-inline: 8px; }
+  .g4-table th { padding-inline: 10px; }
+  .g4-amounts { gap: 10px; }
+  .g4-am { flex: 1 1 128px; min-width: 0; padding: 8px 8px 12px; font-size: 1rem; }
+  .g4-posts { gap: 6px; padding: 0 6px; }
+  .g4-post { padding-inline: 5px; font-size: 1rem; }
+  .g4-roof { padding-inline: 30px; }
+}
+body.high-contrast :is(.g4-am, .g4-table td:not(.g4-rule), .g4-table th, .g4-box, .g4-post, .g4-car, .g4-fig b, .g4-grid > b, .g4-rect b) { border: 2px solid #111; background-image: none; }
+/* Stacked fractions are taller: the line of a plot or number line moves up. */
+.dd-lineplot.is-frac .dd-lp-board { height: 262px; }
+.dd-lineplot.is-frac .dd-lp-board::before { bottom: 65px; }
+.dd-lineplot.is-frac .dd-lp-tick { bottom: 62px; }
+.dd-lineplot.is-frac .dd-lp-stack { bottom: 82px; }
+.dd-numberline.is-frac .dd-nl-rail { height: 122px; }
+/* Big numbers are wide: the numbers to round stand one line below the marks. */
+.dd-numberline.is-big .dd-nl-rail { height: 116px; }
+.dd-numberline.is-big .dd-nl-home b { top: 50px; }
+/* The word that decides ("need", "left over", "times") stands out. */
+body.is-trail :is(.problem-equation, .dd-prompt, .lesson-ask) strong { color: #6a2fc4; }
+body.is-trail.high-contrast :is(.problem-equation, .dd-prompt, .lesson-ask) strong { color: inherit; text-decoration: underline; text-decoration-thickness: 3px; }
+.g4-eq { font: 700 2rem var(--font-display); color: #2f2450; display: block; text-align: center; }
+.g4-eq i { padding: 0 10px; border-radius: 8px; background: #ffd5de; color: #b3204a; font-style: normal; }
+.dd-scene-viz { display: flex; justify-content: center; margin-bottom: 12px; }
+.dd-scene-viz .teach-viz { max-width: 460px; }
+/* A card with two bars (5/4): both as big as the one bar of 3/4. */
+.dd-token .dd-pic[viewBox$=" 50"] { height: 42px; }
+/* Shapes to sort by their corners and sides: big enough to judge a corner. */
+body.is-trail .dd-token .dd-pic[viewBox$=" 54"] { height: 68px; }
+
+/* Poems keep their lines. */
+body.is-trail .reading-passage { white-space: pre-line; }
+
+/* ---------- Word pictures: big enough to read from a chair ---------- */
+body.is-trail .rwb-part-label { font-size: 1.12rem; font-weight: 600; }
+@media (min-width: 900px) {
+  body.is-trail .rwb-part-text { font-size: 2.3rem; }
+  .g4-idea { width: min(100%, 620px); }
+  .g4-idea small, .g4-box small, .g4-car small { font-size: 1.02rem; }
+  .g4-roof b { font-size: 1.42rem; }
+  .g4-post { font-size: 1.16rem; }
+  .g4-box { font-size: 1.22rem; }
+  .g4-car { padding: 11px 17px 15px; }
+  .g4-car b { font-size: 1.5rem; }
+  body.is-trail .rex-def { font-size: 1.3rem; }
+  body.is-trail .rex-item { font-size: 1.24rem; }
+}
+
+/* ---------- Text that breaks ---------- */
+/* No lonely last word ("5 times as many as / 7.") and no split words. */
+body.is-trail :is(.answer-btn, .dd-bank-label, .know-line, .teach-watch-eq) { text-wrap: balance; }
+body.is-trail .dd-bucket-label { hyphens: manual; overflow-wrap: break-word; }
+/* Nine mixed numbers on a phone: every second one hangs lower, on a longer line. */
+@media (max-width: 560px) {
+  .dd-lineplot.is-tight .dd-lp-board { height: 304px; }
+  .dd-lineplot.is-tight .dd-lp-board::before { bottom: 107px; }
+  .dd-lineplot.is-tight .dd-lp-tick { bottom: 104px; }
+  .dd-lineplot.is-tight .dd-lp-stack { bottom: 124px; }
+  .dd-lineplot.is-tight .dd-lp-num { left: -14px; right: -14px; bottom: 46px; }
+  .dd-lineplot.is-tight .dd-lp-col:nth-child(even) .dd-lp-num { bottom: 4px; }
+  .dd-lineplot.is-tight .dd-lp-col:nth-child(even) .dd-lp-tick { bottom: 50px; height: 71px; }
+}
+@media (max-width: 420px) {
+  /* The protractor uses nearly the whole card, so its numbers can be read. */
+  .dd-an-svg { width: calc(100% + 24px); margin-inline: -12px; }
+  /* Two word parts next to each other: "photo + graph". */
+  body.is-trail .rwb-part { padding: 10px 12px; min-width: 0; }
+  body.is-trail .rwb-part-text { font-size: 1.5rem; }
+  body.is-trail .rwb-part-label { font-size: 1rem; }
+  body.is-trail .teach-watch-eq { font-size: 1.36rem; padding-inline: 10px; }
+}

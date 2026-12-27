@@ -35,10 +35,13 @@
         teachingOps: (m.teachingOps || []).slice(),
         critterPool: (m.critterPool || []).slice(),
         status: m.status || "live",   // "live" | "stub" (hub renders stubs differently)
-        section: m.section || "math", // "math" | "reading" (hub groups by section)
+        section: m.section || "math", // "math" | "reading" | "california" (hub groups by section)
+        subject: m.subject || (m.section === "reading" ? "reading" : "math"),   // which raccoon helps
       });
     },
     getModule(id) { return state.modules[id] || null; },
+    /** Is this a book of the California Trail (grade 4)? Its rewards are counted on their own. */
+    isTrail(id) { const m = state.modules[id]; return !!m && m.section === "california"; },
     allModules() {
       return Object.values(state.modules).sort((a, b) => (a.order || 0) - (b.order || 0));
     },

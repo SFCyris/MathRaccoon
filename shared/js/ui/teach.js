@@ -239,7 +239,8 @@
       const phone = state.screen > 0 && window.matchMedia("(max-width: 700px)").matches;
       const top = (phone ? steps[0] : card).getBoundingClientRect().top;
       if (phone || top < 0) window.scrollTo(0, window.scrollY + top - 8);
-      window.MR.Audio.readScreen();
+      // In a worked example the same text stands there for some steps: say it once.
+      window.MR.Audio.readScreen({ onlyNew: state.screen === 1 && state.watchStep > 0 });
       // The keyboard stays on "Next step". A screen reader hears the new words here.
       news.textContent = Array.from(card.querySelectorAll("[data-read]"), (el) => el.textContent).join(" ");
     }
@@ -433,7 +434,7 @@
       // and a table row that the machine above it shows as well.
       const alike = ["barModel", "perimeterShape"].includes(type)
         || (type === "functionTable" && found.querySelectorAll(".ft-cell.is-unknown").length < 2);
-      if (isAmount && (marks.length === 1 || alike)) marks.forEach(fill);
+      if (!prob.after && isAmount && (marks.length === 1 || alike)) marks.forEach(fill);
       old.replaceWith(found);
     }
 
@@ -442,6 +443,7 @@
     // array cut, the operation lit, the unit named.
     function workedOut(prob) {
       const v = prob.viz, frac = String(prob.answer).match(/^(\d+)\/(\d+)$/);
+      if (prob.after) return prob.after;   // the question brings its own finished picture
       const withParams = (more) => ({ ...v, params: { ...v.params, ...more } });
       const rule = String(prob.answer).match(/^([+−×÷])\s*(\d+)$/);
       if (v && v.type === "functionTable" && !v.params.rule && rule) return withParams({ rule: { op: rule[1], n: +rule[2] } });

@@ -61,6 +61,38 @@
     { id: "chapters-the-cat",  name: "Chapters the Cat",  emoji: "😺", accent: "#ffd6a5", moduleId: "reading", caption: "Curls up with every story",         earnedBy: { chapter: "ch-rd-05-final-chapter" } },
     // ---- Reading module mascot ----
     { id: "reading-raccoon-mascot", name: "Reading Raccoon", emoji: "📚", accent: "#b78af0", moduleId: "reading", caption: "Uncle Reader himself",       earnedBy: { module: "reading" } },
+
+    // ---- California Trail: Big Number Trail (5 + guide) ----
+    { id: "sunny-slug", name: "Sunny Slug", emoji: "🐌", accent: "#ffd93d", moduleId: "ca-numbers", caption: "Slow, yellow and very proud", earnedBy: { chapter: "ch-can-01-redwoods" } },
+    { id: "goldie-grizzly", name: "Goldie Grizzly", emoji: "🐻", accent: "#f4c77a", moduleId: "ca-numbers", caption: "The bear from the state flag", earnedBy: { chapter: "ch-can-02-gold" } },
+    { id: "jojo-jackrabbit", name: "Jojo Jackrabbit", emoji: "🐇", accent: "#ffb077", moduleId: "ca-numbers", caption: "Hops past every orchard row", earnedBy: { chapter: "ch-can-03-valley" } },
+    { id: "archie-sea-lion", name: "Archie Sea Lion", emoji: "🌉", accent: "#fda4af", moduleId: "ca-numbers", caption: "Barks at every ship", earnedBy: { chapter: "ch-can-04-bridge" } },
+    { id: "poppy-quail", name: "Poppy Quail", emoji: "🏛️", accent: "#c4b5fd", moduleId: "ca-numbers", caption: "The state bird, with a feather on top", earnedBy: { chapter: "ch-can-05-capitol" } },
+    { id: "trail-ranger", name: "Ranger Raccoon", emoji: "🥾", accent: "#7dd3fc", moduleId: "ca-numbers", caption: "Your guide on the number trail", earnedBy: { module: "ca-numbers" } },
+
+    // ---- California Trail: Fraction Coast (5 + guide) ----
+    { id: "salty-gull", name: "Salty Gull", emoji: "🥖", accent: "#f4c77a", moduleId: "ca-fractions", caption: "Takes care of the crumbs", earnedBy: { chapter: "ch-caf-01-bakery" } },
+    { id: "ruby-ladybug", name: "Ruby Ladybug", emoji: "🍓", accent: "#ff9bb3", moduleId: "ca-fractions", caption: "Guards the strawberry fields", earnedBy: { chapter: "ch-caf-02-berries" } },
+    { id: "kelpie-otter", name: "Kelpie Otter", emoji: "🦦", accent: "#7dd3fc", moduleId: "ca-fractions", caption: "Sleeps in a kelp blanket", earnedBy: { chapter: "ch-caf-03-kelp" } },
+    { id: "penny-pelican", name: "Penny Pelican", emoji: "🎢", accent: "#8fd8f0", moduleId: "ca-fractions", caption: "A pouch full of prices", earnedBy: { chapter: "ch-caf-04-boardwalk" } },
+    { id: "amber-monarch", name: "Amber Monarch", emoji: "🦋", accent: "#ffb077", moduleId: "ca-fractions", caption: "Spends the winter in Butterfly Town", earnedBy: { chapter: "ch-caf-05-monarchs" } },
+    { id: "coast-ranger", name: "Coast Raccoon", emoji: "🌊", accent: "#6ee7b7", moduleId: "ca-fractions", caption: "Your guide along the sea", earnedBy: { module: "ca-fractions" } },
+
+    // ---- California Trail: Angle Canyon (5 + guide) ----
+    { id: "leo-mountain-lion", name: "Leo Mountain Lion", emoji: "🛣️", accent: "#7dd3fc", moduleId: "ca-shapes", caption: "Knows a bridge only for animals", earnedBy: { chapter: "ch-cas-01-streets" } },
+    { id: "dusty-tortoise", name: "Dusty Tortoise", emoji: "🌵", accent: "#f4c77a", moduleId: "ca-shapes", caption: "Looking closely takes time", earnedBy: { chapter: "ch-cas-02-desert" } },
+    { id: "wanda-whale", name: "Wanda Whale", emoji: "🔦", accent: "#ffd93d", moduleId: "ca-shapes", caption: "Follows the light to the south", earnedBy: { chapter: "ch-cas-03-lighthouse" } },
+    { id: "finn-island-fox", name: "Finn Island Fox", emoji: "🏝️", accent: "#86efac", moduleId: "ca-shapes", caption: "Small fox, big plans", earnedBy: { chapter: "ch-cas-04-islands" } },
+    { id: "boulder-bighorn", name: "Boulder Bighorn", emoji: "🏞️", accent: "#c4b5fd", moduleId: "ca-shapes", caption: "Jumps from rock to rock", earnedBy: { chapter: "ch-cas-05-yosemite" } },
+    { id: "canyon-ranger", name: "Canyon Raccoon", emoji: "📐", accent: "#ffb077", moduleId: "ca-shapes", caption: "Your guide between the rocks", earnedBy: { module: "ca-shapes" } },
+
+    // ---- California Trail: Golden State Reader (5 + guide) ----
+    { id: "sabby-saber-tooth", name: "Sabby Saber-Tooth", emoji: "🦴", accent: "#c4b5fd", moduleId: "ca-reading", caption: "Digs up very old words", earnedBy: { chapter: "ch-car-01-tar-pits" } },
+    { id: "springy-frog", name: "Springy Frog", emoji: "🐸", accent: "#86efac", moduleId: "ca-reading", caption: "Looks before she leaps", earnedBy: { chapter: "ch-car-02-angels-camp" } },
+    { id: "casey-kitten", name: "Casey Kitten", emoji: "🚂", accent: "#ffb077", moduleId: "ca-reading", caption: "Tickets, please", earnedBy: { chapter: "ch-car-03-railroad" } },
+    { id: "ash-owl", name: "Ash Owl", emoji: "🌋", accent: "#ff9bb3", moduleId: "ca-reading", caption: "Finds a clue in every line", earnedBy: { chapter: "ch-car-04-lassen" } },
+    { id: "skye-condor", name: "Skye Condor", emoji: "🪶", accent: "#7dd3fc", moduleId: "ca-reading", caption: "The widest wings of all", earnedBy: { chapter: "ch-car-05-pinnacles" } },
+    { id: "golden-reader", name: "Golden Reader Raccoon", emoji: "📖", accent: "#ffd93d", moduleId: "ca-reading", caption: "Always has one more book", earnedBy: { module: "ca-reading" } },
   ];
 
   FRIENDS.forEach((f) => C.registerFriend(f));

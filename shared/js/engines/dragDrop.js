@@ -1,7 +1,7 @@
 /*!
  * engines/dragDrop.js — interactive drag-and-drop questions.
  *
- * Supports 11 interaction shapes (decided per-question via `kind`):
+ * Supports 12 interaction shapes (decided per-question via `kind`):
  *   "arrange"      — order tokens in ONE target row
  *   "categorize"   — drop tokens into N labeled buckets (or tap card, then bucket)
  *   "functionTable"— fill the missing INs and OUTs of a rule table (3.OA.9)
@@ -13,6 +13,7 @@
  *   "ruler"        — drag a marker to the end of a segment (3.MD.A.2)
  *   "shapeCompose" — tile a row×col grid with unit squares (3.MD.C.7)
  *   "barGraph"     — click categories to build bar graph (3.MD.B.3)
+ *   "angle"        — turn a ray on a protractor to make an angle (4.MD.6)
  *
  * Pool question shapes:
  *
@@ -52,11 +53,14 @@
  *     "hint":   "Tap a value on the line to add an X there."
  *   }
  *
+ *   Scales (line plot, number line) can print their numbers in other ways:
+ *     { frac: true }  0.25 → 1/4     { places: 2 }  0.3 → 0.30     { comma: true }  45000 → 45,000
+ *
  * This engine uses the shared `interactive: true` flag so the runner
  * renders its own "Check my answer" button instead of options buttons.
  */
 (function () {
-  const { shuffle } = window.MR.Engines.Util;
+  const { shuffle, onScale, steps } = window.MR.Engines.Util;
 
   // ------------------------------------------------------------------
   // planRound — draw from a pool, pass through as interactive problems.
@@ -125,12 +129,14 @@
     if (p.kind === "ruler")         return renderRuler(p);
     if (p.kind === "shapeCompose")  return renderShapeCompose(p);
     if (p.kind === "barGraph")      return renderBarGraph(p);
+    if (p.kind === "angle")         return renderAngle(p);
     return "";
   }
 
   // `pics`: what the sentence or question is about, as a small row of pictures.
-  // `sceneShape`: the shape it is about.
+  // `sceneShape`: the shape it is about. `viz`: a picture of MR.Viz above a sorting board.
   function sceneOf(p) {
+    if (p.viz) { const el = window.MR.Viz.render(p.viz); return el ? `<div class="dd-scene-viz">${el.outerHTML}</div>` : ""; }
     if (p.sceneShape) return `<div class="dd-scene">${cardPicture({ shape: p.sceneShape })}</div>`;
     return p.pics ? `<div class="dd-scene" aria-hidden="true">${p.pics.map((x) => `<span>${window.MR.Viz.picture(x)}</span>`).join("")}</div>` : "";
   }
@@ -264,12 +270,18 @@
     const draw = (w, h, inner) => K.svg(w, h, inner, "", { cls: "dd-pic", role: 'aria-hidden="true"' });
     if (o.icon) return `<span class="dd-pic dd-thing" aria-hidden="true">${window.MR.Viz.picture(o.icon)}</span>`;
     if (o.shape && OPEN[o.shape]) return draw(52, 54, K.tube(OPEN[o.shape], K.COL.berry, 6));
-    if (o.shape) return draw(52, 54, K.shape(o.shape, 3, 1, 46, K.COL.berry, { t: 4, sw: 2.5 }));
+    // equal: sides of the same length get the same number of small marks.
+    if (o.shape) return draw(52, 54, K.shape(o.shape, 3, 1, 46, K.COL.berry, { t: 4, sw: 2.5 }) + (o.equal ? K.equalMarks(K.shapePoints(o.shape, 3, 1, 46), 46, .5, K.INK) : ""));
     const m = /^(?:= |Same size as )?(\d+)(?:\/(\d+)|(?: \(whole\)| whole)?)$/.exec(String(o.text || o.label || ""));
     if (!m || (!m[2] && (m[1] !== "1" || !o.label))) return "";
-    const top = Number(m[1]), bottom = Number(m[2] || 1), w = 88 / bottom;
-    return draw(92, 24, Array.from({ length: bottom }, (_, i) =>
-      `<rect x="${K.n(2 + i * w)}" y="2" width="${K.n(w)}" height="20" fill="${i < top ? K.COL.coral : "#fff"}" stroke="${K.INK}" stroke-width="2"/>`).join(""));
+    // More than one whole (5/4) fills a second bar of the same size. Hundredths
+    // are too thin for lines of their own: ten columns, filled to the right place.
+    const top = Number(m[1]), bottom = Number(m[2] || 1), rows = Math.max(1, Math.ceil(top / bottom)), cuts = Math.min(bottom, 12) === bottom ? bottom : 10, w = 88 / cuts;
+    return draw(92, rows * 26 - 2, Array.from({ length: rows }, (_, r) => {
+      const y = 2 + r * 26, full = Math.min(1, Math.max(0, top / bottom - r)) * 88;
+      return `<rect x="2" y="${y}" width="88" height="20" fill="#fff"/><rect x="2" y="${y}" width="${K.n(full)}" height="20" fill="${K.COL.coral}"/>`
+        + Array.from({ length: cuts }, (_, i) => `<rect x="${K.n(2 + i * w)}" y="${y}" width="${K.n(w)}" height="20" fill="none" stroke="${K.INK}" stroke-width="2"/>`).join("");
+    }).join(""));
   }
 
   const SORT_HELP = "Drag a card to its box. Or tap the card, then tap the box.";
@@ -307,21 +319,20 @@
 
   function renderLinePlot(p) {
     const scale = p.scale || { min: 1, max: 10, step: 1, unit: "" };
-    const ticks = [];
-    for (let v = scale.min; v <= scale.max; v += (scale.step || 1)) ticks.push(v);
+    const ticks = steps(scale.min, scale.max, scale.step || 1);
     const ticksHtml = ticks.map((v, i) => `
       <button type="button" class="dd-lp-col" data-value="${v}"
-              aria-label="Plot X at ${v}"
+              aria-label="Plot X at ${onScale(scale, v)}"
               style="left:${(i + .5) / (ticks.length + 1) * 100}%; width:${100 / (ticks.length + 1)}%;">
         <span class="dd-lp-stack" data-stack="${v}"></span>
         <span class="dd-lp-tick"></span>
-        <span class="dd-lp-num">${v}</span>
+        <span class="dd-lp-num">${onScale(scale, v)}</span>
       </button>`).join("");
     const marksHint = (p.marks || []).length
       ? `<div class="dd-lp-count"><strong>${p.marks.length}</strong> X's in all.</div>`
       : "";
     return `
-      <div class="dd-widget dd-lineplot" id="${p._dragId}" data-kind="linePlot"
+      <div class="dd-widget dd-lineplot${scale.frac ? " is-frac" : ""}${scale.frac && scale.max > 1 && ticks.length > 6 ? " is-tight" : ""}" id="${p._dragId}" data-kind="linePlot"
            data-unit="${encodeAttr(scale.unit || "")}">
         <div class="dd-bank-label">Tap a number to put an X above it.</div>
         ${marksHint}
@@ -342,34 +353,36 @@
   //   { kind: "numberLine", prompt, scale: {min, max, step, majorEvery?},
   //     markers: [{ id, label, target }], hint }
   const NL_HELP = "Drag a card to its spot. Or tap the card, then tap the spot.";
-  const ROUND_TO = { 10: "ten", 100: "hundred", 1000: "thousand" };
+  const ROUND_TO = { 10: "ten", 100: "hundred", 1000: "thousand", 10000: "ten thousand", 100000: "hundred thousand" };
   // On a rounding board the card goes to the nearest ten, not to its own place.
   function lineHelp(p) {
     const to = isRounding(p) && ROUND_TO[(p.scale || {}).step];
     return to ? `Drag each number to the ${to} it is nearest to. Or tap the card, then tap the ${to}.` : NL_HELP;
   }
-  const isRounding = (p) => (p.markers || []).some((m) => !isNaN(Number(m.label)) && Number(m.label) !== Number(m.target));
+  // The number a card names: "46,300" → 46300. A fraction ("3/4") → NaN.
+  const valueOf = (label) => Number(String(label).replace(/,/g, ""));
+  const isMoved = (m) => !isNaN(valueOf(m.label)) && valueOf(m.label) !== Number(m.target);
+  const isRounding = (p) => (p.markers || []).some(isMoved);
   function renderNumberLine(p) {
     const s = p.scale || { min: 0, max: 100, step: 10 };
-    const ticks = [];
-    for (let v = s.min; v <= s.max; v += (s.step || 1)) ticks.push(v);
+    const ticks = steps(s.min, s.max, s.step || 1);
     const pct = (v) => ((v - s.min) / (s.max - s.min)) * 100;
     const majorEvery = s.majorEvery || s.step || 1;
     const ticksHtml = ticks.map((v) => {
-      const isMajor = ((v - s.min) % majorEvery) === 0;
-      const label = isMajor ? `<span class="dd-nl-label">${v}</span>` : "";
+      const q = (v - s.min) / majorEvery, isMajor = Math.abs(q - Math.round(q)) < 1e-6;
+      const label = isMajor ? `<span class="dd-nl-label">${onScale(s, v)}</span>` : "";
       return `<button type="button" class="dd-nl-tick ${isMajor ? "is-major" : ""}${ticks.length < 9 ? " is-roomy" : ""}"
                 data-value="${v}" style="left:${pct(v)}%;"
-                aria-label="${v}">
+                data-name="${onScale(s, v)}" aria-label="${onScale(s, v)}">
                 <span class="dd-nl-mark"></span>${label}
               </button>`;
     }).join("");
     const markers = p.markers || [];
     // Rounding is a question of distance, so each number's own place on the line
     // is marked too. The halfway mark shows which end is nearer.
-    const between = ticks.slice(0, -1).map((v) => `<i class="dd-nl-half" style="left:${pct(v + (s.step || 1) / 2)}%"></i>`).join("");
-    const homes = markers.filter((m) => !isNaN(Number(m.label)) && Number(m.label) !== Number(m.target)).map((m) =>
-      `<i class="dd-nl-home" data-at="${Number(m.label)}" style="left:${pct(Number(m.label))}%"><b>${escapeHtml(m.label)}</b></i>`).join("");
+    const between = !isRounding(p) ? "" : ticks.slice(0, -1).map((v) => `<i class="dd-nl-half" style="left:${pct(v + (s.step || 1) / 2)}%"></i>`).join("");
+    const homes = markers.filter(isMoved).map((m) =>
+      `<i class="dd-nl-home" data-at="${valueOf(m.label)}" style="left:${pct(valueOf(m.label))}%"><b>${escapeHtml(m.label)}</b></i>`).join("");
     const chipsHtml = markers.map((m) =>
       `<button type="button" class="dd-nl-chip"
                data-marker-id="${encodeAttr(m.id)}"
@@ -379,7 +392,7 @@
     ).join("");
     const unit = s.unit ? `<div class="dd-nl-unit">${escapeHtml(s.unit)}</div>` : "";
     return `
-      <div class="dd-widget dd-numberline" id="${p._dragId}" data-kind="numberLine">
+      <div class="dd-widget dd-numberline${s.frac ? " is-frac" : s.comma ? " is-big" : ""}" id="${p._dragId}" data-kind="numberLine">
         <div class="dd-nl-rail">
           <div class="dd-nl-line"></div>
           ${between}${homes}${ticksHtml}
@@ -391,7 +404,7 @@
       </div>`;
   }
 
-  const isHalfway = (label, s) => (Number(label) - (s.min || 0)) % (s.step || 1) === (s.step || 1) / 2;
+  const isHalfway = (label, s) => (valueOf(label) - (s.min || 0)) % (s.step || 1) === (s.step || 1) / 2;
 
   // PARTITION — shade N equal parts of a pre-cut shape.
   //   { kind: "partition", prompt, shape: "rect"|"circle",
@@ -681,7 +694,7 @@
     return `
       <div class="dd-widget dd-bargraph" id="${p._dragId}" data-kind="barGraph"
            data-max="${max}">
-        <div class="dd-bank-label">Tap a column at the height you want. Use + and − to change it by 1.</div>
+        <div class="dd-bank-label">Tap a column at the height you want. Use + and − to change it by 1.</div>
         ${unitHtml}
         <div class="dd-bg-board">
           <div class="dd-bg-grid">${gridHtml}</div>
@@ -692,6 +705,75 @@
           <button type="button" class="dd-bg-clear">🧹 Clear all</button>
         </div>
       </div>`;
+  }
+
+  // ANGLE — turn the purple ray until the angle has the asked size.
+  //   { kind: "angle", prompt, target: 65, both?: true, hint }
+  // The board never prints the angle: reading the protractor is the task.
+  const AN = { cx: 210, cy: 216, r: 146, step: 5 };
+  function renderAngle(p) {
+    const K = window.MR.Solid, { cx, cy } = AN, r = p.both ? 126 : AN.r, c = K.COL.berry, head = (x, turn) => `<path d="M-13 -10L6 0L-13 10Z" transform="translate(${x} ${cy}) rotate(${turn})" fill="${K.dark(c, .32)}"/>`;
+    const tick = `<line x1="${cx + 180}" y1="${cy}" x2="${cx + 208}" y2="${cy}" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`;
+    return `
+      <div class="dd-widget dd-angle" id="${p._dragId}" data-kind="angle" data-deg="0">
+        <div class="dd-bank-label" aria-live="polite">${AN_HELP}</div>
+        <svg class="dd-an-svg" viewBox="0 0 420 250" role="group" aria-label="Protractor">
+          ${window.MR.Protractor.draw(cx, cy, 200, { both: p.both })}
+          <path class="dd-an-fill" d="" fill="${K.COL.sun}" fill-opacity=".75" stroke="#c99f0c" stroke-width="3"/>
+          ${K.tube(`M${cx} ${cy}H${cx + r}`, K.COL.slate, 8)}<path d="M-13 -10L6 0L-13 10Z" transform="translate(${cx + r} ${cy})" fill="${K.dark(K.COL.slate, .4)}"/>
+          <g class="dd-an-hand" tabindex="0" role="slider" aria-label="Purple ray" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0" aria-valuetext="0 degrees">
+            <path d="M${cx} ${cy}H${cx + 208}" stroke="transparent" stroke-width="56"/>
+            ${K.tube(`M${cx} ${cy}H${cx + r}`, c, 9)}${head(cx + r, 0)}${tick}
+            <circle class="dd-an-knob" cx="${cx + r * .62}" cy="${cy}" r="17" fill="#fff" stroke="${K.dark(c, .32)}" stroke-width="4"/>
+            <path d="M${cx + r * .62 - 5} ${cy - 6}v12m10 0v-12" stroke="${K.dark(c, .32)}" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+          <circle cx="${cx}" cy="${cy}" r="9" fill="${K.INK}"/>
+        </svg>
+        <div class="dd-an-steps">
+          <button type="button" data-by="${-AN.step}" aria-label="Close the angle a little">− smaller</button>
+          <button type="button" data-by="${AN.step}" aria-label="Open the angle a little">+ bigger</button>
+        </div>
+      </div>`;
+  }
+  const AN_HELP = "Drag the purple ray, or tap + and −. Then read the numbers.";
+  function turnTo(host, deg) {
+    const a = Math.max(0, Math.min(180, deg)), hand = host.querySelector(".dd-an-hand"), { cx, cy } = AN, [x, y] = window.MR.Protractor.at(cx, cy, 56, a);
+    host.dataset.deg = String(a);
+    hand.setAttribute("transform", `rotate(${-a} ${cx} ${cy})`);
+    hand.setAttribute("aria-valuenow", String(a));
+    hand.setAttribute("aria-valuetext", `${a} degrees`);
+    host.querySelector(".dd-an-fill").setAttribute("d", a ? `M${cx} ${cy}H${cx + 56}A56 56 0 0 0 ${x.toFixed(2)} ${y.toFixed(2)}Z` : "");
+  }
+  function wireAngle(host) {
+    const svg = host.querySelector(".dd-an-svg"), hand = host.querySelector(".dd-an-hand"), now = () => Number(host.dataset.deg);
+    let id = null;
+    const follow = (e) => {
+      const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      let a = Math.atan2(AN.cy - at.y, at.x - AN.cx) * 180 / Math.PI;
+      if (a < 0) a = at.x > AN.cx ? 0 : 180;   // below the line: the nearer end
+      turnTo(host, Math.round(a / AN.step) * AN.step);
+    };
+    // On a touch screen only the purple ray holds the page still. Everywhere else
+    // on the protractor a finger can scroll, and a tap still sends the ray there.
+    const finger = (e) => e.pointerType === "touch" && !e.target.closest(".dd-an-hand");
+    let tapped = false;
+    hand.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    svg.addEventListener("click", (e) => { if (tapped) { tapped = false; follow(e); } });
+    svg.addEventListener("pointerdown", (e) => {
+      tapped = false;
+      if (id != null) return;
+      if (finger(e)) { tapped = true; return; }
+      id = e.pointerId; svg.setPointerCapture(id); hand.focus({ preventScroll: true }); follow(e); e.preventDefault();
+    });
+    svg.addEventListener("pointermove", (e) => { if (e.pointerId === id) follow(e); });
+    ["pointerup", "pointercancel"].forEach((t) => svg.addEventListener(t, (e) => { if (e.pointerId === id) id = null; }));
+    // Left and right follow the picture: 0° points to the right, so "left" opens the angle.
+    hand.addEventListener("keydown", (e) => {
+      const to = { ArrowLeft: now() + AN.step, ArrowUp: now() + AN.step, ArrowRight: now() - AN.step, ArrowDown: now() - AN.step, PageUp: now() + 30, PageDown: now() - 30, Home: 0, End: 180 }[e.key];
+      if (to == null) return;
+      e.preventDefault(); turnTo(host, to);
+    });
+    host.querySelectorAll("[data-by]").forEach((b) => b.addEventListener("click", () => { turnTo(host, now() + Number(b.dataset.by)); say(host, `${now()} degrees`); }));
   }
 
   // ------------------------------------------------------------------
@@ -711,6 +793,7 @@
     if (kind === "ruler")        wireRuler(host);
     if (kind === "shapeCompose") wireShapeCompose(host);
     if (kind === "barGraph")     wireBarGraph(host);
+    if (kind === "angle")        wireAngle(host);
   }
 
   // Pointer-based drag (mouse + touch via PointerEvents). Tokens move by
@@ -939,7 +1022,8 @@
   // Line-plot wiring
   // ------------------------------------------------------------------
   function wireLinePlot(host, p) {
-    const count = (col) => { const n = col.querySelectorAll(".dd-lp-x").length; col.setAttribute("aria-label", `${col.dataset.value}: ${n} X${n === 1 ? "" : "'s"}. Add one`); };
+    const count = (col) => { const n = col.querySelectorAll(".dd-lp-x").length; col.setAttribute("aria-label", `${onScale(p.scale, Number(col.dataset.value))}: ${n} X${n === 1 ? "" : "'s"}. Add one`); };
+    const tell = (col) => { const n = col.querySelectorAll(".dd-lp-x").length; say(host, `${onScale(p.scale, Number(col.dataset.value))}: ${n} X${n === 1 ? "" : "'s"}`); };
     host.querySelectorAll(".dd-lp-col").forEach(count);
     const history = [], all = (p.marks || []).length, label = host.querySelector(".dd-bank-label"), help = label.textContent;
     host.querySelectorAll(".dd-lp-col").forEach((col) => {
@@ -951,7 +1035,7 @@
         mark.textContent = "✕";
         stack.appendChild(mark);
         history.push({ value: col.dataset.value, node: mark });
-        count(col);
+        count(col); tell(col);
       });
     });
     host.querySelector(".dd-lp-undo").addEventListener("click", () => {
@@ -960,7 +1044,7 @@
       if (!last) return;
       const col = last.node.closest(".dd-lp-col");
       last.node.remove();
-      count(col);
+      count(col); tell(col);
     });
     host.querySelector(".dd-lp-clear").addEventListener("click", () => {
       host.querySelectorAll(".dd-lp-stack").forEach((s) => (s.innerHTML = ""));
@@ -994,15 +1078,16 @@
     // The pink dot shows where a number lives. Letting go there is not rounding
     // yet: ask the question the child has to answer.
     const atHome = (chip, x) => {
-      const home = Number(chip.textContent.trim()), dot = host.querySelector(`.dd-nl-home[data-at="${home}"]`), tick = nearestTick(host, x);
+      const name = chip.textContent.trim(), home = valueOf(name), dot = host.querySelector(`.dd-nl-home[data-at="${home}"]`), tick = nearestTick(host, x);
       if (!dot || !tick) return false;
       const mid = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
       const px = rail.getBoundingClientRect().width / ((p.scale.max - p.scale.min) / p.scale.step);
       const toTick = Math.abs(mid(tick) - x);
       if (toTick <= Math.max(px * .15, 6) || Math.abs(mid(dot) - x) >= toTick) return false;
       const low = Math.floor(home / p.scale.step) * p.scale.step;
-      label.textContent = isHalfway(home, p.scale) ? `This is where ${home} is: exactly halfway. Halfway goes up.`
-        : `This is where ${home} is. Is it nearer to ${low} or to ${low + p.scale.step}?`;
+      const show = (v) => onScale(p.scale, v);
+      label.textContent = isHalfway(home, p.scale) ? `This is where ${name} is: exactly halfway. Halfway goes up.`
+        : `This is where ${name} is. Is it nearer to ${show(low)} or to ${show(low + p.scale.step)}?`;
       return true;
     };
     host.addEventListener("click", (e) => {
@@ -1077,12 +1162,12 @@
       chip.removeAttribute("aria-pressed");
       host.__nlPlacements[mid] = v;
       [was, tick].forEach(nameTick);
-      say(host, `${chip.textContent.trim()}: placed at ${v}.`);
+      say(host, `${chip.textContent.trim()}: placed at ${tick.dataset.name}.`);
     }
 
     function nameTick(tick) {
       const on = tick && tick.querySelector(".dd-nl-placed");
-      if (tick) tick.setAttribute("aria-label", on ? `${tick.dataset.value}, holds ${on.textContent.trim()}` : tick.dataset.value);
+      if (tick) tick.setAttribute("aria-label", on ? `${tick.dataset.name}, holds ${on.textContent.trim()}` : tick.dataset.name);
     }
 
     function returnChipToBank(host, chip) {
@@ -1319,6 +1404,7 @@
     if (p.kind === "ruler")        return validateRuler(p, host);
     if (p.kind === "shapeCompose") return validateShapeCompose(p, host);
     if (p.kind === "barGraph")     return validateBarGraph(p, host);
+    if (p.kind === "angle")        return Number(host.dataset.deg) === Number(p.target);
     return false;
   }
 
@@ -1533,6 +1619,7 @@
       return Number(host.querySelector(".dd-ru-marker-end").dataset.value) === Number((p.segment || {}).start) ? "Drag the pink handle first."
         : asked(host) == null ? "Now tap how long it is." : "";
     }
+    if (p.kind === "angle") return host.dataset.deg === "0" ? "Drag the purple ray first." : "";
     return "";
   }
 
@@ -1547,9 +1634,9 @@
         return !tick || Number(tick.dataset.value) !== Number(x.target);
       });
       if (!m) return "";
-      const n = Number(m.label), step = p.scale.step, low = Math.floor(n / step) * step;
-      return n - low === step / 2 ? `${n} is exactly halfway between ${low} and ${low + step}. Halfway goes up.`
-        : `${n} is between ${low} and ${low + step}. It is nearer to ${m.target}.`;
+      const n = valueOf(m.label), step = p.scale.step, low = Math.floor(n / step) * step, show = (v) => onScale(p.scale, v);
+      return n - low === step / 2 ? `${m.label} is exactly halfway between ${show(low)} and ${show(low + step)}. Halfway goes up.`
+        : `${m.label} is between ${show(low)} and ${show(low + step)}. It is nearer to ${show(m.target)}.`;
     }
     if (p.kind === "categorize") {
       const tok = Array.from(host.querySelectorAll("[data-bucket-drop] .dd-token")).find((t) =>
@@ -1568,12 +1655,17 @@
       const times = (v) => p.marks.filter((x) => String(x) === v).length;
       const col = Array.from(host.querySelectorAll(".dd-lp-col")).find((c) => c.querySelectorAll(".dd-lp-x").length !== times(c.dataset.value));
       if (!col) return "";
-      const v = col.dataset.value, n = times(v);
+      const n = times(col.dataset.value), v = onScale(p.scale, Number(col.dataset.value));
       return n ? `Look at <b>${v}</b>. It is in the list ${n === 1 ? "one time" : `${n} times`}, so it gets ${n === 1 ? "1 X" : `${n} X's`}.`
         : `Look at <b>${v}</b>. It is not in the list, so it gets no X.`;
     }
     if (p.kind === "ruler" && Number(host.querySelector(".dd-ru-marker-end").dataset.value) !== Number(p.segment.end)) {
       return "The pink handle was not at the end. Look where the color stops.";
+    }
+    if (p.kind === "angle") {
+      const got = Number(host.dataset.deg);
+      return p.both && got === 180 - p.target ? `That angle is ${got}°. You read the row that starts on the other side. Start at the 0 on the gray ray.`
+        : `That angle is ${got}°. It has to be ${got < p.target ? "more open" : "less open"}: ${p.target}°.`;
     }
     return "";
   }
@@ -1636,6 +1728,9 @@
       showAsked(host, p.answer);
     } else if (p.kind === "barGraph" && host.__setBar) {
       Object.entries(p.answer || {}).forEach(([cat, n]) => host.__setBar(cat, n));
+    } else if (p.kind === "angle") {
+      turnTo(host, p.target);
+      host.querySelector(".dd-bank-label").textContent = `This is ${p.target}°.`;
     }
     host.classList.add("is-solved");
     host.inert = true;
@@ -1664,11 +1759,11 @@
       const counts = {};
       (p.marks || []).forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
       const summary = Object.keys(counts).sort((a, b) => Number(a) - Number(b))
-        .map((v) => `Above ${v}: ${counts[v] === 1 ? "1 X" : `${counts[v]} X's`}.`).join(" ");
+        .map((v) => `Above ${onScale(p.scale, Number(v))}: ${counts[v] === 1 ? "1 X" : `${counts[v]} X's`}.`).join(" ");
       panel.innerHTML = summary;
     } else if (p.kind === "numberLine") {
       const lines = (p.markers || []).map((m) =>
-        `<div><strong>${escapeHtml(m.label || m.id)}</strong> → ${escapeHtml(m.target)}</div>`
+        `<div><strong>${escapeHtml(m.label || m.id)}</strong> → ${escapeHtml(onScale(p.scale, m.target))}</div>`
       ).join("");
       panel.innerHTML = `<strong>Right places:</strong>${lines}`;
     } else if (p.kind === "partition") {
@@ -1692,6 +1787,8 @@
         `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(p.answer[k])}</div>`
       ).join("");
       panel.innerHTML = `<strong>Right bars:</strong>${lines}`;
+    } else if (p.kind === "angle") {
+      panel.innerHTML = `<strong>${escapeHtml(p.target)}°:</strong> one ray is at 0, the other one at ${escapeHtml(p.target)}.`;
     }
     host.appendChild(panel);
     // Two colours on the solved board: say what they mean.

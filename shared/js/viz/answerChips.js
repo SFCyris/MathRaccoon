@@ -143,13 +143,15 @@
   const MARKS = {
     "?": "question mark", ".": "period", "!": "exclamation mark", ",": "comma",
     "+": "add", "−": "subtract", "×": "multiply", "÷": "divide",
+    "&lt;": "is less than", "&gt;": "is greater than", "=": "is equal to",   // answers are HTML
   };
   const ONLY_EMOJI = /^(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+$/u;
 
-  /** How an answer is read out in a sentence ("the answer is …"). */
+  /** How an answer is read out in a sentence ("the answer is …"). HTML, like the answers. */
   function say(opt) {
     if (!MARKS[opt]) return `${opt}`;
-    return "+−×÷".includes(opt) ? `${MARKS[opt]} ( ${opt} )` : `the ${MARKS[opt]} ( ${opt} )`;
+    if (/^(=|&[lg]t;)$/.test(opt)) return `${opt} (${MARKS[opt]})`;   // "The answer is < (is less than)."
+    return /^[+−×÷]$/.test(opt) ? `${MARKS[opt]} ( ${opt} )` : `the ${MARKS[opt]} ( ${opt} )`;
   }
 
   // The question shows a clock and asks for its time: small clocks on the
@@ -164,7 +166,7 @@
   // answer would let the child match pictures without counting the sides.
   function shapeIsAsked(problem) {
     const v = problem && problem.viz, s = v && v.type === "shapeGrid" && v.params && v.params.shapes;
-    return !!v && (v.type === "quadShape" || (!!s && s.length === 1)) && shapeChipHtml(String(problem.answer)) !== "";
+    return !!v && (v.type === "quadShape" || v.type === "figures" || (!!s && s.length === 1)) && shapeChipHtml(String(problem.answer)) !== "";
   }
 
   // The question shows an amount to count: the same coins on an answer would

@@ -1,7 +1,7 @@
 # Math Raccoon
 
 Designed around US Grades 3–5 math with neurodiverse children in mind.<br>
-A gentle, offline-friendly learning app for kids. Four math books — Arithmetic, Measurement, Geometry, Data — plus a Reading Raccoon module for vocabulary, grammar, phonics, figurative language, and comprehension. Each module has story chapters, arcade games, and a Teaching Corner. No ads. No tracking. No accounts.
+A gentle, offline-friendly learning app for kids. Four math books — Arithmetic, Measurement, Geometry, Data — plus a Reading Raccoon module for vocabulary, grammar, phonics, figurative language, and comprehension. The **California Trail** adds four grade 4 books that follow the California standards. Each module has story chapters, arcade games, and a Teaching Corner. No ads. No tracking. No accounts.
 
 <p align="center">
   <a href="https://github.com/SFCyris/MathRaccoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache 2.0"></a>
@@ -27,7 +27,7 @@ A quick tour of the app. All screens shown with a mid-journey demo profile.
 
 ![Math Raccoon hub](docs/screenshots/hub.png)
 
-The hub: a greeting, the Daily Visit (one quick question), the Daily Challenge (one full round of a chosen game), and the five books — four math modules plus Reading Raccoon. The pill bar at the top is always there for Music, Read aloud, Calm mode, Friends, Journal, Critters, and Trophies.
+The hub: a greeting, the Daily Visit (one quick question), the Daily Challenge (one full round of a chosen game), and the books: four math modules, Reading Raccoon, and the four grade 4 books of the California Trail. The pill bar at the top is always there for Music, Read aloud, Calm mode, Friends, Journal, Critters, and Trophies.
 
 ### Inside a module
 
@@ -48,6 +48,16 @@ Each operation breaks down into multiple strategies — here, Addition splits in
 ![A lesson screen: comparing two amounts](docs/screenshots/lesson.png)
 
 Each strategy has three screens: **The Idea** (the why, with one picture), **Watch Me** (a step-by-step worked example with animations — the raccoon hops along the number line, fraction bars fill in, place-value blocks count up), and **Your Turn** (practice with the same strategy). During a lesson the background fades and the math picture is the brightest thing on the screen. The **🎓 Learn more** button next to the hint in every round links straight back to the Teaching Corner page for that topic, so kids can revisit the strategy mid-round without losing their progress.
+
+### California Trail (grade 4)
+
+![Angle Canyon, one of the four grade 4 books](docs/screenshots/module-california.png)
+
+Four books with their own games, chapters, friends and trophies: Big Number Trail, Fraction Coast, Angle Canyon, and Golden State Reader. They stand apart on the hub, and the Daily Challenge picks a grade 4 game only after a child has passed it once.
+
+![A grade 4 lesson: reading a protractor](docs/screenshots/lesson-california.png)
+
+The stories visit real places, from Coloma to Yosemite. [Standards and sources](docs/standards-grade-4.md).
 
 ### Rewards gallery
 
@@ -80,6 +90,7 @@ The Parent Admin dashboard: at-a-glance progress, then tabs for Settings, Games 
 - **Age / grade:** designed around US Grades 3–5. Earlier and later grades can still play at their own pace.
 - **Learning styles:** built with neurodiverse players in mind. One question at a time, soft palette, no timers, no failure penalties, optional read-aloud, one-click **Calm mode** that dims animations, and **High-contrast** mode for low-vision players. Both off by default. The Teaching Corner uses gentle, **CPA-aligned** animations (concrete → pictorial → abstract): the raccoon visibly "hops" along a number line for skip-counting, fraction bars fill cell by cell, arrays appear dot by dot. All motion respects `prefers-reduced-motion` and Calm mode automatically.
 - **Topics:** multi-digit addition/subtraction, multiplication, division, fractions, place value, patterns, rounding (Arithmetic); length, time, money, capacity, unit conversion (Measurement); shapes, perimeter, area, quadrilaterals, fraction partitioning (Geometry); bar graphs, pictographs, line plots (Data); vocabulary, grammar, phonics, similes/metaphors, reading comprehension (Reading Raccoon).
+- **Grade 4 topics (California Trail):** numbers to one million, big multiplication and division, factors and primes, patterns (Big Number Trail); equivalent fractions, adding fractions, mixed numbers, decimals (Fraction Coast); lines, angles, the protractor, symmetry, area, units, elapsed time (Angle Canyon); word parts, sayings, sentences, main idea, summaries, cause and effect, charts (Golden State Reader). [Which lesson and game covers which California standard](docs/standards-grade-4.md).
 
 ## Audio
 
@@ -128,7 +139,12 @@ modules/
   geometry/           Shapes, perimeter, area
   data/               Graphs, tallies, line plots
   reading/            Reading Raccoon — vocab, grammar, phonics, comprehension
+  ca-numbers/         California Trail, grade 4: Big Number Trail
+  ca-fractions/       California Trail, grade 4: Fraction Coast
+  ca-shapes/          California Trail, grade 4: Angle Canyon
+  ca-reading/         California Trail, grade 4: Golden State Reader
 pools/                Arcade question pools — safe for teachers to edit
+docs/                 Screenshots, grade 4 standards overview
 assets/               3D pictures (art/) and audio
 tools/art-studio/     Optional: renders the pictures in assets/art/ — the app never loads it
 ```
@@ -162,6 +178,8 @@ Examples:
 - `pools/reading-raccoon-arcade-simile.js` — Similes
 
 Open any pool file and the comment at the top explains its exact format.
+
+The four California Trail books keep all their questions in one file per book, `modules/ca-…/pools.js`, written in a shorter form. The comment at the top of `shared/js/core/author.js` explains it.
 
 ### The five most common question shapes
 

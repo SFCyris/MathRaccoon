@@ -59,6 +59,7 @@
   const VIEW = { yaw: -22, pitch: 16, target: [0, .74, 0], dist: 7.4, fov: 22, bound: [0, .75, 0, 1.6], shadow: .75 };
   const T = (id, glsl, view) => Studio.model("tile-" + id, { pre: PRE, glsl, view: Object.assign({}, VIEW, view || {}), out: { w: 320, h: 320, quality: 82 } });
   const UP = `vec3 q=p-vec3(0.,.78,0.);`;
+  window.TILE = { T, PRE };   // for california-tiles.js
 
   // ---------- numbers and signs ----------
   const SIGNS = { plus: [0, "@ff6483"], minus: [1, "@3fd6a0"], times: [2, "@4dbcf5"], divide: [3, "@ffb92b"], equals: [4, "@8f7bf0"] };

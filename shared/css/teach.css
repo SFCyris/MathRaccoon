@@ -463,9 +463,11 @@ body.high-contrast .teach-strat-card { border: 2px solid var(--c-ink); }
 }
 
 /* ---------- Line plot: the list being plotted ---------- */
-.lp-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
-.lp-list span { min-width: 42px; padding: 4px 11px 6px; border-radius: 11px; background: #fff; box-shadow: var(--lift-1); font-size: 1.3rem; font-weight: 700; text-align: center; }
-.lp-list .is-used { background: #ece5fb; box-shadow: none; color: #6b5b95; text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #ff7a93; }
+.lp-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px; }
+.lp-list > span { min-width: 42px; padding: 4px 11px 6px; border-radius: 11px; background: #fff; box-shadow: var(--lift-1); font-size: 1.3rem; font-weight: 700; text-align: center; }
+.lp-list .is-used { position: relative; background: #ece5fb; box-shadow: none; color: #6b5b95; }
+/* One line over the whole card. A text line would cross out only the 1 of "1 1/4". */
+.lp-list .is-used::after { content: ""; position: absolute; left: 7px; right: 7px; top: calc(50% - 1px); height: 3px; border-radius: 2px; background: #ff7a93; transform: rotate(-14deg); }
 
 /* ---------- Tally / pictographs ---------- */
 .scp-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -571,6 +573,7 @@ body.high-contrast .teach-strat-card { border: 2px solid var(--c-ink); }
 .wp-visual { display: grid; justify-items: center; gap: 10px; margin-top: 14px; }
 .wp-emoji { font-size: 2.4rem; line-height: 1; }
 .wp-visual-viz { width: 100%; padding: 6px 0; }
+.wp-visual-inner { display: contents; }   /* only there for screen readers: the picture is laid out as if the box were not there */
 .wp-visual-viz .teach-viz svg { max-height: 340px; }
 .wp-hint-bar { color: var(--c-ink-soft); font-size: 1rem; }
 

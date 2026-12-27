@@ -115,7 +115,7 @@
     el.innerHTML = formatAnswerText(engine, p.answer, p);
     // "." or "×" is drawn large on its button. In a sentence: "the period ( . )".
     const said = window.MR.AnswerChips.say(p.answer);
-    if (said !== String(p.answer)) el.textContent = said;
+    if (said !== String(p.answer)) el.innerHTML = said;
     el.querySelectorAll(BUTTON_ONLY).forEach((chip) => chip.replaceWith(""));
     if (!/[.!?]\s*$/.test(el.textContent)) (el.querySelector(".ans-text") || el).append(".");
     keepUnits(el);
@@ -334,7 +334,7 @@
 
       const hintText = engine.hintFor ? engine.hintFor(state.current) : "";
       const raccoonSvg = (window.MR.Raccoon && window.MR.Raccoon.render)
-        ? window.MR.Raccoon.render(moduleId === "reading" ? "reading" : "think", { size: 104 })
+        ? window.MR.Raccoon.render((C.getModule(moduleId) || {}).subject === "reading" ? "reading" : "think", { size: 104 })
         : "🦝";
       const hint = h("div", { class: "raccoon-hint" });
 
@@ -454,7 +454,8 @@
       if (btn) btn.remove();
       // On a board: what went wrong first in the child's own work, if the engine can tell.
       const own = state.current.interactive && engine.mistake ? engine.mistake(state.current, body) : "";
-      const why = own || (text && !seen ? text.innerHTML : "");
+      // A question that brings its own explanation shows that. The hint is only a first step.
+      const why = own || (state.current.why ? subNameHtml(state.current.why) : "") || (text && !seen ? text.innerHTML : "");
       return why ? `<p class="feedback-why">${why}</p>` : "";
     }
 
@@ -564,7 +565,7 @@
           correct: isEq,
           streak: state.streak,
         });
-        if (isEq) Rewards.maybeDripAfterAnswer();
+        if (isEq) Rewards.maybeDripAfterAnswer(moduleId);
       }
 
       // Correct → auto-advance after a short pause for the praise to land.

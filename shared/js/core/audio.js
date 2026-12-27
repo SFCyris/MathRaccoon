@@ -24,8 +24,9 @@
  *   randomly chosen each pass so the loop never sounds identical.
  *
  * Reading aloud: when "Read" is on, MR.Audio.readScreen() speaks every element
- *   marked data-read inside #screen, with the device's own voice. Voices that
- *   run on a server are never used: the text can hold the child's name.
+ *   marked data-read inside #screen, and the words of a picture that holds a
+ *   text (data-say), with the device's own voice. Voices that run on a server
+ *   are never used: the text can hold the child's name.
  */
 (function () {
   const S = window.MR.Storage;
@@ -535,28 +536,43 @@
       || all.find((v) => v.default) || all.find((v) => NICE_VOICE.test(v.name)) || us[0] || all[0] || null;
   }
 
-  const PARTS = { 2: "half", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 8: "eighth", 10: "tenth", 12: "twelfth" };
-  function sayFraction(all, n, d) {
-    if (!PARTS[d]) return `${n} over ${d}`;
-    return `${n} ${n === "1" ? PARTS[d] : d === "2" ? "halves" : PARTS[d] + "s"}`;
+  const PARTS = { 2: "half", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh", 8: "eighth", 9: "ninth", 10: "tenth", 12: "twelfth", 100: "hundredth" };
+  function sayFraction(all, before, whole, n, d) {
+    if (n === "?" && d === "?") return `${before}what?`;
+    const part = PARTS[d], many = d === "2" ? "halves" : `${part}s`;
+    // "?/6" → "how many sixths", "3/?" → "3 over what"
+    const words = !part ? `${n === "?" ? "what" : n} over ${d === "?" ? "what" : d}` : n === "?" ? `how many ${many}` : `${n} ${n === "1" ? part : many}`;
+    return before + (whole ? `${whole} and ${words}` : words);
   }
+  const sayMoney = (all, d, c) => {
+    const cents = Number(c || 0), dollars = Number(d.replace(/,/g, ""));
+    return [dollars || !cents ? `${d} dollars` : "", cents ? `${cents} cents` : ""].filter(Boolean).join(" and ");
+  };
+  const UNITS = [["cm", "centimeters"], ["km", "kilometers"], ["mL", "milliliters"], ["kg", "kilograms"], ["g", "grams"], ["min", "minutes"], ["ft", "feet"], ["lb", "pounds"], ["oz", "ounces"], ["L", "liters"], ["°", "degrees"]];
+  const sayUnits = (t) => UNITS.reduce((s, [short, long]) => s.replace(new RegExp(`(\\d) ?${short}(?![\\p{L}\\d])`, "gu"), `$1 ${long}`), t)
+    // "4 m" and "9 in" are units only where the word ends the number: not in "3 in all" or "8 a.m."
+    .replace(/(\d) m(?=$|[,;:?!)]|\.(?!\w)| (?:long|wide|tall|high|by|and|is|to|equals)\b)/g, "$1 meters")
+    .replace(/(\d) in(?=$|[,;:?!)]|\.(?!\w)| (?:long|wide|tall|high|by|and|is|equals)\b)/g, "$1 inches");
   /** Turn written maths into words: "7 × 8 = ?" → "7 times 8 equals what?" */
   function sayable(text) {
     return String(text || "")
       // "Each 🐶 means 2 dogs": here the picture is a word of the sentence.
       .replace(/\b(each) \p{Extended_Pictographic}/giu, "$1 picture")
       .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, " ")
-      .replace(/(\d+)\/(\d+)/g, sayFraction)
+      .replace(/([<>=]) \(is ([^)]+)\)/g, "the sign for $2")          // the answer of a sign question
+      .replace(/\{([^{}]+)\}\/\{([^{}]+)\}/g, "$1 over $2")
+      .replace(/(^|[^\d/.,])(?:(\d+)[ \u00a0])?(\d+|\?)\/(\d+|\?)(?![\d/])/g, sayFraction)
       .replace(/_{2,}/g, " blank ")
       .replace(/([=+−×÷(]\s*)\?/g, "$1 what?")
       .replace(/×/g, " times ").replace(/÷/g, " divided by ")
       .replace(/−|(\d) - (?=\d)/g, "$1 minus ")
       .replace(/\+/g, " plus ").replace(/=/g, " equals ")
-      .replace(/\$(\d+)/g, "$1 dollars").replace(/¢/g, " cents")
-      .replace(/(\d) ?cm\b/g, "$1 centimeters").replace(/(\d) ?mL\b/g, "$1 milliliters")
-      .replace(/(\d) ?kg\b/g, "$1 kilograms").replace(/(\d) ?g\b/g, "$1 grams").replace(/(\d) ?min\b/g, "$1 minutes")
-      .replace(/→|·/g, ", ").replace(/\s+/g, " ")
-      .replace(/(^|[^\d.,/])1 (dollar|cent|centimeter|milliliter|kilogram|gram|minute)s\b/g, "$11 $2").trim();
+      .replace(/</g, " is less than ").replace(/>/g, " is greater than ")
+      .replace(/\$(\d+(?:,\d{3})*)(?:\.(\d\d)(?!\d))?/g, sayMoney).replace(/¢/g, " cents")
+      .replace(/^[\s\S]+$/, sayUnits)
+      .replace(/→|·/g, ", ").replace(/•/g, "-").replace(/\s+/g, " ")   // but•ter•fly
+      .replace(/(^|[^\d.,/])1 (dollar|cent|centimeter|kilometer|meter|milliliter|liter|kilogram|gram|minute|pound|ounce|degree)s\b/g, "$11 $2")
+      .replace(/(^|[^\d.,/])1 (?:feet|inches)\b/g, (t) => t.replace("feet", "foot").replace("inches", "inch")).trim();
   }
 
   /** The words of an element as they should be heard: no pictures, "2/4" for a stacked fraction. */
@@ -565,7 +581,7 @@
     copy.querySelectorAll('[role="img"][aria-label]:not(svg)').forEach((n) => n.replaceWith(` ${n.getAttribute("aria-label")} `));
     copy.querySelectorAll('svg, [aria-hidden="true"]').forEach((n) => n.remove());
     // Blocks and line breaks are pauses, not joined words.
-    copy.querySelectorAll("br, p, div").forEach((n) => n.after(" "));
+    copy.querySelectorAll("br, p, div, li, td, th, small").forEach((n) => { n.before(" "); n.after(" "); });
     copy.querySelectorAll(".speaker-chip").forEach((n) => n.after(": "));
     return copy.textContent.trim();
   }
@@ -599,16 +615,26 @@
   /** Can this device read aloud without sending the text anywhere? */
   function canRead() { return !!synth && (!synth.getVoices().length || !!localVoice()); }
 
+  let picture = [];   // the lines of the picture that was read last
+
   const Audio = {
     canRead, sayable, speak,
 
-    /** Read the parts of the page marked data-read, in page order. */
-    readScreen() {
-      const parts = Array.from(document.querySelectorAll("#screen [data-read]"), (el) => {
-        const t = wordsOf(el);
-        return /[.!?:]$/.test(t) ? t : `${t}.`;
+    /**
+     * Read the parts of the page marked data-read, in page order. A picture that
+     * holds a text to read brings its words along: data-say, one line per sentence.
+     *   onlyNew: leave out the lines that the picture before this one had too
+     */
+    readScreen({ onlyNew = false } = {}) {
+      const lines = [], stop = (t) => (/[.!?:]["”’]?$/.test(t) ? t : `${t}.`);
+      const parts = Array.from(document.querySelectorAll("#screen [data-read], #screen [data-say]"), (el) => {
+        if (el.dataset.say == null) return stop(wordsOf(el));
+        const own = el.dataset.say.split("\n").map((t) => t.trim()).filter(Boolean);
+        lines.push(...own);
+        return own.filter((t) => !onlyNew || !picture.includes(t)).map(stop).join(" ");
       });
-      speak(parts.join(" "));
+      picture = lines;
+      speak(parts.filter(Boolean).join(" "));
     },
 
     setMusicSrc(src) { ensureMusic().src = src; },

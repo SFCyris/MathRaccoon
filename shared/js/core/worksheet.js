@@ -13,7 +13,7 @@
  * Needs the engines and the viz scripts on the page (index.html, admin.html).
  */
 (function () {
-  const Engines = window.MR.Engines, Content = window.MR.Content;
+  const Engines = window.MR.Engines, Content = window.MR.Content, { onScale } = Engines.Util;
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -39,11 +39,11 @@
   ];
   const BANK_WORDS = {
     arrange: "Use these cards:", functionTable: "Choose from:", categorize: "Write the letter of each card in its box:",
-    balance: "Choose from:", digitTiles: "Use these digits:", numberLine: "Write each one at its place on the line:",
+    balance: "Choose from:", digitTiles: "Use these digits:", numberLine: "Write each one at its place on the line:", angle: "Draw the second ray with a ruler:",
   };
-  const SCREEN_ONLY = ".dd-lp-controls, .dd-lp-count, .dd-bg-controls, .dd-bg-steppers, .dd-pt-bar, .dd-ask, .dd-ru-readout, .dd-ru-marker-end, .dd-ru-marker-start, .dd-array-key";
+  const SCREEN_ONLY = ".dd-lp-controls, .dd-lp-count, .dd-bg-controls, .dd-bg-steppers, .dd-pt-bar, .dd-ask, .dd-ru-readout, .dd-ru-marker-end, .dd-ru-marker-start, .dd-array-key, .dd-an-hand, .dd-an-fill, .dd-an-steps";
 
-  const NAMED = /^Shape [A-Z]$/;
+  const NAMED = /^(Shape )?[A-Z]$/;
 
   // letters: a sorting card's text → the letter it has on this sheet
   function boardAnswer(p, engine, letters) {
@@ -54,12 +54,13 @@
       case "digitTiles":   return (p.answer || []).join("");
       case "categorize":   return (p.buckets || []).map((b) => `${b.label}: ${(p.tokens || [])
         .filter((t) => t.bucket.split(",").map((s) => s.trim()).includes(b.id)).map((t) => letters[t.text] + (NAMED.test(t.text) ? "" : ` (${t.text})`)).join(", ")}`).join(" · ");
-      case "numberLine":   return (p.markers || []).map((m) => `${m.label} → ${m.target}`).join(" · ");
+      case "numberLine":   return (p.markers || []).map((m) => `${m.label} → ${onScale(p.scale, m.target)}`).join(" · ");
       case "linePlot": {
         const n = {};
         (p.marks || []).slice().sort((a, b) => a - b).forEach((v) => { n[v] = (n[v] || 0) + 1; });
-        return "X's above " + Object.keys(n).sort((a, b) => a - b).map((v) => `${v} (${n[v]})`).join(", ");
+        return "X's above " + Object.keys(n).sort((a, b) => a - b).map((v) => `${onScale(p.scale, Number(v))} (${n[v]})`).join(", ");
       }
+      case "angle":        return `${p.target}°`;
       case "partition":    return `Any ${p.shade} of the ${p.cuts} parts`;
       case "ruler":        return `${p.answer} ${(p.scale && p.scale.unit) || ""}`.trim();
       case "shapeCompose": return `${p.answer} tiles`;
@@ -83,7 +84,7 @@
     const words = p.kind === "arrange" && p.answer.some((a) => /[a-z]{2}/i.test(a));
     if (words) board.querySelector(".dd-slots-row").outerHTML = '<p class="ws-long"></p>';
     // "Round 47" is written down, not placed: 47 has its own spot on the line.
-    if (p.kind === "numberLine" && (p.markers || []).some((m) => String(m.label) !== String(m.target))) {
+    if (p.kind === "numberLine" && (p.markers || []).some((m) => Number(String(m.label).replace(/,/g, "")) !== Number(m.target) && !/\//.test(m.label))) {
       if (label) label.remove();
       board.querySelector(".dd-bank").outerHTML = `<p class="ws-line">${p.markers.map((m) => `${esc(m.label)} → ______`).join(" &emsp; ")}</p>`;
     } else if (label) { if (BANK_WORDS[p.kind]) label.textContent = BANK_WORDS[p.kind]; else label.remove(); }
@@ -181,6 +182,14 @@
   .ws-list .dd-categorize .dd-bank-label { margin: 6px 0 4px; }
   .ws-list .dd-categorize .dd-token { min-height: 0; padding: 5px 10px; }
   .ws-list .teach-perimeter svg { max-height: 210px; }
+  /* Pictures A, B and C stand next to each other, also in half a page. */
+  .ws-list .g4-figs:not(.is-solo) { flex-wrap: nowrap; gap: 8px; }
+  .ws-list .g4-figs:not(.is-solo) .g4-fig { flex: 1 1 0; min-width: 0; }
+  .ws-list .g4-table { zoom: 0.84; }
+  .ws-list .g4-amounts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ws-list .g4-am { min-width: 0; padding: 6px 6px 8px; font-size: 0.95rem; }
+  .ws-list .reading-passage { white-space: pre-line; }
+  .ws-list .dd-lineplot.is-frac .dd-lp-board { height: 186px; }
   .ws-list .dd-array-side { zoom: 0.72; }
   .ws-list .dd-widget { padding-top: 0; }
   .ws-tools { position: fixed; top: 14px; right: 18px; z-index: 9; display: flex; gap: 10px; }
@@ -188,11 +197,18 @@
 
   function buildHtml(game, questions) {
     const engine = Engines[game.engine], mod = Content.getModule(game.moduleId);
-    // Boards need the whole width of the paper.
-    const wide = questions.some((q) => q.interactive && q.kind !== "partition");
+    // Boards need the whole width of the paper. Shapes and protractors do not.
+    const wide = questions.some((q) => q.interactive && !["partition", "angle"].includes(q.kind));
     window.MR.Viz.onPaper = !wide;   // pictures for half the width: large numbers
     const rows = questions.map((q) => row(q, engine));
     window.MR.Viz.onPaper = false;
+    // The California books write their fractions one number above the other.
+    const stacked = (html) => {
+      if (!/^ca-/.test(game.moduleId)) return html;
+      const box = node(html);
+      window.MR.Stacked.in(box);
+      return box.innerHTML;
+    };
     const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"]'), (l) => l.href);
     return `<!doctype html>
 <html lang="en">
@@ -215,7 +231,7 @@ ${styles.map((s) => `<link rel="stylesheet" href="${esc(s)}">`).join("\n")}
       <span>Name: <i></i></span><span>Date: <i></i></span><span>Score: ______ / ${rows.length}</span>
     </div>
   </header>
-  <ol class="ws-list${wide ? " is-wide" : ""}">${rows.map((r, i) => `
+  ${stacked(`<ol class="ws-list${wide ? " is-wide" : ""}">${rows.map((r, i) => `
     <li class="ws-item${r.wide ? " is-wide" : ""}">
       <div class="ws-top"><span class="ws-num">${i + 1}.</span><div>${r.prompt}</div></div>
       ${r.picture ? `<div class="ws-picture" inert>${r.picture}</div>` : ""}
@@ -226,7 +242,7 @@ ${styles.map((s) => `<link rel="stylesheet" href="${esc(s)}">`).join("\n")}
   <section class="ws-key">
     <h2>Answer key (for grown-ups)</h2>
     <ol>${rows.map((r) => `<li>${esc(r.answer)}</li>`).join("")}</ol>
-  </section>
+  </section>`)}
 </body>
 </html>`;
   }

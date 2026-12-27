@@ -18,6 +18,7 @@
   // ---- wordBreak ----
   //   params: {
   //     parts: [{ text: "un", role: "prefix" }, { text: "happy", role: "root" }],
+  //     // a part with `mean: "far"` shows what it means instead of its role
   //     word: "unhappy",              // optional — shown above the parts
   //     gloss: "not happy"            // optional — shown below
   //   }
@@ -29,7 +30,7 @@
       if (i > 0) row.appendChild(h("span", { class: "rwb-plus" }, "+"));
       const col = h("div", { class: `rwb-part rwb-${p.role || "part"}` }, [
         h("span", { class: "rwb-part-text" }, p.text),
-        h("span", { class: "rwb-part-label" }, p.role || ""),
+        h("span", { class: "rwb-part-label" }, p.mean || p.role || ""),
       ]);
       row.appendChild(col);
     });
@@ -49,22 +50,25 @@
   //     examples: [
   //       { text: "fast as a cheetah",     note: "very fast" },
   //       { text: "quiet like a mouse",    note: "very quiet" },
-  //     ]
+  //     ],
+  //     arrow: false    // "text: note" for names and labels. Else "text → note".
   //   }
-  register("exampleList", function ({ definition = "", examples = [] }) {
-    const wrap = h("div", { class: "teach-viz reading-example-list" });
+  register("exampleList", function ({ definition = "", examples = [], label = "Examples", arrow = true }) {
+    // What the voice reads: the title line, then one line for every row.
+    const say = [definition, ...examples.map((ex) => `${ex.text}${ex.note ? `${/[.!?]['"”’]?$/.test(ex.text) ? "" : ":"} ${ex.note}` : ""}`)];
+    const wrap = h("div", { class: "teach-viz reading-example-list", "data-say": say.filter(Boolean).join("\n").replace(/<[^>]+>/g, "") });
     if (definition) {
       const def = h("div", { class: "rex-def" });
       def.innerHTML = definition;
       wrap.appendChild(def);
     }
     if (examples.length) {
-      wrap.appendChild(h("div", { class: "rex-label" }, "Examples"));
+      if (label) wrap.appendChild(h("div", { class: "rex-label" }, label));
       const list = h("ul", { class: "rex-list" });
       examples.forEach((ex) => {
         const li = h("li", { class: "rex-item" });
-        li.innerHTML = `<span class="rex-text">${ex.text}</span>${
-          ex.note ? `<span class="rex-arrow">→</span><span class="rex-note">${ex.note}</span>` : ""
+        li.innerHTML = `<span class="rex-text">${ex.text}${ex.note && !arrow ? ":" : ""}</span>${
+          ex.note ? `${arrow ? '<span class="rex-arrow">→</span>' : ""}<span class="rex-note">${ex.note}</span>` : ""
         }`;
         list.appendChild(li);
       });
@@ -92,12 +96,15 @@
     const size = list ? "is-wordlist" : lines.length > 1 ? "is-passage" : plain <= 11 ? "is-word" : plain <= 19 ? "is-phrase" : "is-line";
     const wrap = h("div", { class: `teach-viz reading-sentence ${size}` });
     if (pics.length) wrap.appendChild(window.MR.Viz.render({ type: "scene", params: { pics } }));
-    const page = h("div", { class: "rs-page" });
+    // What the voice reads: the lines without the brackets and without the names of the parts.
+    const page = h("div", { class: "rs-page", "data-say": [...lines.map((t) => t.replace(/\[([^\]|]+)(?:\|[^\]]+)?\]/g, "$1").replace(/<[^>]+>/g, "")), note].filter(Boolean).join("\n") });
     lines.forEach((line) => {
       const p = h("p", { class: "rs-line" + (/\[[^\]]*\|/.test(line) ? " has-labels" : "") });
+      // "stopped[.]" and "un[happy]" are one word: no new line in the middle of it.
       p.innerHTML = line
-        .replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (m, word, label) =>
-          `<span class="rs-mark">${word}${label ? `<small>${label}</small>` : ""}</span>`)
+        .replace(/[^\s[\]]*\[[^\]\s|]+(?:\|[^\]]+)?\][^\s[\]]*/g, (m) => (/^\[.*\]$/.test(m) ? m : `<span class="rs-keep">${m}</span>`))
+        .replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (m, word, label, at, all) =>
+          `<span class="rs-mark${all.slice(at + m.length).replace("</span>", "") ? "" : " is-last"}">${word}${label ? `<small>${label}</small>` : ""}</span>`)
         .replace(/_{2,}/g, '<span class="rs-blank" role="img" aria-label="blank">' + (blankMark || "&nbsp;") + "</span>");
       page.appendChild(p);
     });
@@ -112,6 +119,9 @@
   //   Shows WHAT is compared. How they are alike stays the child's question.
   //   Things with no emoji of their own are drawn, here and in scenes.
   const DRAWN = {
+    plate: `<svg viewBox="0 0 64 56"><ellipse cx="32" cy="30" rx="29" ry="22" fill="#5f86c9"/><ellipse cx="32" cy="27" rx="29" ry="22" fill="#fff" stroke="#5f86c9" stroke-width="3"/><ellipse cx="32" cy="27" rx="23" ry="16.5" fill="none" stroke="#5f86c9" stroke-width="2.4" stroke-dasharray="5 4"/><ellipse cx="32" cy="27" rx="16" ry="11" fill="#e9f1ff" stroke="#a9c2ea" stroke-width="1.6"/></svg>`,
+    "wooden-bridge": `<svg viewBox="0 0 64 56"><path d="M0 44Q16 39 32 44T64 44V56H0Z" fill="#5cc3f5"/><path d="M2 33Q32 13 62 33" fill="none" stroke="#6b3f16" stroke-width="11"/><path d="M2 33Q32 13 62 33" fill="none" stroke="#c98a4b" stroke-width="7" stroke-dasharray="5 1.6"/><path d="M6 31V14M19 25V8M32 23V6M45 25V8M58 31V14" stroke="#8a5423" stroke-width="3.4" stroke-linecap="round"/><path d="M4 16Q32 -3 60 16" fill="none" stroke="#a9682d" stroke-width="3.6" stroke-linecap="round"/><path d="M8 35V48M56 35V48" stroke="#6b3f16" stroke-width="5" stroke-linecap="round"/></svg>`,
+    "camp-tent": `<svg viewBox="0 0 64 56"><ellipse cx="32" cy="48" rx="31" ry="7" fill="#8fdc9a"/><path d="M34 8L60 47H22Z" fill="#ff9f5a" stroke="#a4521c" stroke-width="2.6" stroke-linejoin="round"/><path d="M34 8L42 47H6Z" fill="#ffc48a" stroke="#a4521c" stroke-width="2.6" stroke-linejoin="round"/><path d="M33 15L31 47H17Z" fill="#6b4a8f" stroke="#a4521c" stroke-width="2" stroke-linejoin="round"/></svg>`,
     ribbon: `<svg viewBox="0 0 64 56"><path d="M4 40C14 8 24 8 30 28s16 18 30-14" fill="none" stroke="#b3264f" stroke-width="13" stroke-linecap="butt"/><path d="M4 40C14 8 24 8 30 28s16 18 30-14" fill="none" stroke="#ff7a93" stroke-width="8"/><path d="M8 32C15 13 22 13 27 28" fill="none" stroke="#ffd0da" stroke-width="2.5" stroke-linecap="round"/></svg>`,
     silk: `<svg viewBox="0 0 64 56"><path d="M5 12c10-6 18 5 28 0s18-5 26 1c-4 10 2 18-1 30-9 6-17-4-26 1s-18 5-27-2c4-11-3-19 0-30Z" fill="#b79bff" stroke="#6a4bc0" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 13c3 10-3 18 1 29M33 13c4 11-3 18 0 30M47 11c3 10-2 19 1 30" fill="none" stroke="#8d6fe0" stroke-width="3" stroke-linecap="round"/><path d="M24 14c3 9-2 16 1 26M40 13c3 9-2 17 0 28" fill="none" stroke="#e6dcff" stroke-width="3.5" stroke-linecap="round"/></svg>`,
     room: `<svg viewBox="0 0 64 56"><path d="M4 4H60V52H4Z" fill="#ffe9c9" stroke="#8a6a3c" stroke-width="3" stroke-linejoin="round"/><path d="M4 52L16 38H48L60 52Z" fill="#d9a066" stroke="#8a6a3c" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 38V4M48 38V4" stroke="#e3c08c" stroke-width="2"/><rect x="23" y="11" width="18" height="14" rx="2" fill="#a9e2fd" stroke="#8a6a3c" stroke-width="2.5"/><path d="M32 11v14" stroke="#8a6a3c" stroke-width="2"/><rect x="22" y="33" width="20" height="9" rx="3" fill="#a78bfa" stroke="#5b3fa8" stroke-width="2"/><path d="M25 42v4M39 42v4" stroke="#5b3fa8" stroke-width="3" stroke-linecap="round"/></svg>`,
@@ -124,18 +134,18 @@
   };
   const picture = (name, cls = "") => DRAWN[name] || window.MR.Art.glyph(name, cls, "reading");
   window.MR.Viz.picture = picture;   // the boards use the same pictures
-  register("likePair", function ({ a = {}, b = {} }) {
+  register("likePair", function ({ a = {}, b = {}, metaphor = false }) {
     const wrap = h("div", { class: "teach-viz reading-likepair" });
     const card = (o) => `<div class="rlp-card"><span class="rlp-icon" aria-hidden="true">${picture(o.icon)}</span><b>${o.text}</b></div>`;
-    wrap.innerHTML = `${card(a)}<span class="rlp-like">${a.many ? "are" : "is"} like</span>${card(b)}`;
+    wrap.innerHTML = `${card(a)}<span class="rlp-like">${a.many ? "are" : "is"}${metaphor ? "" : " like"}</span>${card(b)}`;
     return wrap;
   });
 
   // ---- wordPair ----
-  //   params: { word: "happy", rel: "same" | "opposite" }
-  register("wordPair", function ({ word = "", rel = "same" }) {
+  //   params: { word: "happy", rel: "same" | "opposite", says?: "almost the same" }
+  register("wordPair", function ({ word = "", rel = "same", says = "" }) {
     const wrap = h("div", { class: `teach-viz reading-wordpair is-${rel}` });
-    wrap.innerHTML = `<b class="rwp-word">${word}</b><span class="rwp-rel"><i aria-hidden="true">${rel === "same" ? "≈" : "⇄"}</i>${rel === "same" ? "same meaning" : "opposite"}</span><b class="rwp-word is-unknown">?</b>`;
+    wrap.innerHTML = `<b class="rwp-word">${word}</b><span class="rwp-rel"><i aria-hidden="true">${rel === "same" ? "≈" : "⇄"}</i>${says || (rel === "same" ? "same meaning" : "opposite")}</span><b class="rwp-word is-unknown">?</b>`;
     return wrap;
   });
 
@@ -159,12 +169,12 @@
   });
 
   // ---- saying ----
-  //   params: { pics: ["🍰"] } — the words of an idiom taken literally. Marked as
+  //   params: { pics: ["🍰"], means: "easy" } — the words of an idiom taken literally. Marked as
   //   "the words say", so nobody takes the picture for the meaning.
-  register("saying", function ({ pics = [] }) {
+  register("saying", function ({ pics = [], means = "" }) {
     const wrap = h("div", { class: "teach-viz reading-wordpair is-saying" });
-    wrap.innerHTML = `<div class="rlp-card"><span class="rlp-icon" aria-hidden="true">${pics.map((p) => picture(p)).join("")}</span><b>The words say</b></div>
-      <span class="rlp-like">but it means</span><b class="rwp-word is-unknown">?</b>`;
+    wrap.innerHTML = `<div class="rlp-card"><span class="rlp-icon" aria-hidden="true">${pics.map((p) => picture(p)).join("")}</span><b>The words say this</b></div>
+      <span class="rlp-like">but it means</span><b class="rwp-word${means ? "" : " is-unknown"}">${means || "?"}</b>`;
     return wrap;
   });
 
