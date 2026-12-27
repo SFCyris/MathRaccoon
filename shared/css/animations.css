@@ -1,7 +1,7 @@
 /*!
  * animations.css — Teaching-Corner motion design.
  *
- * Design principles (cross-referenced in SPEC.md §8.2):
+ * Design principles:
  *   • Concrete-Pictorial-Abstract — animation is the bridge between
  *     physical manipulation and symbolic notation.
  *   • Cognitive Load Theory — only animate pedagogically meaningful
@@ -33,265 +33,64 @@
 }
 
 /* ==================================================================
- * Number line — raccoon hops along left to right.
- *
- * Hop arcs already use `stroke-dasharray="4 4"` for their dashed look,
- * so we can't use dasharray to "draw" them. Instead, each arc fades and
- * scales in with a stagger, then its arrowhead pops on landing. The
- * staggered timing matches the math: hop 1 first, then hop 2, then 3...
- * — so the kid sees each step happen in order.
+ * Parts of a picture. Each renderer sets `animation-delay` inline, in the
+ * order the maths happens: hop by hop, row by row, hundreds before tens.
+ * Everything uses `backwards`, so the resting state is the finished
+ * picture and turning animation off can never hide or misplace a part.
  * ================================================================== */
-.teach-numline path {
+.tv-pop, .ag-tile, .lp-mark, .tv-marker,
+.tv-item, .teach-coin, .scp-cell, .teach-tally-bundle {
   transform-box: fill-box;
   transform-origin: center;
-  animation: tv-arc-fade 500ms ease-out backwards;
+  animation: tv-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
-.teach-numline path:nth-of-type(1) { animation-delay: 350ms; }
-.teach-numline path:nth-of-type(2) { animation-delay: 600ms; }
-.teach-numline path:nth-of-type(3) { animation-delay: 850ms; }
-.teach-numline path:nth-of-type(4) { animation-delay: 1100ms; }
-.teach-numline path:nth-of-type(5) { animation-delay: 1350ms; }
-.teach-numline path:nth-of-type(6) { animation-delay: 1600ms; }
-.teach-numline path:nth-of-type(7) { animation-delay: 1850ms; }
-.teach-numline path:nth-of-type(8) { animation-delay: 2100ms; }
-
-.teach-numline polygon {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-arrow-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
-.teach-numline polygon:nth-of-type(1) { animation-delay:  600ms; }
-.teach-numline polygon:nth-of-type(2) { animation-delay:  850ms; }
-.teach-numline polygon:nth-of-type(3) { animation-delay: 1100ms; }
-.teach-numline polygon:nth-of-type(4) { animation-delay: 1350ms; }
-.teach-numline polygon:nth-of-type(5) { animation-delay: 1600ms; }
-.teach-numline polygon:nth-of-type(6) { animation-delay: 1850ms; }
-.teach-numline polygon:nth-of-type(7) { animation-delay: 2100ms; }
-.teach-numline polygon:nth-of-type(8) { animation-delay: 2350ms; }
-
-/* The raccoon marker (a <g> with circle + emoji) — pops on landing,
- * a beat after the last arc has appeared. */
-.teach-numline svg > g circle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-marker-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms backwards;
-}
-/* The raccoon emoji <text> uses an SVG `transform="scale(-1 1)"` attribute
- * to face right. Animating the CSS `transform` here would override that
- * attribute and flash the un-flipped raccoon during the entrance. So we
- * fade in opacity only; the SVG flip stays in effect throughout. */
-.teach-numline svg > g text {
-  animation: tv-fade-in 400ms ease-out 350ms backwards;
-}
-
-@keyframes tv-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes tv-arc-fade {
-  from { opacity: 0; transform: scale(0.85); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes tv-arrow-pop {
-  from { opacity: 0; transform: scale(0.4); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes tv-marker-pop {
-  0%   { opacity: 0; transform: scale(0.4); }
-  55%  { opacity: 1; transform: scale(1.18); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-/* ==================================================================
- * Fraction bar — shaded cells fill in left-to-right.
- *
- * The renderer alternates between coloured rects (filled) and white
- * rects (empty). Both animate, so the bar reads as "drawing itself in"
- * as a unit. nth-of-type stagger gives the left-to-right reading order.
- * ================================================================== */
-.teach-fraction rect {
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: tv-cell-fill 360ms ease-out backwards;
-}
-.teach-fraction rect:nth-of-type(1)  { animation-delay: 220ms; }
-.teach-fraction rect:nth-of-type(2)  { animation-delay: 300ms; }
-.teach-fraction rect:nth-of-type(3)  { animation-delay: 380ms; }
-.teach-fraction rect:nth-of-type(4)  { animation-delay: 460ms; }
-.teach-fraction rect:nth-of-type(5)  { animation-delay: 540ms; }
-.teach-fraction rect:nth-of-type(6)  { animation-delay: 620ms; }
-.teach-fraction rect:nth-of-type(7)  { animation-delay: 700ms; }
-.teach-fraction rect:nth-of-type(8)  { animation-delay: 780ms; }
-.teach-fraction rect:nth-of-type(9)  { animation-delay: 860ms; }
-.teach-fraction rect:nth-of-type(10) { animation-delay: 940ms; }
-.teach-fraction rect:nth-of-type(11) { animation-delay: 1020ms; }
-.teach-fraction rect:nth-of-type(12) { animation-delay: 1100ms; }
-
-@keyframes tv-cell-fill {
-  from { opacity: 0; transform: scaleX(0.55); }
-  to   { opacity: 1; transform: none; }
-}
-
-/* ==================================================================
- * Array — dots pop in row-major. Inline animation-delay set per dot
- * by the renderer (`style="animation-delay: <i*40>ms"`), so this
- * scales to any rows × cols.
- * ================================================================== */
-.teach-array circle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
-
-/* ==================================================================
- * Equal groups — items appear left-to-right within each group, then
- * group-by-group. Inline animation-delay set per item by renderer.
- * ================================================================== */
-.teach-equalgroups .teach-eg-item {
-  display: inline-block;
-  animation: tv-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
-
-/* ==================================================================
- * Place value — flats / rods / cubes drop in from above, in the order
- * a child reads the number aloud (hundreds first, then tens, ones).
- * ================================================================== */
-.teach-pv g {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-block-drop 380ms cubic-bezier(0.34, 1.36, 0.64, 1) backwards;
-}
-.teach-pv g:nth-of-type(1)  { animation-delay: 260ms; }
-.teach-pv g:nth-of-type(2)  { animation-delay: 340ms; }
-.teach-pv g:nth-of-type(3)  { animation-delay: 420ms; }
-.teach-pv g:nth-of-type(4)  { animation-delay: 500ms; }
-.teach-pv g:nth-of-type(5)  { animation-delay: 580ms; }
-.teach-pv g:nth-of-type(6)  { animation-delay: 660ms; }
-.teach-pv g:nth-of-type(7)  { animation-delay: 740ms; }
-.teach-pv g:nth-of-type(8)  { animation-delay: 820ms; }
-.teach-pv g:nth-of-type(9)  { animation-delay: 900ms; }
-.teach-pv g:nth-of-type(10) { animation-delay: 980ms; }
-.teach-pv g:nth-of-type(11) { animation-delay: 1060ms; }
-.teach-pv g:nth-of-type(12) { animation-delay: 1140ms; }
-
-@keyframes tv-block-drop {
-  from { opacity: 0; transform: translateY(-14px); }
-  to   { opacity: 1; transform: none; }
-}
-
-/* ==================================================================
- * Generic per-element pop-in (used by several viz types).
- * ================================================================== */
 @keyframes tv-pop {
   from { opacity: 0; transform: scale(0.3); }
   to   { opacity: 1; transform: none; }
 }
 
-/* Beads, tally bundles, ten-frame cells — gentle pop-in. */
-.teach-beads span,
-.teach-tally .teach-tally-bundle,
-.teach-tenframe rect,
-.teach-tenframes-pair rect {
-  display: inline-block;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+/* Place value: blocks drop in, in the order a child reads the number. */
+.tv-drop { transform-box: fill-box; animation: tv-block-drop 380ms cubic-bezier(0.34, 1.36, 0.64, 1) backwards; }
+@keyframes tv-block-drop {
+  from { opacity: 0; transform: translateY(-26px); }
+  to   { opacity: 1; transform: none; }
 }
 
-/* Bar chart — bars rise from baseline. */
-.teach-barchart rect[height] {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  animation: tv-bar-rise 600ms cubic-bezier(0.34, 1.36, 0.64, 1) 200ms backwards;
-}
+/* Bars rise from the axis. */
+.tv-rise { transform-box: fill-box; transform-origin: bottom; animation: tv-bar-rise 600ms cubic-bezier(0.3, 1.2, 0.6, 1) backwards; }
 @keyframes tv-bar-rise {
   from { transform: scaleY(0); }
   to   { transform: scaleY(1); }
 }
 
-/* Pictograph — icons appear in sequence (renderer adds inline delay). */
-.teach-pictograph .teach-pg-icon {
-  display: inline-block;
-  animation: tv-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
-
-/* Clock — hands SWEEP from 12 o'clock to their target angle. Each hand's
- * --hand-deg custom property is set inline by the renderer; the keyframe
- * rotates from 0deg to that target. Hour hand moves slightly slower than
- * minute hand, mirroring a real clock. Pedagogically: the kid watches time
- * "tick into place," reinforcing the directional model of a clock.
- *
- * Each hand has its OWN keyframe so they can have different durations
- * without sharing animation-name (sharing causes the same end-state across
- * hands, breaking the sweep). */
-/* Selector covers BOTH single clock viz (.teach-clock wrapper) and
- * elapsed-time clockPair viz (.teach-clock-pair wrapper). Originally only
- * `.teach-clock` was targeted — so every clockPair clock visually rendered
- * stuck at 12:00 because no animation rule matched its hand groups and
- * the SVG hands have no inline rotation transform.
- *
- * `both` fill-mode keeps the FROM state during the delay AND keeps the TO
- * state (the actual target rotation) after the sweep finishes. Without
- * `forwards`/`both`, the hand snaps back to 0deg after the animation —
- * the clock would always SHOW 12:00 even though the aria-label and SVG
- * data say otherwise.
- */
-.clock-hour-hand {
-  animation: tv-hour-sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) 200ms both;
-}
-.clock-min-hand {
-  animation: tv-min-sweep 700ms cubic-bezier(0.4, 0, 0.2, 1) 500ms both;
-}
-@keyframes tv-hour-sweep {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(var(--hand-deg, 0deg)); }
-}
-@keyframes tv-min-sweep {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(var(--hand-deg, 0deg)); }
-}
-
-/* Number line — each hop arc fades in with a gentle grow (delay inline). */
-.teach-numline .nl-hop {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-hop-appear 360ms cubic-bezier(0.34, 1.36, 0.64, 1) backwards;
-}
+/* Number line: each hop lands before the next one starts. */
+.nl-hop { transform-box: fill-box; transform-origin: center bottom; animation: tv-hop-appear 360ms cubic-bezier(0.34, 1.36, 0.64, 1) backwards; }
 @keyframes tv-hop-appear {
-  from { opacity: 0; transform: scale(0.6) translateY(6px); }
+  from { opacity: 0; transform: scale(0.6); }
   to   { opacity: 1; transform: none; }
 }
 
-/* Fraction bar — shaded segments fill left-to-right with a sweep, so the
- * student sees "we shade 3 of 5 pieces" as an action. Empty segments
- * appear instantly (they're the scaffold). */
-.teach-fraction .fb-shade {
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: tv-fb-fill 380ms ease-out backwards;
-}
+/* Fraction and bar models: parts slide in left to right. */
+.fb-shade { transform-box: fill-box; transform-origin: left center; animation: tv-fb-fill 380ms ease-out backwards; }
 @keyframes tv-fb-fill {
   from { transform: scaleX(0); opacity: 0; }
   to   { transform: scaleX(1); opacity: 1; }
 }
 
-/* Line plot — each X mark pops in one at a time (delay inline per mark).
- * Pedagogically: each data point being added to the plot. */
-.teach-lineplot .lp-mark {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
+/* A picture kept from the step before is shown at rest. */
+.lesson-stage.is-held .teach-viz, .lesson-stage.is-held .teach-viz * { animation: none !important; }
+.teach-watch-eq.is-new { animation: tv-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1) 150ms backwards; }
 
-/* Area grid — only FILLED tiles animate; unfilled ones appear instantly so
- * the boundary is established first. Filled tiles pop in left-to-right,
- * top-to-bottom (row-major) — same scan order a child counts in. */
-.teach-areagrid .ag-tile {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tv-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
+/* Clock hands sweep from 12 to the time. The resting angle is an inline
+ * transform on the hand itself; this only plays on top of it. */
+.clock-hour-hand { animation: tv-hand-sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) 200ms backwards; }
+.clock-min-hand  { animation: tv-hand-sweep 700ms cubic-bezier(0.4, 0, 0.2, 1) 500ms backwards; }
+@keyframes tv-hand-sweep { from { transform: rotate(0deg); } }
+
+/* Balance scale: starts level, then the heavy side sinks. */
+.bal-beam { animation: tv-hand-sweep 900ms cubic-bezier(0.34, 1.4, 0.64, 1) 350ms backwards; }
+.bal-side { animation: tv-level 900ms cubic-bezier(0.34, 1.4, 0.64, 1) 350ms backwards; }
+@keyframes tv-level { from { transform: none; } }
 
 /* ==================================================================
  * Universal accessibility short-circuit.
@@ -304,6 +103,7 @@
  * styles that the renderer may have added per-element.
  * ================================================================== */
 @media (prefers-reduced-motion: reduce) {
+  .teach-watch-eq,
   .teach-viz,
   .teach-viz * {
     animation: none !important;
@@ -311,6 +111,7 @@
   }
 }
 
+body.calm-mode .teach-watch-eq,
 body.calm-mode .teach-viz,
 body.calm-mode .teach-viz * {
   animation: none !important;

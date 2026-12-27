@@ -1,6 +1,6 @@
 # Notice
 
-**Last updated: 2026-04-18**
+**Last updated: 2026-12-24**
 
 **Project:** Math Raccoon Arcade
 **Source:** https://github.com/SFCyris/MathRaccoon
@@ -44,7 +44,7 @@ use a different name and different character likenesses for any public-facing bu
 
 © 2026 S. F. Cyris.
 
-The SVG character artwork, character designs, dialogue, narrative text, animations,
+The character artwork (rendered pictures and SVG), character designs, dialogue, narrative text, animations,
 and visual style contained in this repository are original works of authorship. The
 characters listed above, and the story world "Ava's Hidden Valley", are original
 creations of the author.

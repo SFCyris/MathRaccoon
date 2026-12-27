@@ -26,10 +26,10 @@
     engine: "mixed",
     engineConfig: {
       problemsPerRound: 8,
-      engines: ["wordProblem"],
-      engineConfigs: {
-        wordProblem: { topics: ["time", "capacity"] },
-      },
+      sources: [
+        { engine: "wordProblem", topics: ["time"], learnOp: "mea-op-elapsed-time" },
+        { engine: "wordProblem", topics: ["capacity"], learnOp: "mea-op-capacity" },
+      ],
     },
     rewards: { critterOnPass: null, journalEntry: "mea-ch-05" },
   });

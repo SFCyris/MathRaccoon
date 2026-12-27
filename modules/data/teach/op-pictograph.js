@@ -13,13 +13,13 @@
     id: "dat-op-pictograph",
     moduleId: "data",
     label: "Pictographs",
-    emoji: "🖼️",
+    emoji: "pictograph",
     tagline: "Pictures that count.",
     accent: "#ff7a93",
     strategies: [
       {
         id: "read-one-to-one",
-        title: "When Each Icon = 1",
+        title: "When Each Icon Means 1",
         subtitle: "Just count the pictures.",
         emoji: "1️⃣",
         idea: {
@@ -35,7 +35,7 @@
           caption: "Each apple icon means one real apple.",
         },
         watchMe: [
-          { text: "Here's a chart of acorns raccoon collected. Each 🌰 = 1 acorn.",
+          { text: "Here's a chart of acorns raccoon collected. Each 🌰 means 1 acorn.",
             viz: { type: "pictograph", params: {
               rows: [
                 { label: "Mon", count: 4, icon: "🌰" },
@@ -44,10 +44,13 @@
               ],
             } } },
           { text: "On Monday: count the icons. 4 acorns.",
+            viz: { type: "pictograph", params: { highlight: "Mon", rows: [{ label: "Mon", count: 4, icon: "🌰" }, { label: "Tue", count: 2, icon: "🌰" }, { label: "Wed", count: 6, icon: "🌰" }] } },
             equation: "Monday: 4 acorns" },
           { text: "Wednesday had the most: 6 acorns.",
+            viz: { type: "pictograph", params: { highlight: "Wed", rows: [{ label: "Mon", count: 4, icon: "🌰" }, { label: "Tue", count: 2, icon: "🌰" }, { label: "Wed", count: 6, icon: "🌰" }] } },
             equation: "Wednesday: 6 acorns" },
           { text: "Total across all three days: 4 + 2 + 6 = 12 acorns.",
+            viz: { type: "pictograph", params: { rows: [{ label: "Mon", count: 4, icon: "🌰" }, { label: "Tue", count: 2, icon: "🌰" }, { label: "Wed", count: 6, icon: "🌰" }] } },
             equation: "4 + 2 + 6 = 12" },
         ],
         practice: [
@@ -62,6 +65,8 @@
             } },
             options: [3, 5, 10],
             answer: 5,
+            hint: "Find Thursday. Count the butterflies in that row.",
+            why: "There are 5 butterflies next to Thursday.",
           },
           {
             prompt: "Which day had the fewest fish?",
@@ -74,16 +79,18 @@
             } },
             options: ["Mon", "Tue", "Wed"],
             answer: "Tue",
+            hint: "Look for the shortest row.",
+            why: "Tuesday has the shortest row.",
           },
         ],
       },
       {
         id: "read-the-key",
         title: "Always Check the Key",
-        subtitle: "Sometimes one icon = more than one.",
+        subtitle: "Sometimes one icon means more than one.",
         emoji: "🔑",
         idea: {
-          hook: "Big pictographs get CROWDED if each icon is only worth 1. So sometimes the key says '🐝 means 5 bees' — meaning each bee icon stands for five real bees. You MUST read the key before counting, or your answer will be totally wrong.",
+          hook: "One picture can stand for more than one thing. Here the key says: each 🐝 means 5 bees. First read the key. Then count.",
           viz: { type: "pictograph", params: {
             rows: [
               { label: "Hive 1", count: 3, icon: "🐝" },
@@ -93,10 +100,10 @@
             scale: 5,
             label: "How many bees in each hive?",
           } },
-          caption: "Three 🐝 icons × 5 bees each = 15 bees. Not 3!",
+          caption: "Hive 1 has three 🐝 icons. Each one means 5 bees. 3 × 5 = 15 bees, not 3!",
         },
         watchMe: [
-          { text: "A pictograph shows stars collected. Each ⭐ = 2 stars.",
+          { text: "A pictograph shows stars collected. Each ⭐ means 2 stars.",
             viz: { type: "pictograph", params: {
               rows: [
                 { label: "Owl", count: 4, icon: "⭐" },
@@ -105,21 +112,24 @@
               icon: "⭐", scale: 2,
             } } },
           { text: "Owl's row has 4 icons. Each is worth 2. So 4 × 2 = 8 stars.",
+            viz: { type: "pictograph", params: { highlight: "Owl", icon: "⭐", scale: 2, rows: [{ label: "Owl", count: 4, icon: "⭐" }, { label: "Fox", count: 3, icon: "⭐" }] } },
             equation: "4 × 2 = 8" },
           { text: "Fox's row: 3 × 2 = 6 stars.",
+            viz: { type: "pictograph", params: { highlight: "Fox", icon: "⭐", scale: 2, rows: [{ label: "Owl", count: 4, icon: "⭐" }, { label: "Fox", count: 3, icon: "⭐" }] } },
             equation: "3 × 2 = 6" },
-          { text: "Moral: the NUMBER OF ICONS is not the answer. Icons × scale = the answer." },
+          { text: "Remember: do not just count the icons. Multiply the icons by the number in the key." },
         ],
         practice: [
           {
-            prompt: "Each 🐟: 10 fish. A row has 4 fish icons. How many real fish?",
+            prompt: "Each 🐟 means 10 fish. A row has 4 fish icons. How many real fish?",
             viz: { type: "pictograph", params: {
               rows: [{ label: "Lake", count: 4, icon: "🐟" }],
               icon: "🐟", scale: 10,
             } },
             options: [4, 14, 40],
             answer: 40,
-            hint: "4 × 10 = 40.",
+            hint: "One picture is 10 fish. Count by 10, four times.",
+            why: "10, 20, 30, 40. 4 × 10 = 40.",
           },
           {
             prompt: "Each 🌸 means 3 flowers. A row has 5 flower icons. How many real flowers?",
@@ -136,14 +146,15 @@
         subtitle: "Which row has MORE?",
         emoji: "↕️",
         idea: {
-          hook: "When the icons all count the same, you can compare rows just by looking at which one is LONGER. But if icons have different values (read the key!), you need to multiply before comparing.",
+          hook: "Read the key first. Here each picture means 1. So the longer row has more.",
           viz: { type: "pictograph", params: {
             rows: [
               { label: "Bees", count: 3, icon: "🐝" },
               { label: "Ants", count: 7, icon: "🐜" },
             ],
-            label: "Same scale → longer row = more",
+            key: "Key: each picture means 1",
           } },
+          caption: "7 ants is more than 3 bees.",
         },
         watchMe: [
           { text: "Two rows, same icon (1 each).",
@@ -154,9 +165,10 @@
               ],
             } } },
           { text: "Team B has more icons in the row. 9 > 6.",
-            equation: "B > A: 9 > 6" },
+            viz: { type: "pictograph", params: { highlight: "Team B", rows: [{ label: "Team A", count: 6, icon: "🎯" }, { label: "Team B", count: 9, icon: "🎯" }] } },
+            equation: "9 > 6" },
           { text: "Difference: 9 − 6 = 3. Team B has 3 more points than A.",
-            equation: "Difference: 3" },
+            equation: "9 − 6 = 3" },
         ],
         practice: [
           {
@@ -169,10 +181,11 @@
             } },
             options: [3, 4, 11],
             answer: 3,
-            hint: "Subtract: 7 − 4 = 3.",
+            hint: "Find both rows. How many more pictures does Tuesday have?",
+            why: "7 − 4 = 3.",
           },
           {
-            prompt: "Each 🍓: 5 berries. Row 1 has 2 icons. Row 2 has 4 icons. How many more berries in row 2?",
+            prompt: "Each 🍓 means 5 berries. Row 1 has 2 icons. Row 2 has 4 icons. How many more berries in row 2?",
             viz: { type: "pictograph", params: {
               rows: [
                 { label: "Row 1", count: 2, icon: "🍓" },

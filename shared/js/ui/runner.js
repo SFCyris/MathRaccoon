@@ -12,6 +12,7 @@
  *   - engine.renderVisual(problem)
  *   - engine.formatOption(opt, problem?) → HTML string (optional)
  *   - engine.optionsEqual(a, b, problem?) → boolean (optional)
+ *   - engine.unfinished(problem) → what is still to do, or "" (optional)
  */
 (function () {
   const { h } = window.MR.Viz;
@@ -27,17 +28,24 @@
     screen.innerHTML = "";
     screen.appendChild(node);
   }
+  // The result takes the place of the button that was pressed last, so the
+  // keyboard and the screen reader go on from its heading.
+  function mountResult(node) {
+    mountTo(node);
+    const title = node.querySelector("h2");
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    window.MR.Rewards.showWaiting();
+  }
 
   const PRAISES = [
     "Yes! You got it! 🎉", "Beautiful work! 💜", "Woohoo! That's right!",
-    "Superstar! ⭐", "You're on fire! 🔥", "Amazing, {NAME}!", "High-five! 🙌",
+    "Superstar! ⭐", "You are doing great! 🌟", "Amazing, {NAME}!", "Well done! 🙌",
   ];
   function playerName() {
     const s = (S && S.getSettings && S.getSettings()) || {};
     return (s.playerName || "friend").trim() || "friend";
-  }
-  function subName(text) {
-    return String(text || "").replace(/\{NAME\}/g, playerName());
   }
   // HTML-safe variant: escapes the player name when interpolating into a
   // string that will be assigned via innerHTML. The template itself is
@@ -54,9 +62,27 @@
   function subNameHtml(template) {
     return String(template || "").replace(/\{NAME\}/g, escapeHtml(playerName()));
   }
-  function pickPraise() {
-    return subName(PRAISES[Math.floor(Math.random() * PRAISES.length)]);
+  function pickPraise() { return PRAISES[Math.floor(Math.random() * PRAISES.length)]; }
+
+  // "Learn more" leaves a round half-way. The round waits here, and is put back
+  // as it was when the child returns to it from the lesson.
+  let kept = null;
+  function keptRound() { return kept ? { hash: kept.hash, title: kept.title } : null; }
+  function resumeKept() {
+    if (!kept || kept.hash !== location.hash) return false;
+    const round = kept;
+    kept = null;
+    round.resume();
+    return true;
   }
+  window.addEventListener("hashchange", () => {
+    if (kept && location.hash !== kept.hash && R.parse().view !== "teach") kept = null;
+  });
+
+  // What makes two generated questions the same to a child. Stories count as
+  // the same when only their numbers differ.
+  const questionKey = (p) => JSON.stringify([p._engineKey, p.prompt, p.story, p.passage, p.op, p.a, p.b, p.mode, p.n, p.placeIdx, p.f, p.other]);
+  const storyKey = (p) => p.story ? p.story.replace(/\d+/g, "#") : questionKey(p);
 
   function formatEquation(engine, p) {
     const op = (p && p.op) || engine.op;
@@ -64,14 +90,14 @@
       return `
         <div class="problem-equation">
           <span class="num">${p.a}</span>
-          <span class="op">${op}</span>
+          <span class="op">${op === "-" ? "−" : op}</span>
           <span class="num">${p.b}</span>
           <span class="eq">=</span>
           <span class="blank">?</span>
         </div>`;
     }
     if (engine.renderPrompt) {
-      return `<div class="problem-equation">${engine.renderPrompt(p)}</div>`;
+      return `<div class="problem-equation is-text">${engine.renderPrompt(p)}</div>`;
     }
     return `<div class="problem-equation"><span class="blank">?</span></div>`;
   }
@@ -81,11 +107,33 @@
     return String(answer);
   }
 
+  // The answer as the end of a sentence. The small coin, bill and dot helpers
+  // belong on the buttons: in a sentence they run into the number.
+  const BUTTON_ONLY = ".ans-chips-coins, .ans-chips-bills, .ans-chips-dots";
+  function answerSentence(engine, p) {
+    const el = document.createElement("div");
+    el.innerHTML = formatAnswerText(engine, p.answer, p);
+    // "." or "×" is drawn large on its button. In a sentence: "the period ( . )".
+    const said = window.MR.AnswerChips.say(p.answer);
+    if (said !== String(p.answer)) el.textContent = said;
+    el.querySelectorAll(BUTTON_ONLY).forEach((chip) => chip.replaceWith(""));
+    if (!/[.!?]\s*$/.test(el.textContent)) (el.querySelector(".ans-text") || el).append(".");
+    keepUnits(el);
+    return el.innerHTML;
+  }
+
+  // "21 cm" is one thing: no line break between the number and its unit.
+  function keepUnits(el) {
+    const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) words.currentNode.data = words.currentNode.data.replace(/(\d) (?=(?:[ap]\.m\.|(?:cm|m|km|mL|L|g|kg|min|in|ft|hours?|minutes?)\b))/g, "$1\u00a0");
+  }
+
   // Map a (module, engine, config, problem) to the best-matching Teaching
   // Corner op id. Chapters/arcades can opt in explicitly via `learnOp`; when
   // they don't, we try to infer from engine + op / modes / topics. Returns
   // `null` if no confident match (in which case the "Learn more" button hides).
   function resolveTeachOp(moduleId, engineKey, engineConfig, problem, explicit) {
+    if (problem && problem._learnOp) return problem._learnOp;   // a question's own lesson
     if (explicit) return explicit;
     const cfg = engineConfig || {};
     const op  = (problem && problem.op) || cfg.op;
@@ -142,7 +190,15 @@
     return null;
   }
 
-  function runRound({ id, moduleId, kind, title, emoji, engineKey, engineConfig, learnOp, total, onPass, onFail, onFinish }) {
+  function titleArt(emoji, moduleId) {
+    const el = h("span", { class: "g-art", "aria-hidden": "true" });
+    el.innerHTML = window.MR.Art.glyph(emoji, "", moduleId);
+    return el;
+  }
+
+  function runRound(round) {
+    const { id, moduleId, kind, title, emoji, engineKey, engineConfig, learnOp, onPass, onFail, onFinish } = round;
+    let total = round.total;
     const engine = Engines[engineKey];
     if (!engine || !engine.generate) {
       mountTo(h("div", { class: "card" }, [
@@ -158,39 +214,45 @@
       try { planned = engine.planRound(engineConfig || {}, total); } catch (e) { planned = null; }
       if (planned && planned.length) total = planned.length;
     }
+    const roundTotal = total;   // `total` becomes the shorter "try again" list later
 
     const state = {
       qIndex: 0, correct: 0, score: 0, streak: 0,
       paused: false, answered: false, current: null,
+      moveOn: false,   // the answer was right and the next question is due
+      asked: new Set(),
       // Track wrong-answered problems for optional end-of-round revisit.
-      misses: [], seenProblems: [],
+      misses: [],
       revisiting: false, revisitQueue: [], revisitIdx: 0,
     };
 
     // Build persistent shell (header stays mounted across questions)
-    const titleEl = h("h2", { class: "g-title" }, [
-      h("span", {}, `${emoji || "🎮"} `),
+    const titleEl = h("h1", { class: "g-title" }, [
+      titleArt(emoji || "🎮", moduleId),
       title || "Practice",
     ]);
     const progFill  = h("div", { class: "fill" });
-    const progLabel = h("div", { class: "label" }, `Q 0 / ${total}`);
-    const progBar   = h("div", { class: "progress-bar" }, [progFill, progLabel]);
+    const progLabel = h("div", { class: "label" });
+    const progBar   = h("div", { class: "progress-bar", role: "progressbar", "aria-valuemin": "0" }, [progFill, progLabel]);
     const scoreNum  = h("strong", {}, "0");
     const scoreEl   = h("span", { class: "score-chip" }, [h("span", {}, "⭐ "), scoreNum]);
 
-    const pauseBtn   = h("button", { class: "g-icon-btn" }, "⏸ Pause");
-    const restartBtn = h("button", { class: "g-icon-btn" }, "🔄 Restart");
-    const homeBtn    = h("button", { class: "g-icon-btn danger" }, "⏹ Home");
+    const btnFace = (icon, word) => [h("span", { "aria-hidden": "true" }, icon), h("span", { class: "g-word" }, word)];
+    const pauseBtn   = h("button", { class: "g-icon-btn", title: "Pause", "aria-label": "Pause" }, btnFace("⏸", "Pause"));
+    const restartBtn = h("button", { class: "g-icon-btn", title: "Start again", "aria-label": "Start again" }, btnFace("🔄", "Restart"));
+    const homeBtn    = h("button", { class: "g-icon-btn danger", title: "Back to the book", "aria-label": "Back to the book" }, btnFace("⏹", "Home"));
 
-    pauseBtn.onclick = () => {
-      state.paused = !state.paused;
-      pauseBtn.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+    const setPaused = (on) => {
+      state.paused = on;
+      shell.classList.toggle("is-paused", on);
+      cover.hidden = !on;
+      body.inert = on;
+      if (on) { window.MR.Audio.stopLine(); cover.querySelector("button").focus({ preventScroll: true }); }
+      else { pauseBtn.focus({ preventScroll: true }); if (state.moveOn) advance(); }
     };
-    restartBtn.onclick = () => {
-      state.qIndex = 0; state.correct = 0; state.score = 0; state.streak = 0;
-      scoreNum.textContent = "0";
-      step();
-    };
+    pauseBtn.onclick = () => setPaused(!state.paused);
+    // A new round from the first question: score, misses and questions start over.
+    restartBtn.onclick = () => runRound(round);
     homeBtn.onclick = () => R.go(R.moduleHash(moduleId));
 
     const header = h("div", { class: "game-header" }, [
@@ -199,14 +261,62 @@
     ]);
 
     const body = h("div", { class: "game-body" });
+    const cover = h("div", { class: "pause-cover" }, [
+      resultRaccoon(false),
+      h("h2", {}, "Paused"),
+      h("p", {}, "Take your time. Your game waits for you."),
+      h("button", { class: "btn btn-primary", onclick: () => setPaused(false) }, "▶ Keep playing"),
+    ]);
+    cover.hidden = true;
     const shell = h("div", { class: "screen" }, [
-      h("div", { class: "game-shell" }, [header, body]),
+      h("div", { class: "game-shell" }, [header, body, cover]),
     ]);
 
     function setProgress() {
-      const pct = total ? Math.min(100, Math.round((state.qIndex / total) * 100)) : 0;
-      progFill.style.width = pct + "%";
-      progLabel.textContent = `Q ${state.qIndex} / ${total}`;
+      const done = state.revisiting ? state.revisitIdx : state.qIndex, now = Math.min(done + 1, total);
+      progFill.style.width = (total ? Math.min(100, Math.round((done / total) * 100)) : 0) + "%";
+      progLabel.textContent = `${now} of ${total}`;
+      progBar.setAttribute("aria-label", "Questions");
+      progBar.setAttribute("aria-valuemax", String(total));
+      progBar.setAttribute("aria-valuenow", String(now));
+      progBar.setAttribute("aria-valuetext", `Question ${now} of ${total}`);
+    }
+
+    // On a phone every question starts at the same place: the bar with "3 of 8" at
+    // the top edge, so more of the question and its answers fit on the screen.
+    // On larger screens the page only moves when the question is above the edge.
+    function toQuestion() {
+      if (!shell.isConnected) return;
+      if (window.matchMedia("(max-width: 700px)").matches) {
+        // Layout position: the entry animation must not move the target.
+        let y = 0;
+        for (let el = header; el; el = el.offsetParent) y += el.offsetTop;
+        window.scrollTo(0, y - 8);
+        return;
+      }
+      const top = body.getBoundingClientRect().top;
+      if (top < 0) window.scrollTo(0, window.scrollY + top - 8);
+    }
+
+    // A question the child has not had yet in this round. Small banks can run
+    // out; then the same story with new numbers is allowed, and at last a repeat.
+    function newProblem() {
+      let p = null;
+      for (let i = 0; i < 24; i++) {
+        p = engine.generate(engineConfig, state.qIndex);
+        const key = i < 12 ? storyKey(p) : questionKey(p);
+        if (!state.asked.has(key)) break;
+      }
+      state.asked.add(storyKey(p)).add(questionKey(p));
+      return p;
+    }
+
+    // On to the next question. Used by the short wait after a right answer and
+    // by "Got it" after a wrong one.
+    function advance() {
+      state.moveOn = false;
+      if (state.revisiting) state.revisitIdx += 1; else state.qIndex += 1;
+      step();
     }
 
     function renderQuestion() {
@@ -214,10 +324,8 @@
         state.current = state.revisitQueue[state.revisitIdx];
       } else if (planned && planned[state.qIndex]) {
         state.current = planned[state.qIndex];
-        state.seenProblems.push(state.current);
       } else {
-        state.current = engine.generate(engineConfig, state.qIndex);
-        state.seenProblems.push(state.current);
+        state.current = newProblem();
       }
       state.answered = false;
       setProgress();
@@ -226,12 +334,13 @@
 
       const hintText = engine.hintFor ? engine.hintFor(state.current) : "";
       const raccoonSvg = (window.MR.Raccoon && window.MR.Raccoon.render)
-        ? window.MR.Raccoon.render("think", { size: 72 })
+        ? window.MR.Raccoon.render(moduleId === "reading" ? "reading" : "think", { size: 104 })
         : "🦝";
       const hint = h("div", { class: "raccoon-hint" });
 
       // "Learn more" — links out to the relevant Teaching Corner op for the
       // current question. Hidden if we can't confidently pick a topic.
+      const promptHtml = engine.renderPrompt ? engine.renderPrompt(state.current) : "";
       const teachOpId = resolveTeachOp(moduleId, engineKey, engineConfig, state.current, learnOp);
       let learnBtnHtml = "";
       if (teachOpId) {
@@ -243,25 +352,44 @@
         </button>`;
       }
 
+      // The hint is closed at first: the child tries alone, and asks for help.
       hint.innerHTML = `
-        ${learnBtnHtml}
         <div class="raccoon-small">${raccoonSvg}</div>
-        <div class="hint-text">${subName(hintText)}</div>`;
+        ${hintText ? `<button type="button" class="hint-open"><span aria-hidden="true">💡</span> Need a hint?</button>
+        <div class="hint-text" tabindex="-1" hidden>${subNameHtml(hintText)}</div>` : ""}
+        ${learnBtnHtml}`;
+      hint.hidden = !hintText && !teachOpId;
+      if (hintText) hint.querySelector(".hint-open").onclick = openHint;
 
       if (teachOpId) {
         const learnBtn = hint.querySelector(".raccoon-hint-learn");
         if (learnBtn) {
           learnBtn.addEventListener("click", () => {
+            const y = window.scrollY;
+            kept = { hash: location.hash, title: title || "the game", resume: () => {
+              mountTo(shell);
+              if (state.moveOn) { advance(); return; }
+              // Back where the child left: same place, and the keyboard with it.
+              window.scrollTo(0, y);
+              const next = body.querySelector(".feedback-continue") || learnBtn;
+              next.focus({ preventScroll: true });
+              next.scrollIntoView({ block: "nearest" });
+              window.MR.Audio.readScreen();
+            } };
             R.go(R.teachHash(moduleId, teachOpId));
           });
         }
       }
 
-      const card = h("div", { class: "problem-card" });
+      const card = h("div", { class: "problem-card", tabindex: "-1" });
       const vizHtml = engine.renderVisual ? engine.renderVisual(state.current) : "";
       card.innerHTML = `
         ${formatEquation(engine, state.current)}
+        ${window.MR.Know.line(state.current, promptHtml)}
         ${typeof vizHtml === "string" ? vizHtml : (vizHtml && vizHtml.outerHTML) || ""}`;
+      card.querySelector(".problem-equation").dataset.read = "";
+      keepUnits(card.querySelector(".problem-equation"));
+      card.appendChild(h("button", { class: "say-again", type: "button", onclick: () => window.MR.Audio.readScreen() }, "🔊 Say it again"));
 
       const opts = h("div", { class: "answer-options" });
       if (state.current.interactive) {
@@ -281,9 +409,17 @@
           btn.onclick = () => handleAnswer(btn, opt);
           opts.appendChild(btn);
         });
+        // Long answers, or three of them, read as a list; the rest as a 2 × 2 grid.
+        const btns = Array.from(opts.children);
+        opts.classList.toggle("is-list", btns.length === 3 || btns.some((b) => b.textContent.trim().length > 14));
       }
+      // Picture left, answers right (as in the lessons), unless the picture is
+      // itself the thing to work on and needs the full width.
+      body.classList.toggle("is-choice", !state.current.interactive);
+      body.classList.remove("is-shown");
 
-      const feedback = h("div", { class: "feedback-banner idle" }, `Question ${state.qIndex + 1} of ${total}`);
+      const feedback = h("div", { class: "feedback-banner idle", role: "status" },
+        state.current.interactive ? "Tap “Check my answer” when you are done." : "Pick an answer.");
       feedback.id = "run-feedback";
 
       body.appendChild(hint);
@@ -291,42 +427,61 @@
       body.appendChild(opts);
       body.appendChild(feedback);
 
+      // The child pressed something that is gone now. Bring the new question
+      // into view and move the keyboard there.
+      if (shell.isConnected && document.activeElement === document.body) card.focus({ preventScroll: true });
+      toQuestion();
+      window.MR.Audio.readScreen();
+
       // Post-mount wiring hook — interactive engines attach drag handlers etc.
       if (engine.wireInteractive && state.current.interactive) {
         try { engine.wireInteractive(state.current, body); } catch (e) { console.warn("wireInteractive failed", e); }
       }
     }
 
+    function openHint() {
+      const text = body.querySelector(".hint-text");
+      body.querySelector(".hint-open").remove();
+      text.hidden = false;
+      text.focus({ preventScroll: true });
+      window.MR.Audio.speak(text);
+    }
+    // After a wrong answer the hint says why, right where the child is looking.
+    // If it is open and in view already, it is not said twice.
+    function whyHtml() {
+      const text = body.querySelector(".hint-text"), btn = body.querySelector(".hint-open");
+      const seen = !btn && text && text.getBoundingClientRect().top >= 0 && window.matchMedia("(min-width: 1024px)").matches;
+      if (btn) btn.remove();
+      // On a board: what went wrong first in the child's own work, if the engine can tell.
+      const own = state.current.interactive && engine.mistake ? engine.mistake(state.current, body) : "";
+      const why = own || (text && !seen ? text.innerHTML : "");
+      return why ? `<p class="feedback-why">${why}</p>` : "";
+    }
+
     function handleAnswer(btn, chosen) {
-      if (state.answered || state.paused) return;
-      state.answered = true;
+      if (state.answered || state.paused || performance.now() < (state.tapFrom || 0)) return;
 
       const p = state.current;
+      const feedback = body.querySelector("#run-feedback");
+      // An unfinished board is not a wrong answer: say what is still missing.
+      const todo = p.interactive && engine.unfinished ? engine.unfinished(p) : "";
+      if (todo) {
+        feedback.className = "feedback-banner idle is-todo";
+        feedback.textContent = todo;
+        window.MR.Audio.speak(todo);
+        return;
+      }
+      state.answered = true;
       const isEq = engine.optionsEqual
         ? engine.optionsEqual(chosen, p.answer, p)
         : chosen === p.answer;
 
-      body.querySelectorAll(".answer-btn").forEach((b) => b.classList.add("disabled"));
-
-      const feedback = body.querySelector("#run-feedback");
-
-      // Advances to the next problem. Used both by the auto-advance on a
-      // correct answer and by the Continue button on a wrong answer — so
-      // the flow is identical either way.
-      const advance = () => {
-        if (state.revisiting) {
-          state.revisitIdx += 1;
-          step();
-        } else {
-          state.qIndex += 1;
-          step();
-        }
-      };
+      body.querySelectorAll(".answer-btn").forEach((b) => { b.classList.add("disabled"); b.setAttribute("aria-disabled", "true"); });
 
       if (isEq) {
         btn.classList.add("correct");
         if (state.revisiting) {
-          // Credit the do-over: bump correct count and score, remove from misses.
+          // Credit the do-over.
           state.correct += 1;
           state.score += 10;
           scoreNum.textContent = String(state.score);
@@ -338,10 +493,8 @@
         }
         if (feedback) {
           feedback.className = "feedback-banner happy";
-          // Praise text is plain — no HTML — but go through innerHTML for
-          // consistency with the wrong-answer path. subNameHtml escapes the
-          // player name so a stray char in the name can't break the markup.
-          feedback.innerHTML = subNameHtml(state.revisiting ? "Yes! Nice comeback. 💜" : pickPraise());
+          feedback.innerHTML = subNameHtml(state.revisiting ? "Yes! You fixed it. 💜" : pickPraise());
+          window.MR.Audio.speak(feedback);
         }
       } else {
         btn.classList.add("wrong");
@@ -365,10 +518,11 @@
           // <span class="..."> text. The template itself is trusted; only
           // the player name needs escaping (handled by subNameHtml).
           const messageHtml = p.interactive
-            ? "Not quite — the right answer is shown below. Keep going, {NAME}!"
-            : `Almost! The answer is ${formatAnswerText(engine, p.answer, p)}.`;
+            ? "Not quite. Now the board shows the right answer."
+            // A whole phrase as the answer needs the colon: "The answer is: She woke up early."
+            : `Not quite. The answer is${typeof p.answer === "string" && /\s\S+\s/.test(p.answer) ? ":" : ""} ${answerSentence(engine, p)}`;
           feedback.innerHTML = `
-            <div class="feedback-message">${subNameHtml(messageHtml)}</div>
+            <div class="feedback-message">${subNameHtml(messageHtml)}${whyHtml()}</div>
             <button type="button" class="feedback-continue">Got it →</button>
           `;
           // Wait for explicit acknowledgement — kids with reading or
@@ -378,15 +532,23 @@
           if (continueBtn) {
             continueBtn.addEventListener("click", () => {
               advance();
+              // The next answers can stand right under this finger: a second tap is not an answer.
+              state.tapFrom = performance.now() + 450;
             });
             // Move keyboard focus onto the Continue button so it can be
             // dismissed with Enter/Space, and so screen readers announce
             // the feedback when it appears.
-            requestAnimationFrame(() => continueBtn.focus());
+            // On a phone it can lie below the edge: bring it into view, no further.
+            requestAnimationFrame(() => {
+              continueBtn.focus({ preventScroll: true });
+              feedback.scrollIntoView({ block: "nearest" });
+            });
           }
+          window.MR.Audio.speak(feedback.querySelector(".feedback-message"));
         }
         if (p.interactive && engine.revealAnswer) {
           try { engine.revealAnswer(p, body); } catch (e) { /* ignore */ }
+          body.classList.add("is-shown");
         }
       }
 
@@ -407,8 +569,10 @@
 
       // Correct → auto-advance after a short pause for the praise to land.
       // Wrong  → wait for the kid to click "Got it →".
+      // Only if this round is still on the screen: the child may have left it.
       if (isEq) {
-        setTimeout(advance, 1200);
+        state.moveOn = true;
+        setTimeout(() => { if (state.moveOn && !state.paused && shell.isConnected) advance(); }, 1200);
       }
     }
 
@@ -427,14 +591,10 @@
       state.revisitQueue = queue;
       state.revisitIdx = 0;
       state.answered = false;
-      // Reset misses — as they get answered correctly they drop off.
       state.misses = queue.slice();
-      // Swap progress label to revisit mode.
       total = queue.length;
-      state.qIndex = 0;
       titleEl.textContent = "";
-      titleEl.appendChild(document.createTextNode("🔁 "));
-      titleEl.appendChild(document.createTextNode("Revisit — " + (title || "Practice")));
+      titleEl.append(titleArt("🔁", moduleId), `Try again: ${title || "Practice"}`);
       // Result card replaced the shell on screen; remount before rendering.
       mountTo(shell);
       step();
@@ -442,7 +602,7 @@
 
     function finishRevisit() {
       // Re-show the overall result using the updated correct count.
-      const origTotal = (planned && planned.length) || total;
+      const origTotal = roundTotal;
       const pct = state.correct / origTotal;
       const passed = pct >= S.UNLOCK_THRESHOLD;
       S.recordRoundResult(id, state.correct, origTotal);
@@ -472,6 +632,7 @@
 
     function finish() {
       setProgress();
+      S.recordRun(id);
       S.recordRoundResult(id, state.correct, total);
       const pct = state.correct / total;
       const passed = pct >= S.UNLOCK_THRESHOLD;
@@ -515,12 +676,18 @@
     step();
   }
 
+  function resultRaccoon(passed) {
+    const el = h("div", { class: "result-raccoon" });
+    window.MR.Raccoon.mount(el, passed ? "cheer" : "happy", { size: 200 });
+    return el;
+  }
+
   function runChapter({ moduleId, id }) {
     const ch = C.getChapter(id);
-    if (!ch) { R.go(R.moduleHash(moduleId)); return; }
+    if (!ch) { R.redirect(R.moduleHash(moduleId)); return; }
+    if (resumeKept()) return "resumed";
 
     let phase = "intro";
-    S.recordRun(id);
 
     function startRound() {
       runRound({
@@ -597,8 +764,9 @@
         onclick: () => R.go(R.moduleHash(moduleId)),
       }, T("runner.home")));
 
-      mountTo(h("div", { class: "screen" }, [
-        h("div", { class: "card" }, [
+      mountResult(h("div", { class: "screen" }, [
+        h("div", { class: "card result-card" }, [
+          resultRaccoon(passed),
           h("h2", {}, passed ? T("runner.pass") : T("runner.retry")),
           h("p", {}, T("runner.result", { correct, total })),
           h("div", { style: "display:flex;gap:10px;margin-top:12px;justify-content:center;flex-wrap:wrap" }, buttons),
@@ -618,8 +786,9 @@
 
   function runArcade({ moduleId, id }) {
     const g = C.getGame(id);
-    if (!g) { R.go(R.moduleHash(moduleId)); return; }
-    S.recordRun(id);
+    // A game a grown-up has switched off does not open by its address either.
+    if (!g || !S.isGameEnabled(id)) { R.redirect(R.moduleHash(moduleId)); return; }
+    if (resumeKept()) return "resumed";
 
     function start() {
       runRound({
@@ -642,7 +811,7 @@
         buttons.push(h("button", {
           class: "btn btn-primary",
           onclick: () => startRevisit(),
-        }, `🔁 Retry ${missCount} missed`));
+        }, `🔁 Try ${missCount === 1 ? "the one" : `the ${missCount}`} you missed`));
       }
       buttons.push(h("button", {
         class: canRevisit && !revisited ? "btn btn-ghost" : "btn btn-primary",
@@ -653,13 +822,14 @@
         onclick: () => R.go(R.moduleHash(moduleId)),
       }, T("runner.home")));
 
-      mountTo(h("div", { class: "screen" }, [
-        h("div", { class: "card" }, [
-          h("h2", {}, passed ? T("runner.pass") : T("runner.retry")),
+      mountResult(h("div", { class: "screen" }, [
+        h("div", { class: "card result-card" }, [
+          resultRaccoon(passed),
+          h("h2", {}, passed ? T("runner.passRound") : T("runner.retry")),
           h("p", {}, T("runner.result", { correct, total })),
           revisited
-            ? h("p", { class: "hint-text" }, "Nice comeback on the missed ones!")
-            : (canRevisit ? h("p", { class: "hint-text" }, "Want to take another swing at the ones you missed?") : null),
+            ? h("p", { class: "hint-text" }, "You went back to the ones you missed. Well done!")
+            : (canRevisit ? h("p", { class: "hint-text" }, missCount === 1 ? "Do you want to try the one you missed again?" : "Do you want to try the ones you missed again?") : null),
           h("div", { style: "display:flex;gap:10px;margin-top:12px;justify-content:center;flex-wrap:wrap" }, buttons),
         ]),
       ]));
@@ -669,5 +839,5 @@
   }
 
   window.MR = window.MR || {};
-  window.MR.Runner = { runChapter, runArcade };
+  window.MR.Runner = { runChapter, runArcade, answerSentence, keptRound };
 })();

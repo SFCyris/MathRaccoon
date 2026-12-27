@@ -7,7 +7,7 @@
     id: "arc-ten-times",
     moduleId: "arithmetic",
     title: "Ten Times",
-    description: "Lightning-fast × 10, × 20, × 30, × 40…",
+    description: "Multiply by 10, 20, 30 and more.",
     emoji: "⚡",
     accent: "#f4c77a",
     engine: "arithmetic",

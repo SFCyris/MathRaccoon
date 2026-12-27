@@ -7,7 +7,6 @@
   const { h } = window.MR.Viz;
   const T = (k, v) => window.MR.Strings.t(k, v);
   const S = window.MR.Storage;
-  const A = window.MR.Audio;
 
   function interpolate(text, vars) {
     if (!vars) return text;
@@ -29,10 +28,6 @@
       : (isOutro ? "Chapter complete!" : "Chapter");
     const title = cleanTitle(chapter && chapter.title);
 
-    // NOTE: do NOT autoplay every line's audio at render time — when several
-    // lines had audio, they all played at once and overlapped into noise. The
-    // per-line audio data stays on the DOM (so a future tap-to-play can read
-    // it) but we only schedule playback when the kid actually taps a line.
     const body = (lines || []).map((ln) => {
       const speaker = (ln.speaker || "narrator").toLowerCase();
       const text = interpolate(ln.text || "", vars);
@@ -48,15 +43,23 @@
     const btn = h("button", { class: "btn btn-primary", onclick: onDone },
       isOutro ? T("narrative.outro") : T("narrative.intro"));
 
+    const art = h("div", { class: "narrative-emoji" });
+    art.innerHTML = window.MR.Art.glyph(emoji, "", chapter && chapter.moduleId);
+
     const card = h("section", { class: "narrative-card" }, [
-      h("div", { class: "narrative-emoji" }, emoji),
+      art,
       h("div", { class: "narrative-chapter" }, chapterLabel),
-      title ? h("h2", { class: "narrative-title" }, title) : null,
-      h("div", { class: "narrative-bodies" }, body),
-      h("div", { class: "narrative-actions" }, [btn]),
+      title ? h("h1", { class: "narrative-title" }, title) : null,
+      h("div", { class: "narrative-bodies", "data-read": "" }, body),
+      h("div", { class: "narrative-actions" }, [
+        btn,
+        h("button", { class: "say-again", type: "button", onclick: () => window.MR.Audio.readScreen() }, "🔊 Say it again"),
+      ]),
     ]);
 
     mount(h("div", { class: "screen" }, [card]));
+    window.scrollTo(0, 0);
+    window.MR.Audio.readScreen();
   }
 
   window.MR = window.MR || {};

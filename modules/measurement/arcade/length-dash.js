@@ -9,7 +9,7 @@
     id: "arc-length-dash",
     moduleId: "measurement",
     title: "Ruler Race",
-    description: "Slide the ✋ marker to measure each ribbon.",
+    description: "Slide the pink handle to measure each thing.",
     emoji: "📏",
     accent: "#7dd3fc",
     engine: "dragDrop",

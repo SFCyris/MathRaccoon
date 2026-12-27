@@ -18,6 +18,10 @@
  */
 (function () {
   const { pick, shuffle } = window.MR.Engines.Util;
+  // `pics` of a sentence or passage: what it is about, as pictures.
+  const scene = (x) => x.pics ? { type: "scene", params: { pics: x.pics } } : null;
+  // `like` of a simile or metaphor: the two things it compares, [picture, words].
+  const likePair = ([a, b]) => ({ type: "likePair", params: { a: { icon: a[0], text: a[1] }, b: { icon: b[0], text: b[1] } } });
 
   // ---------- BANKS ----------
 
@@ -56,7 +60,7 @@
   ];
 
   const ANTONYMS = [
-    { word: "hot",    answer: "cold",      distractors: ["warm", "cool", "steam"] },
+    { word: "hot",    answer: "cold",      distractors: ["warm", "sunny", "steam"] },
     { word: "up",     answer: "down",      distractors: ["over", "beside", "around"] },
     { word: "big",    answer: "small",     distractors: ["wide", "tall", "heavy"] },
     { word: "night",  answer: "day",       distractors: ["moon", "dark", "evening"] },
@@ -67,183 +71,183 @@
   ];
 
   const HOMOPHONES = [
-    { sentence: "I put ___ book on the shelf.",            choices: ["their", "there", "they're"], answer: "their",  hint: "Shows who owns the book." },
-    { sentence: "Look, ___ are acorns under the oak!",     choices: ["their", "there", "they're"], answer: "there",  hint: "Points to a place." },
-    { sentence: "The foxes say ___ ready to play.",        choices: ["their", "there", "they're"], answer: "they're",hint: "Short for 'they are'." },
-    { sentence: "We went ___ the library together.",       choices: ["to", "too", "two"],          answer: "to",     hint: "Toward a place." },
-    { sentence: "I want to come, ___!",                    choices: ["to", "too", "two"],          answer: "too",    hint: "Means 'also'." },
-    { sentence: "She saw ___ raccoons by the brook.",      choices: ["to", "too", "two"],          answer: "two",    hint: "The number 2." },
-    { sentence: "The wind blew ___ the valley.",           choices: ["through", "threw"],          answer: "through",hint: "Means 'across' or 'into and out of'." },
-    { sentence: "He ___ the ball to me.",                  choices: ["through", "threw"],          answer: "threw",  hint: "Past tense of 'throw'." },
+    { sentence: "I put ___ book on the shelf.", pics: ["📚"],            choices: ["their", "there", "they're"], answer: "their",  hint: "The book belongs to them. Which word shows who owns it?" },
+    { sentence: "Look, ___ are acorns under the oak!", pics: ["🌳", "🌰"],     choices: ["their", "there", "they're"], answer: "there",  hint: "Try 'they are' in the gap: 'they are are' does not work. And nobody owns anything here. Which word is left?" },
+    { sentence: "The foxes say ___ ready to play.", pics: ["🦊", "🦊", "⚽"],        choices: ["their", "there", "they're"], answer: "they're",hint: "Say it with two words: they are. Which word is the short form?" },
+    { sentence: "We went ___ the library together.", pics: ["🐻", "📚"],       choices: ["to", "too", "two"],          answer: "to",     hint: "This little word comes before a place: ___ school, ___ the park." },
+    { sentence: "I want to come, ___!", pics: ["🐭", "👋"],                    choices: ["to", "too", "two"],          answer: "too",    hint: "This word means 'also'." },
+    { sentence: "She saw ___ raccoons by the brook.", pics: ["🦝", "🦝"],      choices: ["to", "too", "two"],          answer: "two",    hint: "Count the raccoons. This word is a number." },
+    { sentence: "The wind blew ___ the valley.", pics: ["🍃", "⛰️"],           choices: ["through", "threw"],          answer: "through",hint: "This word means: in on one side and out on the other." },
+    { sentence: "He ___ the ball to me.", pics: ["🐶", "⚾"],                  choices: ["through", "threw"],          answer: "threw",  hint: "The throwing is over. Which word is the past of 'throw'?" },
   ];
 
   const CONTEXT_CLUES = [
     {
-      sentence: "The old cottage was dilapidated — the roof sagged and the porch had gaping holes.",
+      sentence: "The old cottage was dilapidated — the roof sagged and the porch had gaping holes.", pics: ["🏚️"],
       target: "dilapidated",
       answer: "falling apart",
       distractors: ["brand new", "very clean", "freshly painted"],
-      hint: "Look at the clues: sagging roof, gaping holes."
+      hint: "The roof hangs down. The porch has holes. Is the cottage new, or is it breaking?"
     },
     {
-      sentence: "Sam felt elated when she found her lost puppy — she couldn't stop smiling.",
+      sentence: "Sam felt elated when he found his lost puppy — he couldn't stop smiling.", pics: ["🐶", "💜"],
       target: "elated",
       answer: "very happy",
       distractors: ["angry", "sleepy", "afraid"],
-      hint: "She couldn't stop smiling — that's a strong clue."
+      hint: "He could not stop smiling. How does he feel?"
     },
     {
-      sentence: "The soup was bland; it had no salt, no herbs, no flavor at all.",
+      sentence: "The soup was bland; it had no salt, no herbs, no flavor at all.", pics: ["🥣"],
       target: "bland",
       answer: "tasteless",
       distractors: ["spicy", "sweet", "salty"],
-      hint: "No salt, no herbs, no flavor — what does that add up to?"
+      hint: "The soup has no salt, no herbs, and no flavor. How does it taste?"
     },
     {
-      sentence: "After the storm the sky was serene — still, bright, and calm.",
+      sentence: "After the storm the sky was serene — still, bright, and calm.", pics: ["☀️"],
       target: "serene",
       answer: "calm and peaceful",
       distractors: ["stormy", "cloudy", "crowded"],
-      hint: "Still, bright, and calm all point the same way."
+      hint: "The sky is still, bright, and calm. Which answer says the same?"
     },
   ];
 
   // Grammar
   const PARTS_OF_SPEECH = [
-    { sentence: "The acorn fell quickly.",        target: "quickly", type: "adverb",    distractors: ["noun", "verb", "adjective"], hint: "It tells HOW the acorn fell." },
-    { sentence: "Raccoon reads a book.",          target: "reads",   type: "verb",      distractors: ["noun", "adjective", "adverb"], hint: "An action word." },
-    { sentence: "The shiny river glistens.",      target: "shiny",   type: "adjective", distractors: ["noun", "verb", "adverb"], hint: "It describes the river." },
-    { sentence: "Pip picks berries all day.",     target: "berries", type: "noun",      distractors: ["verb", "adjective", "adverb"], hint: "A thing that you can pick and eat." },
-    { sentence: "She sings loudly in the woods.", target: "loudly",  type: "adverb",    distractors: ["adjective", "noun", "verb"], hint: "It tells HOW she sings." },
-    { sentence: "The clever fox hid the key.",    target: "clever",  type: "adjective", distractors: ["noun", "verb", "adverb"], hint: "It describes the fox." },
-    { sentence: "Owls hoot at midnight.",         target: "hoot",    type: "verb",      distractors: ["noun", "adjective", "adverb"], hint: "The action the owls do." },
-    { sentence: "A tiny mouse scurried past.",    target: "mouse",   type: "noun",      distractors: ["verb", "adjective", "adverb"], hint: "A creature — a thing." },
+    { sentence: "The acorn fell quickly.", pics: ["🌳", "🌰"],        target: "quickly", type: "adverb",    distractors: ["noun", "verb", "adjective"], hint: "It tells HOW the acorn fell." },
+    { sentence: "Raccoon reads a book.", pics: ["🦝"],          target: "reads",   type: "verb",      distractors: ["noun", "adjective", "adverb"], hint: "This word tells what Raccoon does." },
+    { sentence: "The shiny river glistens.", pics: ["river", "✨"],      target: "shiny",   type: "adjective", distractors: ["noun", "verb", "adverb"], hint: "It describes the river." },
+    { sentence: "Pip picks berries all day.", pics: ["🐿️", "🫐"],     target: "berries", type: "noun",      distractors: ["verb", "adjective", "adverb"], hint: "A thing that you can pick and eat." },
+    { sentence: "She sings loudly in the woods.", pics: ["🐻", "🎵", "🌲"], target: "loudly",  type: "adverb",    distractors: ["adjective", "noun", "verb"], hint: "It tells HOW she sings." },
+    { sentence: "The clever fox hid the key.", pics: ["🦊", "🔑"],    target: "clever",  type: "adjective", distractors: ["noun", "verb", "adverb"], hint: "It describes the fox." },
+    { sentence: "Owls hoot at midnight.", pics: ["🦉", "🌙"],         target: "hoot",    type: "verb",      distractors: ["noun", "adjective", "adverb"], hint: "The action the owls do." },
+    { sentence: "A tiny mouse scurried past.", pics: ["🐭"],    target: "mouse",   type: "noun",      distractors: ["verb", "adjective", "adverb"], hint: "This word names an animal." },
   ];
 
   const VERB_TENSE = [
-    { stem: "Yesterday I ___ a book.",        options: ["read", "reads", "reading"],      answer: "read",    hint: "Yesterday = past tense." },
-    { stem: "Right now she ___ very fast.",   options: ["run", "runs", "ran"],             answer: "runs",    hint: "Right now + she = present, add 's'." },
-    { stem: "Tomorrow we ___ the museum.",    options: ["visit", "visited", "will visit"], answer: "will visit", hint: "Tomorrow = future." },
-    { stem: "Last week they ___ to the pond.",options: ["hike", "hiked", "hiking"],        answer: "hiked",   hint: "Last week = past." },
-    { stem: "Every day he ___ his bike.",     options: ["ride", "rides", "rode"],          answer: "rides",   hint: "Every day + he = present, add 's'." },
-    { stem: "After school we ___ snacks.",    options: ["eat", "eats", "ate"],             answer: "eat",     hint: "'We' uses the plain form." },
+    { stem: "Yesterday I ___ a book.", pics: ["📖"],        options: ["read", "reads", "reading"],      answer: "read",    hint: "Yesterday is over: past tense." },
+    { stem: "Right now she ___ very fast.", pics: ["🐰", "💨"],   options: ["run", "runs", "ran"],             answer: "runs",    hint: "It happens right now: present. With 'she', add 's'." },
+    { stem: "Tomorrow we ___ the museum.", pics: ["🏛️"],    options: ["visited", "visiting", "will visit"], answer: "will visit", hint: "Tomorrow has not come yet: future." },
+    { stem: "Last week they ___ to the pond.", pics: ["🐻", "🥾", "🐸"],options: ["hike", "hiked", "hiking"],        answer: "hiked",   hint: "Last week is over: past tense." },
+    { stem: "Every day he ___ his bike.", pics: ["🚲"],     options: ["ride", "rides", "riding"],        answer: "rides",   hint: "He does it every day: present. With 'he', add 's'." },
+    { stem: "Every day after school we ___ snacks.", pics: ["🎒", "🍎"], options: ["eat", "eats", "eating"],   answer: "eat",     hint: "It happens every day. Which word goes with 'we'?" },
   ];
 
   const SUBJ_VERB = [
-    { sentence: "The raccoons ___ in the tree.", options: ["sleep", "sleeps"], answer: "sleep",  hint: "Plural subject → plain verb." },
-    { sentence: "My brother ___ to school.",     options: ["walk", "walks"],   answer: "walks",  hint: "Singular (he) → add 's'." },
-    { sentence: "Those birds ___ very loud.",    options: ["is", "are"],       answer: "are",    hint: "Plural (those birds) → 'are'." },
-    { sentence: "That puppy ___ small.",         options: ["is", "are"],       answer: "is",     hint: "Singular (that puppy) → 'is'." },
-    { sentence: "The kids ___ the book.",        options: ["read", "reads"],   answer: "read",   hint: "Plural (kids) → plain verb." },
-    { sentence: "Mom ___ dinner every night.",   options: ["cook", "cooks"],   answer: "cooks",  hint: "Singular (Mom) → add 's'." },
+    { sentence: "The raccoons ___ in the tree.", pics: ["🌳", "🌙"], options: ["sleep", "sleeps"], answer: "sleep",  hint: "More than one raccoon. You can say 'they'. Which word goes with 'they'?" },
+    { sentence: "My brother ___ to school.", pics: ["👦", "🏫"],     options: ["walk", "walks"],   answer: "walks",  hint: "One brother. You can say 'he'. Which word goes with 'he'?" },
+    { sentence: "Those birds ___ very loud.", pics: ["🐦", "🐦", "🐦"],    options: ["is", "are"],       answer: "are",    hint: "More than one bird. You can say 'they'. Which word goes with 'they'?" },
+    { sentence: "That puppy ___ small.", pics: ["🐶"],         options: ["is", "are"],       answer: "is",     hint: "One puppy. You can say 'it'. Which word goes with 'it'?" },
+    { sentence: "The kids ___ the book.", pics: ["👧", "👦", "📖"],        options: ["read", "reads"],   answer: "read",   hint: "More than one kid. You can say 'they'. Which word goes with 'they'?" },
+    { sentence: "Mom ___ dinner every night.", pics: ["👩", "🍲"],   options: ["cook", "cooks"],   answer: "cooks",  hint: "One person: Mom. You can say 'she'. Which word goes with 'she'?" },
   ];
 
   const PUNCTUATION = [
-    { sentence: "What a beautiful day",        options: ["!", ".", "?"], answer: "!", hint: "Strong feeling → exclamation." },
-    { sentence: "Where is the library",        options: [".", "!", "?"], answer: "?", hint: "Asks a question." },
-    { sentence: "I like apples",               options: [".", "?", "!"], answer: ".", hint: "Simple statement ends with period." },
-    { sentence: "Look out",                    options: ["!", ".", "?"], answer: "!", hint: "Sudden warning → exclamation." },
-    { sentence: "Can you help me",             options: ["?", ".", "!"], answer: "?", hint: "A question to someone." },
-    { sentence: "The sky is blue",             options: [".", "!", "?"], answer: ".", hint: "Plain fact ends with period." },
+    { who: "Squirrel cheers loudly", sentence: "What a beautiful day", pics: ["🐿️", "☀️", "🌷"],        options: ["!", ".", "?"], answer: "!", hint: "Squirrel has a strong feeling and says it loudly." },
+    { who: "Bear asks", sentence: "Where is the library", pics: ["🐻", "📚"],        options: [".", "!", "?"], answer: "?", hint: "Bear wants an answer. Which mark goes after a question?" },
+    { who: "Bunny says calmly", sentence: "I like apples", pics: ["🐰", "🍎"],               options: [".", "?", "!"], answer: ".", hint: "Bunny just tells us something. It is not a question, and it is not loud." },
+    { who: "Mouse shouts", sentence: "Look out", pics: ["🐭", "🚲"],                    options: ["!", ".", "?"], answer: "!", hint: "Mouse shouts a warning. Which mark shows a loud voice?" },
+    { who: "Koala asks", sentence: "Can you help me", pics: ["🐨", "🧩"],             options: ["?", ".", "!"], answer: "?", hint: "Koala wants an answer. Which mark goes after a question?" },
+    { who: "Owl says calmly", sentence: "The sky is blue", pics: ["🦉", "☀️"],             options: [".", "!", "?"], answer: ".", hint: "Owl tells a fact in a calm voice. Which mark ends a calm sentence?" },
   ];
 
   // Phonics / Spelling
   const SILENT_LETTERS = [
-    { word: "knight", silent: "k", choices: ["k", "n", "g", "h"], hint: "Kn- words: the first letter is silent." },
-    { word: "write",  silent: "w", choices: ["w", "r", "t", "e"], hint: "Wr- words: the first letter is silent." },
-    { word: "lamb",   silent: "b", choices: ["l", "a", "m", "b"], hint: "Mb at the end: the last letter is silent." },
-    { word: "hour",   silent: "h", choices: ["h", "o", "u", "r"], hint: "Hour rhymes with 'our'." },
-    { word: "comb",   silent: "b", choices: ["c", "o", "m", "b"], hint: "Mb at the end: the last letter is silent." },
-    { word: "gnome",  silent: "g", choices: ["g", "n", "o", "m"], hint: "Gn- words: the first letter is silent." },
-    { word: "island", silent: "s", choices: ["i", "s", "l", "n"], hint: "It sounds like 'eye-land'." },
-    { word: "wrist",  silent: "w", choices: ["w", "r", "i", "t"], hint: "Wr- words start silent." },
+    { word: "knight", silent: "k", choices: ["k", "n", "i", "t"], hint: "Say the word slowly. Which letter do you not hear?" },
+    { word: "write",  silent: "w", choices: ["w", "r", "i", "t"], hint: "Say the word slowly. Which letter do you not hear?" },
+    { word: "lamb",   silent: "b", choices: ["l", "a", "m", "b"], hint: "Say the word slowly. Which letter do you not hear?" },
+    { word: "hour",   silent: "h", choices: ["h", "o", "u", "r"], hint: "Say the word slowly. Which letter do you not hear?" },
+    { word: "comb",   silent: "b", choices: ["c", "o", "m", "b"], hint: "Say the word slowly. Which letter do you not hear?" },
+    { word: "gnome",  silent: "g", choices: ["g", "n", "o", "m"], hint: "Say the word slowly. Which letter do you not hear?" },
+    { word: "island", silent: "s", choices: ["i", "s", "l", "n"], hint: "It sounds like 'eye-land'. Which letter do you not hear?" },
+    { word: "wrist",  silent: "w", choices: ["w", "r", "i", "t"], hint: "Say the word slowly. Which letter do you not hear?" },
   ];
 
   const VOWEL_PATTERN = [
-    { word: "cake", pattern: "silent-e (long a)",  choices: ["silent-e (long a)", "short a", "double vowel", "r-controlled"], hint: "a_e → long vowel." },
-    { word: "tape", pattern: "silent-e (long a)",  choices: ["silent-e (long a)", "short a", "r-controlled", "double vowel"], hint: "a_e → long vowel." },
-    { word: "rain", pattern: "ai vowel team",      choices: ["ai vowel team", "silent-e", "short a", "r-controlled"], hint: "Two vowels together: the first talks." },
-    { word: "boat", pattern: "oa vowel team",      choices: ["oa vowel team", "short o", "silent-e", "r-controlled"], hint: "Two vowels together: the first talks." },
-    { word: "star", pattern: "r-controlled (ar)",  choices: ["r-controlled (ar)", "silent-e", "short a", "vowel team"], hint: "R bosses the vowel around." },
-    { word: "bird", pattern: "r-controlled (ir)",  choices: ["r-controlled (ir)", "short i", "silent-e", "vowel team"], hint: "R bosses the vowel around." },
+    { word: "cake", pattern: "silent-e (long a)",  choices: ["silent-e (long a)", "short a", "double vowel", "r-controlled"], hint: "Look at the last letter. Do you hear it?" },
+    { word: "tape", pattern: "silent-e (long a)",  choices: ["silent-e (long a)", "short a", "r-controlled", "double vowel"], hint: "Look at the last letter. Do you hear it?" },
+    { word: "rain", pattern: "ai vowel team",      choices: ["ai vowel team", "silent-e", "short a", "r-controlled"], hint: "Find the vowels. How many stand side by side?" },
+    { word: "boat", pattern: "oa vowel team",      choices: ["oa vowel team", "short o", "silent-e", "r-controlled"], hint: "Find the vowels. How many stand side by side?" },
+    { word: "star", pattern: "r-controlled (ar)",  choices: ["r-controlled (ar)", "silent-e", "short a", "vowel team"], hint: "Find the vowel. Which letter comes right after it? It changes the sound." },
+    { word: "bird", pattern: "r-controlled (ir)",  choices: ["r-controlled (ir)", "short i", "silent-e", "vowel team"], hint: "Find the vowel. Which letter comes right after it? It changes the sound." },
   ];
 
   const SYLLABLES = [
-    { word: "butterfly", split: "but•ter•fly",   choices: ["but•ter•fly", "butt•erfly", "bu•tter•fly", "butter•fly"], count: 3, hint: "Clap it out: but-ter-fly." },
-    { word: "elephant",  split: "el•e•phant",    choices: ["el•e•phant", "ele•phant", "elep•hant", "e•le•ph•ant"], count: 3, hint: "Clap: el-e-phant." },
-    { word: "pencil",    split: "pen•cil",       choices: ["pen•cil", "pe•ncil", "penc•il", "p•encil"], count: 2, hint: "Two beats: pen-cil." },
-    { word: "magnet",    split: "mag•net",       choices: ["mag•net", "ma•gnet", "magn•et", "m•agnet"], count: 2, hint: "Split between the two consonants." },
-    { word: "robot",     split: "ro•bot",        choices: ["ro•bot", "rob•ot", "r•obot", "rob•o•t"], count: 2, hint: "Open syllable: ro keeps its long sound." },
-    { word: "napkin",    split: "nap•kin",       choices: ["nap•kin", "na•pkin", "napk•in", "n•apkin"], count: 2, hint: "Split between the two middle consonants." },
+    { word: "butterfly", split: "but•ter•fly",   choices: ["but•ter•fly", "butt•erfly", "bu•tter•fly", "butter•fly"], count: 3, hint: "Say the word slowly. Clap once for each beat." },
+    { word: "elephant",  split: "el•e•phant",    choices: ["el•e•phant", "ele•phant", "elep•hant", "e•le•ph•ant"], count: 3, hint: "Say the word slowly. Clap once for each beat." },
+    { word: "pencil",    split: "pen•cil",       choices: ["pen•cil", "pe•ncil", "penc•il", "p•encil"], count: 2, hint: "Find the two middle letters that are not vowels. Split between them." },
+    { word: "magnet",    split: "mag•net",       choices: ["mag•net", "ma•gnet", "magn•et", "m•agnet"], count: 2, hint: "Find the two middle letters that are not vowels. Split between them." },
+    { word: "robot",     split: "ro•bot",        choices: ["ro•bot", "rob•ot", "r•obot", "rob•o•t"], count: 2, hint: "Say the word slowly. Do you hear a long O in the first beat?" },
+    { word: "napkin",    split: "nap•kin",       choices: ["nap•kin", "na•pkin", "napk•in", "n•apkin"], count: 2, hint: "Find the two middle letters that are not vowels. Split between them." },
   ];
 
   // Figurative language
   const SIMILES = [
-    { sentence: "Her smile was as bright as the sun.",    meaning: "Her smile was very bright.",     distractors: ["Her smile was yellow.", "Her smile was hot.", "Her smile was round."] },
-    { sentence: "The runner moved like a cheetah.",        meaning: "The runner moved very fast.",    distractors: ["The runner had spots.", "The runner had fur.", "The runner ate meat."] },
-    { sentence: "The library was as quiet as a mouse.",    meaning: "The library was very quiet.",    distractors: ["The library had mice.", "The library was small.", "The library was gray."] },
-    { sentence: "The blanket felt as soft as a cloud.",    meaning: "The blanket was very soft.",     distractors: ["The blanket was white.", "The blanket was up high.", "The blanket was wet."] },
+    { sentence: "Her smile was as bright as the sun.", like: [["😊", "her smile"], ["☀️", "the sun"]], hint: "Look at the word between 'as' and 'as'. It tells how her smile was.",    meaning: "Her smile was very bright.",     distractors: ["Her smile was yellow.", "Her smile was hot.", "Her smile was round."] },
+    { sentence: "The runner moved like a cheetah.", like: [["🏃", "the runner"], ["🐆", "a cheetah"]], hint: "Think about how a cheetah moves. The runner moves the same way.",        meaning: "The runner moved very fast.",    distractors: ["The runner had spots.", "The runner had fur.", "The runner ate meat."] },
+    { sentence: "The library was as quiet as a mouse.", like: [["📚", "the library"], ["🐭", "a mouse"]], hint: "Look at the word between 'as' and 'as'. It tells how the library was.",    meaning: "The library was very quiet.",    distractors: ["The library had mice.", "The library was small.", "The library was gray."] },
+    { sentence: "The blanket felt as soft as a cloud.", like: [["blanket", "the blanket"], ["☁️", "a cloud"]], hint: "Look at the word between 'as' and 'as'. It tells how the blanket felt.",    meaning: "The blanket was very soft.",     distractors: ["The blanket was white.", "The blanket was up high.", "The blanket was wet."] },
   ];
 
   const METAPHORS = [
-    { sentence: "Pip is a shining star on stage.",         meaning: "Pip is excellent at performing.", distractors: ["Pip lives in the sky.", "Pip glows at night.", "Pip is far away."] },
-    { sentence: "The classroom was a zoo.",                meaning: "The classroom was noisy and wild.",distractors: ["The classroom had lions.", "The classroom was green.", "The classroom was outside."] },
-    { sentence: "Grandpa's voice is music to my ears.",    meaning: "Grandpa's voice is very pleasant.",distractors: ["Grandpa sings songs.", "Grandpa plays an instrument.", "Grandpa is loud."] },
-    { sentence: "The snow was a soft white blanket.",      meaning: "The snow covered everything gently.",distractors: ["The snow was a real blanket.", "The snow was warm.", "The snow was on a bed."] },
+    { sentence: "Pip is a shining star on stage.", like: [["🐿️", "Pip on stage"], ["⭐", "a shining star"]], hint: "Pip is a squirrel, not a star in the sky. We also call someone a star who does something very well. What is Pip doing on the stage?",         meaning: "Pip is excellent at performing.", distractors: ["Pip lives in the sky.", "Pip glows at night.", "Pip is far away."] },
+    { sentence: "The classroom was a zoo.", like: [["🏫", "the classroom"], ["🐘", "a zoo"]], hint: "It is not a real zoo. What does it sound like when many animals are together?",                meaning: "The classroom was noisy and wild.",distractors: ["The classroom had lions.", "The classroom was green.", "The classroom was outside."] },
+    { sentence: "Grandpa's voice is music to my ears.", like: [["👴", "Grandpa's voice"], ["🎵", "music"]], hint: "Grandpa is talking, not singing. How do you feel when you hear nice music?",    meaning: "Grandpa's voice is very pleasant.",distractors: ["Grandpa sings songs.", "Grandpa plays an instrument.", "Grandpa is loud."] },
+    { sentence: "The snow was a soft white blanket.", like: [["❄️", "the snow"], ["blanket", "a soft white blanket"]], hint: "It is not a real blanket. Put a blanket over a toy. Can you still see the toy? Now think of snow on the ground.",      meaning: "The snow covered everything gently.",distractors: ["The snow was a real blanket.", "The snow was warm.", "The snow was on a bed."] },
   ];
 
   const IDIOMS = [
-    { phrase: "Break a leg!",              meaning: "Good luck!",                 distractors: ["Be careful!", "Run away!", "Hurt your leg!"] },
-    { phrase: "It's raining cats and dogs.",meaning: "It's raining very hard.",    distractors: ["Pets are falling.", "The weather is dry.", "Animals are wet."] },
-    { phrase: "Hit the books.",            meaning: "Start studying hard.",       distractors: ["Punch a book.", "Drop a book.", "Close the library."] },
-    { phrase: "Piece of cake.",            meaning: "Something very easy.",       distractors: ["A dessert.", "A birthday party.", "A sweet treat."] },
-    { phrase: "Spill the beans.",          meaning: "Tell a secret.",             distractors: ["Make a mess.", "Drop beans.", "Cook dinner."] },
-    { phrase: "Under the weather.",        meaning: "Feeling sick.",              distractors: ["Outside in the rain.", "Looking at clouds.", "In a storm."] },
+    { phrase: "Break a leg!", use: "Pip walks onto the stage. Fox whispers, 'Break a leg!'", pics: ["🦵"], hint: "Fox is a kind friend. What would a friend wish you before a show?",              meaning: "Good luck!",                 distractors: ["Be careful!", "Run away!", "Hurt your leg!"] },
+    { phrase: "It's raining cats and dogs.", use: "Take your big umbrella! It's raining cats and dogs.", pics: ["🌧️", "🐱", "🐶"], hint: "Real cats and dogs do not fall from the sky. What kind of rain needs a BIG umbrella?",meaning: "It's raining very hard.",    distractors: ["Pets are falling.", "The weather is dry.", "Animals are wet."] },
+    { phrase: "Hit the books.", use: "The test is tomorrow. It is time to hit the books.", pics: ["📚"], hint: "What do you do on the day before a test?",            meaning: "Start studying hard.",       distractors: ["Punch a book.", "Drop a book.", "Close the library."] },
+    { phrase: "Piece of cake.", use: "Pip finished the puzzle in one minute. 'That was a piece of cake!'", pics: ["🍰"], hint: "Pip needed only one minute. Was the puzzle hard?",            meaning: "Something very easy.",       distractors: ["A dessert.", "A birthday party.", "A sweet treat."] },
+    { phrase: "Spill the beans.", use: "The party is a surprise for Otter. Please don't spill the beans!", pics: ["🫘"], hint: "Otter does not know about the party. What would spoil the surprise?",          meaning: "Tell a secret.",             distractors: ["Make a mess.", "Drop beans.", "Cook dinner."] },
+    { phrase: "Under the weather.", use: "Otter stays in bed today. She feels under the weather.", pics: ["🌧️"], hint: "Why would Otter stay in bed all day?",        meaning: "Feeling sick.",              distractors: ["Outside in the rain.", "Looking at clouds.", "In a storm."] },
   ];
 
   // Comprehension — each passage has multiple question types.
   const PASSAGES = [
     {
-      id: "pass-acorns",
-      text: "Pip the squirrel woke up early. She had twenty acorns to hide before winter. First she dug a hole by the oak. Then she buried five acorns there. She kept digging until every acorn had a safe spot.",
+      id: "pass-acorns", pics: ["🐿️", "🌰", "🌳"],
+      text: "Pip the squirrel woke up early. She had twenty acorns to hide before winter. She dug a hole by the oak. Then she buried five acorns there. She kept digging until every acorn had a safe spot.",
       questions: [
-        { kind: "mainIdea",  prompt: "What is this passage mostly about?",
+        { kind: "mainIdea",  prompt: "What is this passage mostly about?", hint: "Which answer fits the whole story, not only one sentence?",
           answer: "A squirrel hiding acorns for winter.",
           distractors: ["How to dig a deep hole.", "Why squirrels sleep late.", "The colors of the oak tree."] },
-        { kind: "sequence",  prompt: "What did Pip do FIRST?",
+        { kind: "sequence",  prompt: "What did Pip do FIRST?", hint: "Read the first sentence again.",
           answer: "She woke up early.",
           distractors: ["She buried five acorns.", "She dug a hole by the oak.", "She went back to sleep."] },
-        { kind: "inference", prompt: "Why is Pip hiding acorns?",
+        { kind: "inference", prompt: "Why is Pip hiding acorns?", hint: "Find the word 'before'. What time of year is coming?",
           answer: "So she has food for winter.",
           distractors: ["To plant a new tree.", "To give them to friends.", "To count them later."] },
       ],
     },
     {
-      id: "pass-library",
+      id: "pass-library", pics: ["🦝", "📄", "📚"],
       text: "Reading Raccoon took off his glasses and sighed. Pages from every book lay scattered on the floor. 'The wind must have rushed in,' he said. He wiped his glasses, picked up a page, and began to sort them back into their books.",
       questions: [
-        { kind: "mainIdea",  prompt: "What is this paragraph mostly about?",
+        { kind: "mainIdea",  prompt: "What is this paragraph mostly about?", hint: "Which answer fits the whole story, not only one sentence?",
           answer: "Reading Raccoon sorting pages after a big mess.",
           distractors: ["Why glasses are useful.", "How wind is made.", "A new book being written."] },
-        { kind: "cause",     prompt: "What caused the pages to scatter?",
+        { kind: "cause",     prompt: "What caused the pages to scatter?", hint: "Read the words that Reading Raccoon says.",
           answer: "The wind rushed in.",
           distractors: ["Reading Raccoon threw them.", "A mouse knocked them.", "They fell off a shelf by themselves."] },
-        { kind: "traits",    prompt: "Which word best describes Reading Raccoon?",
+        { kind: "traits",    prompt: "Which word best describes Reading Raccoon?", hint: "He does not shout. He picks up one page and starts to sort.",
           answer: "Patient",
           distractors: ["Angry", "Silly", "Lazy"] },
       ],
     },
     {
-      id: "pass-brook",
+      id: "pass-brook", pics: ["river", "🐟", "🪨"],
       text: "The brook in Hidden Valley is my favorite place. The water sparkles, and tiny fish dart between the stones. Everyone should visit at least once. It's the best spot in the whole valley.",
       questions: [
-        { kind: "factOpinion", prompt: "Which sentence is an OPINION?",
+        { kind: "factOpinion", prompt: "Which sentence is an OPINION?", hint: "An opinion is what someone thinks. Another person may think something else.",
           answer: "It's the best spot in the whole valley.",
           distractors: ["The water sparkles.", "Tiny fish dart between the stones.", "The brook is in Hidden Valley."] },
-        { kind: "factOpinion", prompt: "Which sentence is a FACT?",
+        { kind: "factOpinion", prompt: "Which sentence is a FACT?", hint: "A fact is something you can go and check.",
           answer: "Tiny fish dart between the stones.",
           distractors: ["It's the best spot in the whole valley.", "Everyone should visit at least once.", "The brook is my favorite place."] },
-        { kind: "mainIdea",    prompt: "What is the author's main purpose?",
+        { kind: "mainIdea",    prompt: "What is the author's main purpose?", hint: "Read the third sentence. What does the author want you to do?",
           answer: "To convince readers the brook is a great place.",
           distractors: ["To explain how fish swim.", "To describe how to build a bridge.", "To teach about rocks."] },
       ],
@@ -260,6 +264,7 @@
       prompt: `What does <strong>${x.word}</strong> mean?`,
       options, answer: x.meaning,
       hint: `The prefix "${x.pre}" attaches to "${x.root}".`,
+      viz: { type: "wordBreak", params: { parts: [{ text: x.pre.replace("-", ""), role: "prefix" }, { text: x.root, role: "root" }] } },
     };
   }
 
@@ -271,6 +276,7 @@
       prompt: `What does <strong>${x.word}</strong> mean?`,
       options, answer: x.meaning,
       hint: `The suffix "${x.suf}" changes "${x.root}".`,
+      viz: { type: "wordBreak", params: { parts: [{ text: x.root, role: "root" }, { text: x.suf.replace("-", ""), role: "suffix" }] } },
     };
   }
 
@@ -282,6 +288,7 @@
       prompt: `Which word means the SAME as <strong>${x.word}</strong>?`,
       options, answer: x.answer,
       hint: "Synonyms have similar meanings.",
+      viz: { type: "wordPair", params: { word: x.word, rel: "same" } },
     };
   }
 
@@ -293,6 +300,7 @@
       prompt: `Which word means the OPPOSITE of <strong>${x.word}</strong>?`,
       options, answer: x.answer,
       hint: "Antonyms mean the opposite.",
+      viz: { type: "wordPair", params: { word: x.word, rel: "opposite" } },
     };
   }
 
@@ -303,6 +311,7 @@
       prompt: `Fill the blank: <em>${x.sentence}</em>`,
       options: shuffle(x.choices.slice()), answer: x.answer,
       hint: x.hint,
+      viz: scene(x),
     };
   }
 
@@ -314,6 +323,7 @@
       prompt: `<em>${x.sentence}</em><br>What does <strong>${x.target}</strong> mean?`,
       options, answer: x.answer,
       hint: x.hint,
+      viz: scene(x),
     };
   }
 
@@ -325,6 +335,7 @@
       prompt: `<em>${x.sentence}</em><br>What part of speech is <strong>${x.target}</strong>?`,
       options, answer: x.type,
       hint: x.hint,
+      viz: scene(x),
     };
   }
 
@@ -335,6 +346,7 @@
       prompt: `Fill the blank: <em>${x.stem}</em>`,
       options: shuffle(x.options.slice()), answer: x.answer,
       hint: x.hint,
+      viz: scene(x),
     };
   }
 
@@ -345,6 +357,7 @@
       prompt: `Pick the right verb: <em>${x.sentence}</em>`,
       options: shuffle(x.options.slice()), answer: x.answer,
       hint: x.hint,
+      viz: scene(x),
     };
   }
 
@@ -352,9 +365,10 @@
     const x = pick(PUNCTUATION);
     return {
       mode: "grammar", sub: "punctuation",
-      prompt: `What punctuation ends this sentence?<br><em>${x.sentence} __</em>`,
+      prompt: `Which mark ends this sentence?<br><em>${x.who}: ${x.sentence} __</em>`,
       options: shuffle(x.options.slice()), answer: x.answer,
       hint: x.hint,
+      viz: scene(x),
     };
   }
 
@@ -364,7 +378,7 @@
       mode: "phonics", sub: "silent",
       prompt: `Which letter is <strong>silent</strong> in <strong>${x.word}</strong>?`,
       options: shuffle(x.choices.slice()), answer: x.silent,
-      hint: x.hint,
+      hint: x.hint, viz: { type: "letterTiles", params: { word: x.word } },
     };
   }
 
@@ -374,7 +388,7 @@
       mode: "phonics", sub: "pattern",
       prompt: `What vowel pattern is in <strong>${x.word}</strong>?`,
       options: shuffle(x.choices.slice()), answer: x.pattern,
-      hint: x.hint,
+      hint: x.hint, viz: { type: "letterTiles", params: { word: x.word } },
     };
   }
 
@@ -384,7 +398,7 @@
       mode: "phonics", sub: "syllables",
       prompt: `How do you split <strong>${x.word}</strong> into syllables?`,
       options: shuffle(x.choices.slice()), answer: x.split,
-      hint: x.hint,
+      hint: x.hint, viz: { type: "letterTiles", params: { word: x.word } },
     };
   }
 
@@ -395,7 +409,8 @@
       mode: "figurative", sub: "simile",
       prompt: `<em>${x.sentence}</em><br>What does this simile mean?`,
       options, answer: x.meaning,
-      hint: "A simile compares using 'like' or 'as'.",
+      hint: x.hint,
+      viz: likePair(x.like),
     };
   }
 
@@ -406,7 +421,8 @@
       mode: "figurative", sub: "metaphor",
       prompt: `<em>${x.sentence}</em><br>What does this metaphor mean?`,
       options, answer: x.meaning,
-      hint: "A metaphor says one thing IS another — without 'like' or 'as'.",
+      hint: x.hint,
+      viz: likePair(x.like),
     };
   }
 
@@ -415,9 +431,10 @@
     const options = shuffle([x.meaning, ...x.distractors]);
     return {
       mode: "figurative", sub: "idiom",
-      prompt: `What does this idiom mean?<br><strong>"${x.phrase}"</strong>`,
+      prompt: `<em>${x.use}</em><br>What does the saying <strong>"${x.phrase.replace(/\.$/, "")}"</strong> mean?`,
       options, answer: x.meaning,
-      hint: "Idioms don't mean what the words literally say.",
+      hint: x.hint,
+      viz: { type: "saying", params: { pics: x.pics } },
     };
   }
 
@@ -430,7 +447,8 @@
       passage: passage.text,
       prompt: q.prompt,
       options, answer: q.answer,
-      hint: "Re-read the passage. The clue is in the text.",
+      hint: q.hint,
+      viz: scene(passage),
     };
   }
 
@@ -455,9 +473,11 @@
         sub:  "pool",
         passage: q.passage || null,
         prompt:  q.prompt,
-        options: q.options.slice(),
+        options: shuffle(q.options.slice()),   // pools list the right answer first
         answer:  q.answer,
         hint:    q.hint || "",
+        viz:     q.viz || null,
+        _learnOp: q.learn || null,
       }));
     }
     return null;
@@ -485,7 +505,11 @@
     return `${passage}<div class="reading-prompt">${p.prompt}</div>`;
   }
 
-  function renderVisual() { return ""; }
+  // Only pictures written for this exact question are shown (see wordProblem.js).
+  function renderVisual(p) {
+    const node = p && p.viz ? window.MR.Viz.render(p.viz, { practice: true, ask: p.answer }) : null;
+    return node ? `<div class="wp-visual wp-visual-viz">${node.outerHTML}</div>` : "";
+  }
 
   function escapeForPassage(str) {
     return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -493,8 +517,9 @@
 
   function hintFor(p) { return p.hint || ""; }
 
+  // An end mark alone is hard to see on a button: it is drawn large, with its name.
   function formatOption(opt) {
-    return String(opt);
+    return /^[.!?]$/.test(opt) && window.MR.AnswerChips ? window.MR.AnswerChips.format(opt, {}) : String(opt);
   }
 
   function optionsEqual(a, b) {

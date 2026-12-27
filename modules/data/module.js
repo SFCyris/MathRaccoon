@@ -5,7 +5,7 @@
   MR.Content.registerModule({
     id: "data",
     title: "Data",
-    subtitle: "Graphs, averages, chance",
+    subtitle: "Graphs, tallies, line plots",
     emoji: "📊",
     accent: "#c4b5fd",
     grade: "Gr. 3–4",

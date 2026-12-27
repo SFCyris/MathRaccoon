@@ -6,7 +6,7 @@
     id: "arc-bubble-blocks",
     moduleId: "arithmetic",
     title: "Bubble Blocks",
-    description: "Add with colorful 2–3 digit sums.",
+    description: "Add two numbers. Make a new ten.",
     emoji: "🧱",
     accent: "#6ee7b7",
     engine: "arithmetic",

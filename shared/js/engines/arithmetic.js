@@ -9,22 +9,34 @@
 (function () {
   const { randInt, buildOptions } = window.MR.Engines.Util;
 
+  // What comes out with a typical mistake. Always offered, so that a wrong
+  // answer shows what the child has not understood yet.
+  function likely(op, a, b, answer) {
+    const x = a % 10, y = b % 10;
+    if (op === "×" && b >= 10 && y === 0) return [answer / 10, answer * 10];    // one zero too few, one too many
+    if (op === "+" && x + y >= 10) return [answer - 10];                          // the new ten forgotten
+    if (op === "-" && x < y) return [answer + 10, answer + 2 * (y - x)];          // the opened ten still there; 7 − 2 instead of 2 − 7
+    return [];
+  }
+
   // ---- Addition ----
   function addGen(cfg, qIndex) {
     const digits = cfg.digits || 2;
     const ceiling = Math.pow(10, digits) - 1;
     const floor   = Math.pow(10, digits - 1);
-    const a = randInt(floor, ceiling);
+    // Grade 3 adds within 1000, so two three-digit numbers must not pass it.
+    const cap = digits === 3 ? 1000 : 2 * ceiling;
+    const a = randInt(floor, Math.min(ceiling, cap - floor));
     let b;
     if (cfg.regroup === false) {
       const aDigits = String(a).split("").map(Number);
       const bDigits = aDigits.map((d) => randInt(0, 9 - d));
       b = Number(bDigits.join("")) || randInt(1, 9);
     } else {
-      b = randInt(floor, ceiling);
+      b = randInt(floor, Math.min(ceiling, cap - a));
     }
     const answer = a + b;
-    return { op: "+", a, b, answer, options: buildOptions(answer, [1, -1, 10, -10, 9, -9, 11, -11]) };
+    return { op: "+", a, b, answer, options: buildOptions(answer, [1, -1, 10, -10, 9, -9, 11, -11], likely("+", a, b, answer)) };
   }
   function addHint(p) { return `Put ${p.a} and ${p.b} together. How many altogether?`; }
 
@@ -36,7 +48,7 @@
     const a = randInt(floor, ceiling);
     const b = randInt(1, a);
     const answer = a - b;
-    return { op: "-", a, b, answer, options: buildOptions(answer, [1, -1, 10, -10]) };
+    return { op: "-", a, b, answer, options: buildOptions(answer, [1, -1, 10, -10], likely("-", a, b, answer)) };
   }
   function subHint(p) { return `Take ${p.b} away from ${p.a}. How many are left?`; }
 
@@ -47,7 +59,7 @@
     const a = randInt(min, max);
     const b = randInt(min, max);
     const answer = a * b;
-    return { op: "×", a, b, answer, options: buildOptions(answer, [a, -a, b, -b, 1, -1]) };
+    return { op: "×", a, b, answer, options: buildOptions(answer, [a, -a, b, -b, 1, -1], likely("×", a, b, answer)) };
   }
   function mulHint(p) { return `${p.a} groups of ${p.b}. How many in total?`; }
 
@@ -103,7 +115,7 @@
     return {
       op: op === "*" ? "×" : op === "/" ? "÷" : op,
       a, b, answer,
-      options: buildOptions(answer, deltas),
+      options: buildOptions(answer, deltas, likely(op, a, b, answer)),
       _hint: q.hint || "",
     };
   }
@@ -119,51 +131,62 @@
   }
 
   // ---- Visuals ----
-  function blocksForNumber(n) {
-    const hundreds = Math.floor(n / 100);
-    const tens     = Math.floor((n % 100) / 10);
-    const ones     = n % 10;
+  const placesOf = (n) => ({ hundreds: Math.floor(n / 100), tens: Math.floor((n % 100) / 10), ones: n % 10 });
 
-    function group(label, count, cls, show) {
-      if (!show) return "";
-      const blocks = count > 0
-        ? Array.from({ length: count },
-            () => `<span class="pv-block ${cls}"></span>`).join("")
-        : `<span style="opacity:0.4;font-size:0.9rem">—</span>`;
-      return `
+  // `has` blocks per place, the last `gone` of them crossed out.
+  function blockRow(has, gone = { hundreds: 0, tens: 0, ones: 0 }) {
+    const group = (place, cls, show) => !show ? "" : `
         <div class="block-group">
-          <span class="bg-label">${label}</span>
-          <div class="bg-blocks">${blocks}</div>
+          <span class="bg-label">${place}</span>
+          <div class="bg-blocks is-${cls}">${Array.from({ length: has[place] }, (_, i) =>
+            `<span class="pv-block ${cls}${i >= has[place] - gone[place] ? " is-gone" : ""}"></span>`).join("")
+            || `<span class="bg-none">0</span>`}</div>
         </div>`;
-    }
-
-    return `<div class="blocks-row">
-      ${group("hundreds", hundreds, "hundred", hundreds > 0)}
-      ${group("tens",     tens,     "ten",     tens > 0 || hundreds > 0)}
-      ${group("ones",     ones,     "one",     true)}
+    return `<div class="blocks-row${has.hundreds ? " has-hundreds" : ""}">
+      ${group("hundreds", "hundred", has.hundreds > 0)}
+      ${group("tens",     "ten",     has.tens > 0 || has.hundreds > 0)}
+      ${group("ones",     "one",     true)}
     </div>`;
   }
+  const blocksForNumber = (n) => blockRow(placesOf(n));
 
   function renderAddVisual(p) {
     return `
       <div style="display:grid;gap:10px;margin-top:18px">
         <div style="font-weight:700;color:var(--c-ink-soft)">Start with ${p.a}</div>
         ${blocksForNumber(p.a)}
-        <div style="font-weight:800;color:var(--c-mint);font-size:1.05rem">+ add ${p.b}</div>
+        <div class="av-step">+ add ${p.b}</div>
         ${blocksForNumber(p.b)}
         <div style="color:var(--c-ink-soft);font-weight:600">Put them all together!</div>
       </div>`;
   }
 
+  // One pile: the first number, with the second one crossed out of it. When a
+  // place has too few blocks, a bigger one is opened first (52 − 27: one ten
+  // becomes ten ones), and the picture says so.
   function renderSubVisual(p) {
+    const has = placesOf(p.a), gone = placesOf(p.b), opened = [];
+    if (has.ones < gone.ones) {
+      if (!has.tens) { has.hundreds -= 1; has.tens += 10; opened.push("1 hundred → 10 tens"); }
+      has.tens -= 1; has.ones += 10; opened.push("1 ten → 10 ones");
+    }
+    if (has.tens < gone.tens) { has.hundreds -= 1; has.tens += 10; opened.unshift("1 hundred → 10 tens"); }
     return `
       <div style="display:grid;gap:10px;margin-top:18px">
         <div style="font-weight:700;color:var(--c-ink-soft)">Start with ${p.a}</div>
-        ${blocksForNumber(p.a)}
-        <div style="font-weight:800;color:var(--c-coral);font-size:1.05rem">− take away ${p.b}</div>
-        ${blocksForNumber(p.b)}
+        ${opened.length ? `<div class="bg-trade">Trade ${opened.join(", ")}</div>` : ""}
+        ${blockRow(has, gone)}
+        <div class="av-step">− take away ${p.b} <small>(crossed out)</small></div>
         <div style="color:var(--c-ink-soft);font-weight:600">How many are left?</div>
       </div>`;
+  }
+
+  // Multiples of ten are drawn as ten-rods: 7 × 60 is 7 plates of 6 rods, which
+  // is the "7 × 6 tens" idea the lesson teaches. 420 loose dots would not be.
+  function renderTensVisual(groups, tens) {
+    const plate = `<div class="group-box is-tens">${`<span class="pv-block ten"></span>`.repeat(tens)}</div>`;
+    return `<div class="group-row">${plate.repeat(groups)}</div>
+      <div class="group-key"><span class="pv-block ten"></span> is one ten</div>`;
   }
 
   function renderGroupVisual(groups, per) {
@@ -174,18 +197,28 @@
     return `<div class="group-row" style="margin-top:18px">${boxes}</div>`;
   }
 
+  // Before the sharing: the whole pile, in rows of ten, and the empty plates.
+  // Full plates would show the answer.
+  function renderShareVisual(total, groups) {
+    const dots = `<span class="group-dot"></span>`.repeat(total);
+    const plate = `<div class="group-box is-empty"><b>?</b></div>`;
+    return `<div class="share-pile" style="--n:${Math.min(total, 10)}">${dots}</div>
+      <div class="share-arrow" aria-hidden="true">↓</div>
+      <div class="group-row">${plate.repeat(groups)}</div>`;
+  }
+
   function renderVisual(p) {
     if (p.op === "+") return renderAddVisual(p);
     if (p.op === "-") return renderSubVisual(p);
     if (p.op === "×") return `
       <div style="margin-top:18px">
         <div style="font-weight:700;color:var(--c-ink-soft);margin-bottom:8px">${p.a} groups of ${p.b}</div>
-        ${renderGroupVisual(p.a, p.b)}
+        ${p.b >= 10 && p.b % 10 === 0 ? renderTensVisual(p.a, p.b / 10) : renderGroupVisual(p.a, p.b)}
       </div>`;
     if (p.op === "÷") return `
       <div style="margin-top:18px">
-        <div style="font-weight:700;color:var(--c-ink-soft);margin-bottom:8px">Share ${p.a} into ${p.b} groups</div>
-        ${renderGroupVisual(p.b, p.answer)}
+        <div style="font-weight:700;color:var(--c-ink-soft);margin-bottom:8px">Share ${p.a} into ${p.b} equal groups</div>
+        ${renderShareVisual(p.a, p.b)}
       </div>`;
     return "";
   }

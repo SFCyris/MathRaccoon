@@ -5,6 +5,7 @@
   MR.Content.registerModule({
     id: "arithmetic",
     title: "Arithmetic",
+    story: "Hidden Valley Adventure",
     subtitle: "Numbers & operations",
     emoji: "🧮",
     accent: "#f4c77a",

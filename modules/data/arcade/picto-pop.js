@@ -9,7 +9,7 @@
     moduleId: "data",
     title: "Picto Pop",
     description: "Each icon stands for a number — count the row.",
-    emoji: "🖼️",
+    emoji: "pictograph",
     accent: "#c4b5fd",
     engine: "wordProblem",
     engineConfig: {

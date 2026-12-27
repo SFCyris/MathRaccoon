@@ -23,34 +23,33 @@
  */
 (function () {
   const NS = "mathRaccoon::v2";
-  // All keys we own under the v2 namespace. Keep in sync with storage.js.
-  const KEYS = [
-    `${NS}:schemaVersion`,
-    `${NS}:settings`,
-    `${NS}:progress`,
-    `${NS}:achievements`,
-    `${NS}:chapters`,
-    `${NS}:journal`,
-    `${NS}:critters`,
-    `${NS}:friends`,
-    `${NS}:daily`,
-    `${NS}:admin`,
-    `${NS}:dailyChallenge`,
-    `${NS}:v1Imported`,
-  ];
-
-  function safeParse(raw) {
-    try { return JSON.parse(raw); } catch (e) { return raw; }
-  }
+  // Every key we own under the v2 namespace, and the kind of value it holds.
+  // Keep in sync with storage.js.
+  const KINDS = {
+    [`${NS}:schemaVersion`]:  "number",
+    [`${NS}:settings`]:       "object",
+    [`${NS}:progress`]:       "object",
+    [`${NS}:achievements`]:   "list",
+    [`${NS}:chapters`]:       "list",
+    [`${NS}:journal`]:        "list",
+    [`${NS}:critters`]:       "list",
+    [`${NS}:friends`]:        "list",
+    [`${NS}:daily`]:          "object",
+    [`${NS}:admin`]:          "object",
+    [`${NS}:dailyChallenge`]: "object",
+    [`${NS}:teach`]:          "object",   // finished lessons
+    [`${NS}:v1Imported`]:     "boolean",
+  };
+  const KEYS = Object.keys(KINDS);
+  const kindOf = (v) => Array.isArray(v) ? "list" : v === null ? "nothing" : typeof v;
 
   // Build the export blob. Skips missing keys — don't pollute the file
   // with nulls that the importer would have to filter out.
   function buildExport() {
     const data = {};
     for (const key of KEYS) {
-      const raw = localStorage.getItem(key);
-      if (raw == null) continue;
-      data[key] = safeParse(raw);
+      const value = window.MR.Storage.dump(key);   // also when the browser blocks storage
+      if (value != null && kindOf(value) === KINDS[key]) data[key] = value;   // a damaged entry would spoil the whole file
     }
     let playerName = "Player";
     try {
@@ -119,6 +118,10 @@
     if (!keys.length) {
       return { ok: false, reason: "Save file is empty." };
     }
+    const damaged = keys.filter((k) => KINDS[k] && kindOf(raw.data[k]) !== KINDS[k]);
+    if (damaged.length) {
+      return { ok: false, reason: `This save file is damaged (${damaged.map((k) => k.split(":").pop()).join(", ")}). Nothing was changed.` };
+    }
     return { ok: true, blob: raw };
   }
 
@@ -140,28 +143,26 @@
     });
   }
 
-  // Replace current localStorage with the supplied save blob. Returns a
-  // summary so the caller can confirm to the parent what happened.
+  // Replace the whole profile with the supplied save: keys missing from the file
+  // are cleared too, so the result is a true snapshot. If the browser refuses any
+  // of it, the old profile is put back and the error is thrown.
   function applyBlob(blob) {
-    const data = blob.data || {};
-    // Clear any existing keys we're about to replace (and any stale
-    // keys not present in the import, so the profile is a true snapshot).
-    let cleared = 0;
-    for (const key of KEYS) {
-      if (localStorage.getItem(key) != null) {
-        localStorage.removeItem(key);
-        cleared++;
-      }
+    const v = validateBlob(blob);
+    if (!v.ok) throw new Error(v.reason);
+    let before;
+    try { before = KEYS.map((k) => [k, localStorage.getItem(k)]); }
+    catch (e) { throw new Error("This browser does not let the game save anything, so a save file cannot be loaded here."); }
+    const next = KEYS.filter((k) => k in blob.data).map((k) => [k, JSON.stringify(blob.data[k])]);
+    const put = (pairs) => {
+      KEYS.forEach((k) => localStorage.removeItem(k));
+      pairs.forEach(([k, raw]) => { if (raw != null) localStorage.setItem(k, raw); });
+    };
+    try { put(next); }
+    catch (e) {
+      put(before);
+      throw new Error("This browser has no room for the save. Nothing was changed.");
     }
-    let written = 0;
-    for (const [key, val] of Object.entries(data)) {
-      if (!key.startsWith(`${NS}:`)) continue; // double-check
-      try {
-        localStorage.setItem(key, typeof val === "string" ? val : JSON.stringify(val));
-        written++;
-      } catch (e) { /* quota etc. */ }
-    }
-    return { cleared, written, playerName: blob.playerName || null };
+    return { cleared: before.filter(([, raw]) => raw != null).length, written: next.length, playerName: blob.playerName || null };
   }
 
   // Convenience: read + apply + return summary.

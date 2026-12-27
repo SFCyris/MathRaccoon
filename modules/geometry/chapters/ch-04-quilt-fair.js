@@ -25,12 +25,12 @@
     },
     engine: "mixed",
     engineConfig: {
-      problemsPerRound: 10,
-      engines: ["arithmetic"],
-      arithmeticOps: ["+", "×", "+"],
-      engineConfigs: {
-        arithmetic: { digits: 2, regroup: true, minFactor: 2, maxFactor: 10 },
-      },
+      problemsPerRound: 9,
+      sources: [
+        { engine: "wordProblem", poolId: "geo-arcade-shape-sleuth", learnOp: "geo-op-shapes" },
+        { engine: "wordProblem", poolId: "geo-arcade-fence-frenzy", learnOp: "geo-op-perimeter" },
+        { engine: "wordProblem", topics: ["area"], learnOp: "geo-op-area" },
+      ],
     },
     rewards: { critterOnPass: null, journalEntry: "geo-ch-04" },
   });

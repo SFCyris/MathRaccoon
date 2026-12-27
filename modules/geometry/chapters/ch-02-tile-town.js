@@ -23,8 +23,9 @@
         { speaker: "narrator", text: "The tiles gleam in the afternoon sun." },
       ],
     },
-    engine: "arithmetic",
-    engineConfig: { op: "×", minFactor: 2, maxFactor: 8, problemsPerRound: 5 },
+    engine: "wordProblem",
+    engineConfig: { topics: ["area"], problemsPerRound: 5 },
+    learnOp: "geo-op-area",
     rewards: { critterOnPass: null, journalEntry: "geo-ch-02" },
   });
 })();

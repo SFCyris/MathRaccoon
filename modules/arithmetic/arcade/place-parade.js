@@ -6,7 +6,7 @@
     id: "arc-place-parade",
     moduleId: "arithmetic",
     title: "Place Parade",
-    description: "Read big numbers, expand them, round like a pro.",
+    description: "What is each digit worth? Read big numbers and round them.",
     emoji: "🔢",
     accent: "#ffb077",
     engine: "placeValue",

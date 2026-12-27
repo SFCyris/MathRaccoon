@@ -8,7 +8,7 @@
     id: "arc-fraction-match",
     moduleId: "arithmetic",
     title: "Fraction Match",
-    description: "Sort each fraction into its equivalent-value bucket.",
+    description: "Put each fraction in the box with the same amount.",
     emoji: "🟰",
     accent: "#ff7a93",
     engine: "dragDrop",

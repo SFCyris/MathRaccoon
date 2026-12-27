@@ -1,5 +1,5 @@
 /*!
- * Reading · Chapter 5 — The Final Chapter
+ * Reading · Chapter 5 — The Last Page
  * Comprehension finale — passages, inferences, main idea.
  */
 (function () {
@@ -7,7 +7,7 @@
     id: "ch-rd-05-final-chapter",
     moduleId: "reading",
     order: 5,
-    title: "Ch. 5 — The Final Chapter",
+    title: "Ch. 5 — The Last Page",
     description: "Back at the library, the pages are home — but the story still needs to be read.",
     emoji: "📖",
     accent: "#ffd93d",

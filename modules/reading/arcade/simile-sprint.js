@@ -6,7 +6,7 @@
     id: "arc-simile-sprint",
     moduleId: "reading",
     title: "Simile Sprint",
-    description: "Similes, metaphors, and idioms — as fast as you can!",
+    description: "“As bright as the sun.” What do these sayings mean?",
     emoji: "🌈",
     accent: "#ffb37a",
     engine: "reading",

@@ -23,6 +23,13 @@
 (function () {
   const S = window.MR.Storage;
 
+  // Counted from the book itself, so adding a chapter never leaves a trophy
+  // that comes one chapter too early.
+  const wholeBook = (moduleId) => (ctx) => {
+    const m = window.MR.Content.getModule(moduleId);
+    return !!m && m.chapters.length > 0 && (ctx.moduleChaptersDone[moduleId] || 0) >= m.chapters.length;
+  };
+
   const DEFS = [
     // --- Milestones ---
     { id: "first_step",     icon: "🌱", name: "First Step",        hint: "Answer your first question",
@@ -39,19 +46,19 @@
       test: (ctx) => ctx.gamesPlayedCount >= 10 },
 
     // --- Streaks ---
-    { id: "streak_3",       icon: "🔥", name: "On Fire",             hint: "3 in a row",
+    { id: "streak_3",       icon: "🔥", name: "On Fire",             hint: "3 right answers in a row",
       test: (ctx) => ctx.streak >= 3 },
-    { id: "streak_5",       icon: "🚀", name: "Rocket Streak",       hint: "5 in a row",
+    { id: "streak_5",       icon: "🚀", name: "Rocket Streak",       hint: "5 right answers in a row",
       test: (ctx) => ctx.streak >= 5 },
-    { id: "streak_10",      icon: "💫", name: "Stellar Streak",      hint: "10 in a row",
+    { id: "streak_10",      icon: "💫", name: "Stellar Streak",      hint: "10 right answers in a row",
       test: (ctx) => ctx.streak >= 10 },
-    { id: "streak_20",      icon: "🌠", name: "Comet Streak",        hint: "20 in a row",
+    { id: "streak_20",      icon: "🌠", name: "Comet Streak",        hint: "20 right answers in a row",
       test: (ctx) => ctx.streak >= 20 },
 
     // --- Perfect rounds ---
-    { id: "perfect_first",  icon: "🏆", name: "Perfect Round",       hint: "100% on any round",
+    { id: "perfect_first",  icon: "🏆", name: "Perfect Round",       hint: "Get every question right in one round",
       test: (ctx) => ctx.event === "round_complete" && ctx.roundPerfect },
-    { id: "chapter_perfect",icon: "👑", name: "Chapter Champion",    hint: "100% on any chapter",
+    { id: "chapter_perfect",icon: "👑", name: "Chapter Champion",    hint: "Get every question right in one chapter",
       test: (ctx) => ctx.event === "round_complete" && ctx.roundPerfect && ctx.kind === "chapter" },
 
     // --- Chapter counts ---
@@ -64,15 +71,15 @@
 
     // --- Per-module completion (all chapters in module) ---
     { id: "mod_arithmetic", icon: "🧮", name: "Number Ninja",        hint: "Finish every Arithmetic chapter",
-      test: (ctx) => (ctx.moduleChaptersDone.arithmetic || 0) >= 16 },
+      test: wholeBook("arithmetic") },
     { id: "mod_measurement",icon: "📏", name: "Measuring Master",    hint: "Finish every Measurement chapter",
-      test: (ctx) => (ctx.moduleChaptersDone.measurement || 0) >= 5 },
+      test: wholeBook("measurement") },
     { id: "mod_geometry",   icon: "📐", name: "Shape Scout",         hint: "Finish every Geometry chapter",
-      test: (ctx) => (ctx.moduleChaptersDone.geometry || 0) >= 4 },
+      test: wholeBook("geometry") },
     { id: "mod_data",       icon: "📊", name: "Data Detective",      hint: "Finish every Data chapter",
-      test: (ctx) => (ctx.moduleChaptersDone.data || 0) >= 4 },
+      test: wholeBook("data") },
     { id: "mod_reading",    icon: "📚", name: "Library Restored",    hint: "Finish every Reading chapter",
-      test: (ctx) => (ctx.moduleChaptersDone.reading || 0) >= 5 },
+      test: wholeBook("reading") },
 
     // --- Per-module first chapter ---
     { id: "first_arithmetic", icon: "🧮", name: "Arithmetic Starter",  hint: "Finish an Arithmetic chapter",
@@ -91,7 +98,7 @@
       test: (ctx) => ctx.event === "round_complete" && ctx.kind === "arcade" && ctx.passed },
     { id: "word_wander",    icon: "📖", name: "Word Wanderer",       hint: "Pass Word Wander arcade",
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-word-wander" && ctx.passed },
-    { id: "story_solver",   icon: "🧩", name: "Story Solver",        hint: "Pass Story Solver arcade",
+    { id: "story_solver",   icon: "🧩", name: "Story Solver",        hint: "Pass Story Solver",
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-story-solver" && ctx.passed },
 
     // --- Topic-specific badges ---
@@ -103,9 +110,9 @@
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-clock-quest" && ctx.passed },
     { id: "penny_pro",      icon: "🪙", name: "Penny Pro",           hint: "Pass Coin Cart",
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-coin-cart" && ctx.passed },
-    { id: "shape_sleuth",   icon: "🔷", name: "Shape Sleuth",        hint: "Pass Shape Sleuth",
+    { id: "shape_sleuth",   icon: "shapes", name: "Shape Sleuth",        hint: "Pass Shape Sleuth",
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-shape-sleuth" && ctx.passed },
-    { id: "graph_guru",     icon: "📈", name: "Graph Guru",          hint: "Pass Bar Burst",
+    { id: "graph_guru",     icon: "📊", name: "Graph Guru",          hint: "Pass Bar Builder",
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-bar-burst" && ctx.passed },
 
     // --- Reading arcades ---
@@ -115,13 +122,13 @@
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-simile-sprint" && ctx.passed },
     { id: "library_perfect",icon: "🏛️", name: "Library Lookup Ace",  hint: "Perfect round on Library Lookup",
       test: (ctx) => ctx.event === "round_complete" && ctx.gameId === "arc-library-lookup" && ctx.roundPerfect },
-    { id: "wordsmith",      icon: "🪶", name: "Wordsmith",           hint: "Pass all three Reading arcades",
+    { id: "wordsmith",      icon: "🪶", name: "Wordsmith",           hint: "Pass Word Watch, Simile Sprint and Library Lookup",
       test: (ctx) => {
         const P = window.MR && MR.Storage;
         if (!P || !P.hasPassed) return false;
         return P.hasPassed("arc-word-watch") && P.hasPassed("arc-simile-sprint") && P.hasPassed("arc-library-lookup");
       } },
-    { id: "reading_comeback", icon: "🔁", name: "Second-Chance Reader", hint: "Retry missed questions and fix them all",
+    { id: "reading_comeback", icon: "🔁", name: "Second-Chance Star", hint: "Retry missed questions and fix them all",
       test: (ctx) => ctx.event === "round_complete" && ctx.revisited && ctx.roundPerfect },
 
     // --- Collection achievements ---

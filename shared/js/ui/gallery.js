@@ -2,7 +2,7 @@
  * ui/gallery.js — tabbed rewards gallery (Trophies / Journal / Critters / Friends).
  *
  * Routes handled:
- *   #/rewards               → last-opened tab
+ *   #/rewards               → trophies
  *   #/rewards/<tab>         → specific tab: trophies | journal | critters | friends
  */
 (function () {
@@ -11,6 +11,13 @@
   const C = window.MR.Content;
   const R = window.MR.Router;
   const A = window.MR.Achievements;
+
+  const Art = window.MR.Art;
+  function box(tag, cls, html) {
+    const el = h(tag, { class: cls });
+    el.innerHTML = html;
+    return el;
+  }
 
   function mountTo(node) {
     const screen = document.getElementById("screen");
@@ -25,15 +32,11 @@
     const grid = h("div", { class: "trophy-grid" },
       defs.map((d) => {
         const have = earned.has(d.id);
-        // Mirror + grow the raccoon emoji on the earned Critter Keeper
-        // trophy. Other trophy icons (and the 🔒 locked state) render
-        // normally — see .mr-raccoon in components.css.
-        const emojiCls = "trophy-emoji" + (have && d.icon === "🦝" ? " mr-raccoon" : "");
         return h("div", {
           class: "trophy-tile " + (have ? "earned" : "locked"),
           title: d.hint,
         }, [
-          h("div", { class: emojiCls }, have ? d.icon : "🔒"),
+          box("div", "trophy-emoji", Art.glyph(have ? d.icon : "🔒")),
           h("div", { class: "trophy-name" }, have ? d.name : "???"),
           h("div", { class: "trophy-hint" }, d.hint),
         ]);
@@ -56,11 +59,12 @@
     // Group by module so the grid mirrors the Friends tab's visual rhythm.
     const modules = C.allModules();
     const groups = modules.map((m) => {
-      const list = entries.filter((e) => e.moduleId === m.id);
+      // In reading order: the page about the whole book comes after its chapters.
+      const list = entries.filter((e) => e.moduleId === m.id).sort((a, b) => !a.chapterId - !b.chapterId);
       if (!list.length) return null;
       return h("section", { class: "journal-group" }, [
         h("h3", { class: "journal-group-title" }, [
-          h("span", { class: "group-emoji" }, m.emoji || "📚"),
+          box("span", "group-emoji", Art.moduleIcon(m)),
           h("span", {}, m.title),
         ]),
         h("div", { class: "journal-grid" }, list.map((e) => {
@@ -68,10 +72,11 @@
           return h("button", {
             class: "journal-tile " + (have ? "earned" : "locked"),
             style: `--card-accent:${e.accent};`,
+            "data-page": e.id,
             onclick: () => { if (have) openJournalPage(e); },
             title: have ? e.title : "Not yet unlocked",
           }, [
-            h("div", { class: "journal-emoji-top" }, have ? e.emoji : "🔒"),
+            box("div", "journal-emoji-top", Art.glyph(have ? e.emoji : "🔒")),
             h("div", { class: "journal-tile-label" }, moduleLabel(e.moduleId)),
             h("div", { class: "journal-tile-title" }, have ? e.title : "???"),
           ]);
@@ -89,19 +94,25 @@
   function openJournalPage(entry) {
     const back = h("button", {
       class: "btn btn-ghost",
-      onclick: () => renderRewards("journal"),
+      onclick: () => {
+        renderRewards("journal");
+        const tile = document.querySelector(`[data-page="${entry.id}"]`);
+        if (tile) tile.focus();
+      },
     }, "← Back to journal");
     const body = (entry.body || []).map((para) =>
       h("p", { class: "journal-para" }, para));
+    const title = h("h1", { class: "journal-title", tabindex: "-1" }, entry.title);
     const page = h("div", { class: "journal-page", style: `--card-accent:${entry.accent};` }, [
-      h("div", { class: "journal-emoji" }, entry.emoji),
-      h("div", { class: "journal-title" }, entry.title),
+      box("div", "journal-emoji", Art.glyph(entry.emoji)),
+      title,
       h("div", { class: "journal-body" }, body),
     ]);
     mountTo(h("div", { class: "screen" }, [
       h("div", { class: "gallery-header card" }, [back]),
       page,
     ]));
+    title.focus({ preventScroll: true });
   }
 
   function renderCrittersPane() {
@@ -111,14 +122,8 @@
     const grid = h("div", { class: "critter-grid" },
       all.map((c) => {
         const have = earned.has(c.id);
-        let art;
-        if (have && window.MR.CritterSvg && window.MR.CritterSvg[c.svg]) {
-          art = document.createElement("div");
-          art.className = "critter-art";
-          art.innerHTML = window.MR.CritterSvg[c.svg]();
-        } else {
-          art = h("div", { class: "critter-silhouette" }, "❓");
-        }
+        // Unmet critters show their own shadow: a real shape to look forward to.
+        const art = box("div", "critter-art", Art.img(c.art) + (have ? "" : `<span class="critter-q">?</span>`));
         return h("div", { class: "critter-tile " + (have ? "earned" : "locked") }, [
           art,
           h("div", { class: "critter-name" }, have ? c.name : "???"),
@@ -133,6 +138,13 @@
     ]);
   }
 
+  function friendSticker(f, have) {
+    const id = Art.forFriend(f), badge = have ? Art.friendBadge(f) : "";
+    return box("div", "friend-sticker", id
+      ? Art.img(id) + (have ? "" : `<span class="critter-q">?</span>`) + (badge ? `<span class="friend-badge">${Art.glyph(badge)}</span>` : "")
+      : (have ? f.emoji : "❓"));
+  }
+
   function renderFriendsPane() {
     const all = C.allFriends();
     const liveIds = new Set(all.map((f) => f.id));
@@ -144,7 +156,7 @@
       if (!list.length) return null;
       return h("section", { class: "friend-group" }, [
         h("h3", { class: "friend-group-title" },
-          [h("span", { class: "group-emoji" }, m.emoji || "📚"),
+          [box("span", "group-emoji", Art.moduleIcon(m)),
            h("span", {}, m.title)]),
         h("div", { class: "friend-grid" }, list.map((f) => {
           const have = earned.has(f.id);
@@ -153,7 +165,7 @@
             style: `--card-accent:${f.accent};`,
             title: have ? f.caption : "",
           }, [
-            h("div", { class: "friend-sticker" }, have ? f.emoji : "❓"),
+            friendSticker(f, have),
             h("div", { class: "friend-name" }, have ? f.name : "???"),
             h("div", { class: "friend-caption" }, have ? f.caption : ""),
           ]);
@@ -162,7 +174,7 @@
     }).filter(Boolean);
     return h("div", {}, [
       h("p", { class: "gallery-lead" },
-        `You've made ${earned.size} of ${all.length} valley friends. Pass a chapter to meet a new one.`),
+        `You've made ${earned.size} of ${all.length} valley friends. Pass chapters to meet more.`),
       h("div", { class: "friend-groups" }, groups),
     ]);
   }
@@ -199,18 +211,29 @@
 
     const header = h("div", { class: "gallery-header card" }, [
       back,
-      h("h1", { style: "margin:10px 0 0" }, `${active.emoji} ${active.label}`),
+      box("h1", "gallery-title", `<span aria-hidden="true">${Art.glyph(active.emoji)}</span> ${active.label}`),
       h("p", { class: "hint", style: "margin:6px 0 14px" },
         "Trophies you've earned, pages you've unlocked, critters you've met, and friends you've made."),
       summary,
     ]);
 
     mountTo(h("div", { class: "screen" }, [header, paneMount]));
+    markMenu(active.key);
   }
+
+  // The button in the top menu that belongs to this page.
+  function markMenu(key) {
+    TABS.forEach((t) => {
+      const btn = document.getElementById("btn-" + t.key);
+      if (!btn) return;
+      if (t.key === key) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", () => markMenu(R.parse().view === "rewards" ? R.parse().tab : null));
 
   function chip(emoji, count, label) {
     return h("div", { class: "summary-chip" }, [
-      h("span", { class: "summary-emoji" }, emoji),
+      box("span", "summary-emoji", Art.glyph(emoji)),
       h("span", { class: "summary-count" }, String(count)),
       h("span", { class: "summary-label" }, label),
     ]);

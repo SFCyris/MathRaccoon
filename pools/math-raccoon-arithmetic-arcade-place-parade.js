@@ -12,7 +12,7 @@
  *    { "mode": "expanded", "n": 4372, "hint": "4000 + 300 + 70 + 2." }
  *
  * 3) ROUND n to the nearest toPlace:
- *    { "mode": "round", "n": 4372, "toPlace": 100, "hint": "4372 → 4400." }
+ *    { "mode": "round", "n": 4372, "toPlace": 100, "hint": "The tens digit is 7. 5 or more: go up to the next hundred." }
  *    toPlace is typically 10, 100, or 1000.
  *
  * Teachers & parents: add more numbers freely. 24+ recommended.
@@ -22,30 +22,30 @@ MR.Pools.register({
   "title": "Place Parade",
   "askedPerRound": 8,
   "questions": [
-    { "mode": "read", "n": 438, "placeIdx": 0, "hint": "Last digit is the ones place." },
-    { "mode": "read", "n": 725, "placeIdx": 1, "hint": "Second from the right: the tens." },
-    { "mode": "read", "n": 619, "placeIdx": 2, "hint": "The hundreds place — leftmost here." },
-    { "mode": "read", "n": 184, "placeIdx": 0, "hint": "Ones = rightmost digit." },
-    { "mode": "read", "n": 256, "placeIdx": 1, "hint": "Tens column." },
-    { "mode": "read", "n": 421, "placeIdx": 2, "hint": "Hundreds column." },
-    { "mode": "read", "n": 503, "placeIdx": 1, "hint": "Tens column — there's a 0 to watch." },
-    { "mode": "read", "n": 862, "placeIdx": 2, "hint": "Hundreds column." },
+    { "mode": "read", "n": 438, "placeIdx": 0, "hint": "The ones digit is the last digit on the right." },
+    { "mode": "read", "n": 725, "placeIdx": 1, "hint": "The tens digit is the second digit from the right." },
+    { "mode": "read", "n": 619, "placeIdx": 2, "hint": "The hundreds digit is the first digit on the left." },
+    { "mode": "read", "n": 184, "placeIdx": 0, "hint": "The ones digit is the last digit on the right." },
+    { "mode": "read", "n": 256, "placeIdx": 1, "hint": "Look at the tile that says tens." },
+    { "mode": "read", "n": 421, "placeIdx": 2, "hint": "Look at the tile that says hundreds." },
+    { "mode": "read", "n": 503, "placeIdx": 1, "hint": "Look at the tile that says tens." },
+    { "mode": "read", "n": 862, "placeIdx": 2, "hint": "Look at the tile that says hundreds." },
 
-    { "mode": "expanded", "n": 234, "hint": "200 + 30 + 4." },
-    { "mode": "expanded", "n": 506, "hint": "500 + 0 + 6. Zero tens!" },
-    { "mode": "expanded", "n": 284, "hint": "200 + 80 + 4." },
-    { "mode": "expanded", "n": 370, "hint": "300 + 70 + 0." },
-    { "mode": "expanded", "n": 406, "hint": "400 + 0 + 6." },
-    { "mode": "expanded", "n": 789, "hint": "700 + 80 + 9." },
-    { "mode": "expanded", "n": 912, "hint": "900 + 10 + 2." },
+    { "mode": "expanded", "n": 234, "hint": "2 hundreds, 3 tens, 4 ones. Which number has these digits in this order?" },
+    { "mode": "expanded", "n": 506, "hint": "5 hundreds, no tens, 6 ones. The 0 holds the tens place. Check one place at a time." },
+    { "mode": "expanded", "n": 284, "hint": "2 hundreds, 8 tens, 4 ones. Which number has these digits in this order?" },
+    { "mode": "expanded", "n": 370, "hint": "3 hundreds, 7 tens, no ones. Check the hundreds first, then the tens." },
+    { "mode": "expanded", "n": 406, "hint": "4 hundreds, no tens, 6 ones. Check the hundreds first, then the ones." },
+    { "mode": "expanded", "n": 789, "hint": "7 hundreds, 8 tens, 9 ones. Which number has these digits in this order?" },
+    { "mode": "expanded", "n": 912, "hint": "9 hundreds, 1 ten, 2 ones. Which number has these digits in this order?" },
 
-    { "mode": "round", "n": 34,  "toPlace": 10,  "hint": "4 is less than 5 → round down." },
-    { "mode": "round", "n": 47,  "toPlace": 10,  "hint": "7 ≥ 5 → round up to 50." },
-    { "mode": "round", "n": 156, "toPlace": 10,  "hint": "The 6 says round up." },
-    { "mode": "round", "n": 234, "toPlace": 100, "hint": "Tens digit 3 → round down." },
-    { "mode": "round", "n": 567, "toPlace": 100, "hint": "Tens digit 6 → round up to 600." },
-    { "mode": "round", "n": 742, "toPlace": 100, "hint": "Tens digit 4 → round down to 700." },
-    { "mode": "round", "n": 850, "toPlace": 100, "hint": "The 5 rule — round up to 900." },
-    { "mode": "round", "n": 134, "toPlace": 100, "hint": "Tens digit 3 → round down to 100." }
+    { "mode": "round", "n": 34, "toPlace": 10, "hint": "The ones digit is 4. Less than 5: the tens digit stays the same." },
+    { "mode": "round", "n": 47, "toPlace": 10, "hint": "The ones digit is 7. 5 or more: go up to the next ten." },
+    { "mode": "round", "n": 156, "toPlace": 10, "hint": "The ones digit is 6. 5 or more: go up to the next ten." },
+    { "mode": "round", "n": 234, "toPlace": 100, "hint": "The tens digit is 3. Less than 5: the hundreds digit stays the same." },
+    { "mode": "round", "n": 567, "toPlace": 100, "hint": "The tens digit is 6. 5 or more: go up to the next hundred." },
+    { "mode": "round", "n": 742, "toPlace": 100, "hint": "The tens digit is 4. Less than 5: the hundreds digit stays the same." },
+    { "mode": "round", "n": 850, "toPlace": 100, "fact": "A number that is exactly halfway goes up.", "hint": "The tens digit is 5. 5 or more: go up to the next hundred." },
+    { "mode": "round", "n": 134, "toPlace": 100, "hint": "The tens digit is 3. Less than 5: the hundreds digit stays the same." }
   ]
 });

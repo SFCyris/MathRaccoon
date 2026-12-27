@@ -11,7 +11,7 @@
     moduleId: "reading",
     order: 6,
     title: "Ch. 6 — The Word Workshop",
-    description: "Cricket Quill's sentences have fallen apart. Reassemble them, word by word.",
+    description: "Cricket Quill's sentences have fallen apart. Put the words back in order.",
     emoji: "🧩",
     accent: "#7dd3fc",
     requires: "ch-rd-05-final-chapter",
@@ -21,7 +21,7 @@
         { speaker: "cricket",  text: "Oh! You startled me, {NAME}. I'm Cricket Quill — I help editors put sentences back together." },
         { speaker: "reading",  text: "Cricket Quill is the best in the valley. He even edited the dictionary." },
         { speaker: "cricket",  text: "A gust of wind scattered my sentences across the workbench. Every word is here, but the order is lost!" },
-        { speaker: "raccoon",  text: "Drag each word into the right slot, {NAME}. Capital first, period last." },
+        { speaker: "raccoon",  text: "Drag each word into the right slot, {NAME}. Capital first, end mark last." },
       ],
       outro: [
         { speaker: "cricket",  text: "Every sentence stitched! I couldn't have done it without you, {NAME}." },
@@ -31,6 +31,7 @@
       ],
     },
     engine: "dragDrop",
+    learnOp: "rd-op-grammar",
     engineConfig: {
       poolId: "reading-arcade-word-builder",
       problemsPerRound: 6,

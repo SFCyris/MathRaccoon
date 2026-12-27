@@ -10,7 +10,7 @@
     order: 5,
     title: "Ch. 5 — Quadrilateral Quest",
     description: "King Quilly the Hedgehog rules a kingdom of four-sided shapes. Sort them into their proper families.",
-    emoji: "🔷",
+    emoji: "quads",
     accent: "#a78bfa",
     requires: "ch-geo-04-quilt-fair",
     narrative: {
@@ -28,14 +28,9 @@
         { speaker: "narrator", text: "Quilly pins a tiny medal shaped like a rhombus onto your collar." },
       ],
     },
-    engine: "mixed",
-    engineConfig: {
-      problemsPerRound: 8,
-      engines: ["wordProblem"],
-      engineConfigs: {
-        wordProblem: { topics: ["shapes"] },
-      },
-    },
+    engine: "dragDrop",
+    engineConfig: { poolId: "geo-arcade-quad-quest", problemsPerRound: 6 },
+    learnOp: "geo-op-quadrilaterals",
     rewards: { critterOnPass: null, journalEntry: "geo-ch-05" },
   });
 })();

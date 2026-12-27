@@ -7,7 +7,7 @@
     moduleId: "arithmetic",
     order: 2,
     title: "Ch. 2 — The Bubbling Brook",
-    description: "Count stones across the stream with Rocky Raccoon.",
+    description: "Some stones fell into the water. Subtract to find how many are left.",
     emoji: "🪨",
     accent: "#7dd3fc",
     requires: "ch-ari-01-forest",

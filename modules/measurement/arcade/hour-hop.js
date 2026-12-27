@@ -7,7 +7,7 @@
     id: "arc-hour-hop",
     moduleId: "measurement",
     title: "Hour Hop",
-    description: "From start to end — count the hours between.",
+    description: "How long did it take? Count hours and minutes.",
     emoji: "🦘",
     accent: "#f9c784",
     engine: "wordProblem",

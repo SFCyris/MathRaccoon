@@ -5,7 +5,7 @@
   MR.Content.registerModule({
     id: "geometry",
     title: "Geometry",
-    subtitle: "Shapes, symmetry, area",
+    subtitle: "Shapes, area, perimeter",
     emoji: "📐",
     accent: "#6ee7b7",
     grade: "Gr. 3–4",

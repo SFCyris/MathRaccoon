@@ -18,7 +18,7 @@
     id: "dat-op-line-plot",
     moduleId: "data",
     label: "Line Plots",
-    emoji: "📈",
+    emoji: "line-plot",
     tagline: "X marks the count.",
     accent: "#ff7a93",
     strategies: [
@@ -48,7 +48,7 @@
               marks: [2, 3, 3, 4, 4, 4, 5],
               highlight: 4,
             } },
-            equation: "4 inches = 3 acorns" },
+            equation: "4 inches: 3 acorns" },
           { text: "No acorns were 1 or 6 inches, so those columns are EMPTY. That's okay — empty means zero." },
         ],
         practice: [
@@ -61,7 +61,8 @@
             } },
             options: [2, 3, 4],
             answer: 3,
-            hint: "Count the X's stacked above 3.",
+            hint: "Find 3 on the line. How many X's are above it?",
+            why: "There are 3 X's above the 3.",
           },
           {
             prompt: "Which length is most common?",
@@ -90,21 +91,20 @@
           caption: "Three 3's → three X's stacked at 3. Two 5's → two X's stacked at 5.",
         },
         watchMe: [
-          { text: "List of leaf widths: 2, 4, 4, 5, 2, 4 inches.",
+          { text: "We measured 6 leaves. Here is the list, in inches. The number line is still empty.",
             viz: { type: "linePlot", params: {
               min: 1, max: 6, step: 1, unit: "in",
-              marks: [],
-              label: "Start with an empty scale 1–6.",
+              marks: [], list: [2, 4, 4, 5, 2, 4], used: 0,
             } } },
-          { text: "Read 2. Add an X above 2.",
+          { text: "The first number is 2. Put an X above 2. Cross 2 off the list.",
             viz: { type: "linePlot", params: {
               min: 1, max: 6, step: 1, unit: "in",
-              marks: [2], highlight: 2,
+              marks: [2], highlight: 2, list: [2, 4, 4, 5, 2, 4], used: 1,
             } } },
-          { text: "Read 4. Add an X above 4. Read 4 again. Another X — now a STACK of 2.",
+          { text: "The next two numbers are 4 and 4. Put 2 X's above 4, one on top of the other.",
             viz: { type: "linePlot", params: {
               min: 1, max: 6, step: 1, unit: "in",
-              marks: [2, 4, 4], highlight: 4,
+              marks: [2, 4, 4], highlight: 4, list: [2, 4, 4, 5, 2, 4], used: 3,
             } } },
           { text: "Finish the list: 5, 2, 4. Every number becomes one X.",
             viz: { type: "linePlot", params: {
@@ -122,7 +122,8 @@
             } },
             options: [2, 3, 4],
             answer: 3,
-            hint: "Count the 4's in the list: there are three.",
+            hint: "Find every 4 in the list. Count them.",
+            why: "The list has three 4's. Each one gets an X.",
           },
           {
             prompt: "The list is: 5, 6, 5, 5, 7. Above which number is the TALLEST stack?",
@@ -132,7 +133,8 @@
             } },
             options: [5, 6, 7],
             answer: 5,
-            hint: "Count how many times each number appears. 5 appears three times.",
+            hint: "Count each number in the list. Which one comes most often?",
+            why: "5 is there three times. That makes the tallest stack.",
           },
         ],
       },
@@ -148,7 +150,7 @@
             marks: [2, 3, 3, 3, 4, 4, 5, 5, 5, 5, 6],
             label: "11 measurements total",
           } },
-          caption: "Count all X's for the total (11). Tallest stack = 5 in. Fewest = 2, 6 (tied at 1 each).",
+          caption: "Count all X's for the total (11). The tallest stack is at 5 in.",
         },
         watchMe: [
           { text: "Look at the plot — acorn lengths.",
@@ -159,8 +161,10 @@
           { text: "TOTAL acorns: count every X. 1 + 2 + 4 + 1 + 2 = 10.",
             equation: "1 + 2 + 4 + 1 + 2 = 10" },
           { text: "MOST common: the tallest stack is at 4 inches (4 acorns).",
+            viz: { type: "linePlot", params: { min: 2, max: 6, step: 1, unit: "in", highlight: 4, marks: [2, 3, 3, 4, 4, 4, 4, 5, 6, 6] } },
             equation: "Most common length: 4 in" },
           { text: "How many MORE acorns were 4 in than 5 in? 4 − 1 = 3.",
+            viz: { type: "linePlot", params: { min: 2, max: 6, step: 1, unit: "in", highlight: [4, 5], marks: [2, 3, 3, 4, 4, 4, 4, 5, 6, 6] } },
             equation: "4 − 1 = 3" },
         ],
         practice: [
@@ -185,9 +189,9 @@
             hint: "Find the column at 3 inches and the column at 5 inches. Subtract the heights.",
           },
           {
-            prompt: "Which length had the FEWEST measurements?",
+            prompt: "Which length has the fewest X's?",
             viz: { type: "linePlot", params: {
-              min: 1, max: 5, step: 1, unit: "in",
+              min: 1, max: 4, step: 1, unit: "in",
               marks: [1, 2, 2, 3, 3, 3, 4, 4],
             } },
             options: ["1 in", "2 in", "4 in"],

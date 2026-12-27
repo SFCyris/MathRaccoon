@@ -3,15 +3,16 @@
  *
  * A pool is a reusable bank of ready-to-use questions. Engines can sample
  * from a pool to build a non-repeating round, and teachers/parents can
- * expand a pool by adding more questions to its JSON data file — no code
- * changes needed.
+ * expand a pool by adding more questions to its file in pools/ — no other
+ * code changes needed.
  *
- * Pool shape (see pools/*.json.js for examples):
+ * Pool shape (see pools/*.js for examples):
  *   {
  *     id:            "reading-arcade-simile",
  *     title:         "Simile Sprint",         // human label, optional
- *     askedPerRound: 8,                        // how many questions one round asks
+ *     askedPerRound: 8,                        // questions in one round (the game's own file counts: problemsPerRound)
  *     mode:          "figurative",             // optional — reading-engine mode hint
+ *     op:            "×",                      // optional — arithmetic pools: + - × ÷
  *     questions: [
  *       {
  *         prompt:  "Her smile was as bright as the sun. What does this simile mean?",
@@ -39,6 +40,7 @@
       title: spec.title || spec.id,
       askedPerRound: spec.askedPerRound || 8,
       mode: spec.mode || null,
+      op: spec.op || null,
       questions: (spec.questions || []).slice(),
     });
   }

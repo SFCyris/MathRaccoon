@@ -24,6 +24,7 @@
         id: m.id,
         title: m.title || m.id,
         subtitle: m.subtitle || "",
+        story: m.story || "",        // name of the chapters' story, if it has one of its own
         emoji: m.emoji || "📚",
         accent: m.accent || "#c4b5fd",
         grade: m.grade || "",
@@ -58,6 +59,7 @@
         narrative: c.narrative || { intro: [], outro: [] },
         engine: c.engine || null,
         engineConfig: c.engineConfig || {},
+        learnOp: c.learnOp || null,   // lesson the "Learn more" button opens
         rewards: c.rewards || {},
       });
     },
@@ -80,6 +82,7 @@
         accent: g.accent || "#c4b5fd",
         engine: g.engine || null,
         engineConfig: g.engineConfig || {},
+        learnOp: g.learnOp || null,
         requiresPass: g.requiresPass || null,
         unlocks: g.unlocks || null,
       });
@@ -119,7 +122,7 @@
         name: c.name || c.id,
         caption: c.caption || "",
         moduleHint: c.moduleHint || null,
-        svg: c.svg || null,
+        art: c.art || c.id,
       });
     },
     getCritter(id) { return state.critters[id] || null; },
@@ -166,6 +169,7 @@
         moduleId: j.moduleId || null,
         chapterId: j.chapterId || null,
         body: (j.body || []).slice(),  // array of strings
+        finale: !!j.finale,            // earned by finishing the whole module
       });
     },
     getJournalEntry(id) { return state.journal[id] || null; },

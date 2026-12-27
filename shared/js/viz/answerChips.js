@@ -6,9 +6,9 @@
  * For autism-spectrum and challenged learners, "match the picture" beats
  * "match the digits". When an answer option can be visualized concretely
  * (coin amount, shape name, time-of-day), the runner attaches a compact
- * visual chip alongside the text via formatOption(). The kid can then
- * pattern-match the answer against the question's own viz without first
- * parsing numerals.
+ * visual chip alongside the text via formatOption(). It shows what the
+ * answer means. Where it would give the answer away (reading a clock),
+ * it is left out.
  *
  * This module is loaded BEFORE both wordProblem.js and teach.js so the
  * two render surfaces stay consistent — same chips, same colors, same
@@ -16,6 +16,7 @@
  *
  * Contract
  * --------
+ *   MR.AnswerChips.say(opt) → plain text for "the answer is …"
  *   MR.AnswerChips.format(opt, problem) → HTML string
  *     Returns the chip+text HTML for the given option, falling back to
  *     plain text when no chip type matches. The caller assigns this to
@@ -55,33 +56,19 @@
   }
 
   // ---- Shape glyphs ----------------------------------------------------
-  // Small SVG icons (24×24 viewBox). currentColor lets us tint based on
-  // .answer-btn.correct / .answer-btn.wrong state.
-  const SHAPE_GLYPHS = {
-    triangle:      `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 22,21 2,21" fill="currentColor"/></svg>`,
-    square:        `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" fill="currentColor"/></svg>`,
-    rectangle:     `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="10" fill="currentColor"/></svg>`,
-    pentagon:      `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 22,10 18,21 6,21 2,10" fill="currentColor"/></svg>`,
-    hexagon:       `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7,3 17,3 22,12 17,21 7,21 2,12" fill="currentColor"/></svg>`,
-    rhombus:       `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 22,12 12,22 2,12" fill="currentColor"/></svg>`,
-    trapezoid:     `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,5 18,5 22,19 2,19" fill="currentColor"/></svg>`,
-    parallelogram: `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7,5 22,5 17,19 2,19" fill="currentColor"/></svg>`,
-    circle:        `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/></svg>`,
-    quadrilateral: `<svg class="ans-shape" viewBox="0 0 24 24" aria-hidden="true"><polygon points="3,7 21,4 19,20 5,17" fill="currentColor"/></svg>`,
-  };
+  // The same magnet tiles as the lesson pictures, at button size.
+  const SHAPES = ["triangle", "square", "rectangle", "pentagon", "hexagon", "rhombus", "trapezoid", "parallelogram", "circle", "quadrilateral"];
   function shapeChipHtml(name) {
     if (typeof name !== "string") return "";
-    const k = name.trim().toLowerCase();
-    const glyph = SHAPE_GLYPHS[k];
-    if (!glyph) return "";
-    return `<span class="ans-chips ans-chips-shape">${glyph}</span>`;
+    const word = name.trim().toLowerCase(), k = SHAPES.includes(word) ? word : word.replace(/s$/, ""), K = window.MR.Solid;   // also "hexagons"
+    if (!SHAPES.includes(k)) return "";
+    return `<span class="ans-chips ans-chips-shape">${K.svg(52, 54, K.shape(k, 3, 1, 46, K.COL.berry, { t: 4, sw: 2.5 }), "", { cls: "ans-shape", role: 'aria-hidden="true"' })}</span>`;
   }
 
   // ---- Time-of-day mini clock -----------------------------------------
   // A stripped-down 28×28 clock for options like "3:15", "8:05". Hand
   // angles match the full clock viz formula (hour = hour*30 + minute/2,
-  // minute = minute*6) so the kid can pattern-match against the question's
-  // own clockPair viz.
+  // minute = minute*6).
   function timeChipHtml(text) {
     if (typeof text !== "string") return "";
     const m = text.match(/^\s*(\d{1,2}):(\d{2})\s*(?:a\.?m\.?|p\.?m\.?)?\s*$/i);
@@ -150,15 +137,52 @@
     return `<span class="ans-chips ans-chips-bills">${chips}</span>`;
   }
 
+  // ---- Pictures and end marks ------------------------------------------
+  // An answer that is only an emoji, or only one mark, is far too small at text
+  // size. Marks also get their name: "." is easy to miss, "+" and "÷" to mix up.
+  const MARKS = {
+    "?": "question mark", ".": "period", "!": "exclamation mark", ",": "comma",
+    "+": "add", "−": "subtract", "×": "multiply", "÷": "divide",
+  };
+  const ONLY_EMOJI = /^(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+$/u;
+
+  /** How an answer is read out in a sentence ("the answer is …"). */
+  function say(opt) {
+    if (!MARKS[opt]) return `${opt}`;
+    return "+−×÷".includes(opt) ? `${MARKS[opt]} ( ${opt} )` : `the ${MARKS[opt]} ( ${opt} )`;
+  }
+
+  // The question shows a clock and asks for its time: small clocks on the
+  // answers would let the child compare pictures without reading the clock.
+  function clockIsAsked(problem) {
+    const v = problem && problem.viz, t = v && v.params;
+    return !!v && v.type === "clock" && !!t && timeChipHtml(String(problem.answer)) !== ""
+      && String(problem.answer).trim() === `${t.hour}:${String(t.minute || 0).padStart(2, "0")}`;
+  }
+
+  // The question shows one shape and asks for its name: the same shape on an
+  // answer would let the child match pictures without counting the sides.
+  function shapeIsAsked(problem) {
+    const v = problem && problem.viz, s = v && v.type === "shapeGrid" && v.params && v.params.shapes;
+    return !!v && (v.type === "quadShape" || (!!s && s.length === 1)) && shapeChipHtml(String(problem.answer)) !== "";
+  }
+
+  // The question shows an amount to count: the same coins on an answer would
+  // point to it. Coins stay where the picture shows a price or nothing at all.
+  function coinsAreAsked(problem) {
+    return /"type":"(coinSet|barModel)"/.test(JSON.stringify((problem && problem.viz) || ""));
+  }
+
   // ---- Public entry point ---------------------------------------------
   function format(opt, problem) {
-    const suf = problem && problem.suffix ? problem.suffix : "";
+    let suf = problem && problem.suffix ? problem.suffix : "";
+    if (opt === 1) suf = suf.replace(/^(\w{3,})s$/, "$1");   // "1 hour"
     // $ is a prefix unit ($18); others suffix (18¢, 18 cm, 18 min, 18 mL).
-    const text = suf === "$" ? `$${opt}` : (suf ? `${opt} ${suf}` : `${opt}`);
+    const text = suf === "$" ? `$${opt}` : (suf ? `${opt}${suf === "¢" ? "" : " "}${suf}` : `${opt}`);
 
     // 1. Coin chip — numeric option + ¢ suffix
     if (suf === "¢" && typeof opt === "number") {
-      const chip = coinChipsHtml(opt);
+      const chip = coinsAreAsked(problem) ? "" : coinChipsHtml(opt);
       if (chip) return `<span class="ans-text">${text}</span>${chip}`;
     }
     // 2. Bill chip — numeric option + $ suffix
@@ -166,11 +190,13 @@
       const chip = billChipsHtml(opt);
       if (chip) return `<span class="ans-text">${text}</span>${chip}`;
     }
-    // 3. Shape / time / pre-formatted string
+    // 3. Shape / time / picture / mark
     if (typeof opt === "string") {
-      const shape = shapeChipHtml(opt);
+      if (MARKS[opt]) return `<span class="ans-mark" aria-hidden="true">${opt}</span><span class="ans-mark-name">${MARKS[opt]}</span>`;
+      if (ONLY_EMOJI.test(opt)) return `<span class="ans-emoji">${opt}</span>`;
+      const shape = shapeIsAsked(problem) ? "" : shapeChipHtml(opt);
       if (shape) return `<span class="ans-text">${text}</span>${shape}`;
-      const time = timeChipHtml(opt);
+      const time = clockIsAsked(problem) ? "" : timeChipHtml(opt);
       if (time) return `<span class="ans-text">${text}</span>${time}`;
     }
     // 4. Small-count dots — numeric option, no suffix or generic count
@@ -179,7 +205,9 @@
     //    suffixes where the number means a measurement, not a count.
     //    Apply ONLY when every option in the set qualifies, so the row
     //    looks consistent (no half-dotted answer cards).
-    if (typeof opt === "number" && (!suf || suf === "" || suf === "groups" || suf === "sides" || suf === "corners")) {
+    //    Not on clock questions: "the hand points to 3" is a place, not 3 things.
+    const clock = /^clock/.test((problem && problem.viz && problem.viz.type) || "");
+    if (typeof opt === "number" && !clock && (!suf || suf === "" || suf === "groups" || suf === "sides" || suf === "corners")) {
       const opts = problem && problem.options;
       if (allOptionsDottable(opts)) {
         const dots = dotsChipHtml(opt);
@@ -191,5 +219,5 @@
   }
 
   window.MR = window.MR || {};
-  window.MR.AnswerChips = { format };
+  window.MR.AnswerChips = { format, say };
 })();

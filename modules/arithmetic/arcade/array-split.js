@@ -7,7 +7,7 @@
     id: "arc-array-split",
     moduleId: "arithmetic",
     title: "Array Split",
-    description: "Fill in the distributive split so both sides match.",
+    description: "Break a big array into two smaller ones. Fill in the missing numbers.",
     emoji: "🪟",
     accent: "#6ee7b7",
     engine: "dragDrop",

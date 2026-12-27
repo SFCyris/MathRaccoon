@@ -87,13 +87,13 @@
   color: var(--c-ink, #3a2e5f);
 }
 .admin-nav-btn.active {
-  background: #ff7a93;
+  background: #b3204a;
   color: #fff;
   box-shadow: 0 2px 8px -4px rgba(255, 122, 147, 0.6);
 }
 .admin-nav-btn:focus-visible {
-  outline: 2px solid #ff7a93;
-  outline-offset: 2px;
+  outline: 4px solid #5b3fd0;
+  outline-offset: 3px;
 }
 
 /* ---------- Stat cards (Overview tab) ---------- */
@@ -114,7 +114,7 @@
   font-size: 1.9rem;
   font-weight: 800;
   font-family: var(--font-display, "Poppins", sans-serif);
-  color: #ff7a93;
+  color: #b3204a;
   line-height: 1.1;
 }
 .stat-label {
@@ -183,13 +183,13 @@
   background: rgba(255, 122, 147, 0.08);
 }
 .module-filter-btn.active {
-  background: #ff7a93;
+  background: #b3204a;
   color: #fff;
-  border-color: #ff7a93;
+  border-color: #b3204a;
 }
 .module-filter-btn:focus-visible {
-  outline: 2px solid #ff7a93;
-  outline-offset: 2px;
+  outline: 4px solid #5b3fd0;
+  outline-offset: 3px;
 }
 
 /* ---------- Shared admin inputs ---------- */
@@ -205,8 +205,9 @@
   transition: border-color 0.15s;
 }
 .admin-input:focus {
-  outline: none;
-  border-color: #ff7a93;
+  outline: 3px solid #5b3fd0;
+  outline-offset: 1px;
+  border-color: #5b3fd0;
 }
 
 .row-inline {
@@ -249,7 +250,7 @@
 
 .admin-tab-hint {
   margin: 0 0 14px;
-  color: var(--c-ink-soft, #6f6493);
+  color: #51456f;
   font-size: 0.9rem;
 }
 

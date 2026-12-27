@@ -7,7 +7,7 @@
     id: "arc-story-solver",
     moduleId: "arithmetic",
     title: "Story Solver",
-    description: "Multi-step & equal-groups stories — harder reasoning.",
+    description: "Longer stories: read, plan, then solve.",
     emoji: "🧩",
     accent: "#c4b5fd",
     engine: "wordProblem",

@@ -5,7 +5,7 @@
   MR.Content.registerModule({
     id: "measurement",
     title: "Measurement",
-    subtitle: "Length, time, money",
+    subtitle: "Length, time, money, weight, liquids",
     emoji: "📏",
     accent: "#7dd3fc",
     grade: "Gr. 3–4",

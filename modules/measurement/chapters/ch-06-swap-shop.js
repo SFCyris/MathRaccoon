@@ -28,16 +28,9 @@
         { speaker: "narrator", text: "Swap winks, slides the jar across the counter, and hangs a new sign: 'Swap & {NAME} — Official Unit-Flippers.'" },
       ],
     },
-    engine: "mixed",
-    engineConfig: {
-      problemsPerRound: 8,
-      engines: ["arithmetic", "wordProblem"],
-      arithmeticOps: ["×", "÷"],
-      engineConfigs: {
-        arithmetic:  { minFactor: 2, maxFactor: 12 },
-        wordProblem: { topics: ["time", "capacity", "length"] },
-      },
-    },
+    engine: "dragDrop",
+    engineConfig: { poolId: "mea-arcade-unit-match", problemsPerRound: 6 },
+    learnOp: "mea-op-unit-convert",
     rewards: { critterOnPass: null, journalEntry: "mea-ch-06" },
   });
 })();
