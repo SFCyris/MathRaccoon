@@ -33,7 +33,7 @@
     "😺": "baby-kitten", "🦊": "baby-fox", "🦌": "baby-fawn", "🐻": "baby-bear-cub", "🦆": "baby-duckling",
     "🐼": "baby-panda", "🐸": "baby-frog", "🐢": "baby-turtle", "🐧": "baby-penguin", "🦫": "baby-beaver",
     "🐹": "baby-hamster", "🦨": "baby-skunk", "🐐": "friend-goat", "🐝": "baby-bee", "🐞": "baby-ladybug",
-    "🦋": "baby-butterfly",
+    "🦋": "baby-butterfly", "🐴": "ca-horse", "🐇": "ca-jackrabbit", "🐦": "baby-pigeon",
   };
   const bare = (e) => String(e || "").replace(/\uFE0F/g, "");
   function forEmoji(e) { return EMOJI[bare(e)] || null; }
@@ -60,10 +60,20 @@
     "🪄": "wand", "🔚": "flag", "🔮": "ball", "🔗": "links", "🚶": "walker", "👥": "two-people", "👯": "twins",
     "🤗": "hug", "🤫": "hush", "✋": "hand", "👆": "point", "🤝": "handshake", "🦘": "kangaroo", "🙈": "monkey",
     "⭐": "icon-star", "📊": "icon-data", "📚": "icon-reading", "🤔": "raccoon-think",
+    // California Trail
+    "🌉": "bridge", "👣": "footprints", "🌊": "wave", "🥖": "bread", "🍓": "strawberry", "🎢": "coaster", "🌗": "half", "🐚": "shell", "💵": "bill",
+    "🧲": "links", "🧇": "waffle", "📦": "box", "🥇": "medal", "✕": "times", "🛣": "road", "🌵": "joshua", "🔦": "lighthouse", "🏝": "island",
+    "🏞": "valley", "🔷": "rhombus", "➡": "arrow-right", "✳": "lines-cross", "📄": "memo", "↔": "arrow-both", "🧭": "compass", "🔺": "triangle", "🔙": "arrow-back",
+    "🦴": "bone", "🚂": "train", "🚃": "train", "🌋": "volcano", "🔧": "wrench", "🌫": "fog", "🐌": "snail", "🦶": "foot", "🧊": "ice",
+    "🐣": "chick", "🤠": "hat", "🚌": "bus", "⛵": "boat", "🌧": "rain", "❄": "snowflake", "✉": "envelope", "💌": "envelope", "🌰": "acorn",
+    "🪺": "nest", "👪": "two-people", "👀": "magnifier", "✌": "twins", "💬": "bubble", "🪁": "kite", "⏱": "clock", "🚦": "traffic", "✅": "target",
+    "🖋": "feather", "🏠": "house", "💛": "heart", "🙂": "masks",
+    lake: "lake", lighthouse: "lighthouse", "ca-numbers": "icon-ca-numbers", "ca-fractions": "icon-ca-fractions", "ca-shapes": "icon-ca-shapes", "ca-reading": "icon-ca-reading",
   };
   function picture(e) {
+    if (/^(ca|raccoon)-/.test(e) && !THING[e]) return e;   // a character by its own name
     const t = THING[bare(e)];
-    return forEmoji(e) || (t ? (/^(icon|raccoon)-/.test(t) ? t : `tile-${t}`) : null);
+    return forEmoji(e) || (t ? (/^(icon|raccoon|ca)-/.test(t) ? t : `tile-${t}`) : null);
   }
 
   const FRIEND = {
@@ -81,6 +91,13 @@
     "survey-owl": "baby-owl", "data-detective": "raccoon-think",
     "paige-sparrow": "friend-sparrow", "grammy-gate-goat": "friend-goat", "whisper-tree-deer": "baby-fawn",
     "mist-otter-bard": "baby-otter", "chapters-the-cat": "baby-kitten", "reading-raccoon-mascot": "raccoon-reading",
+    // California Trail
+    "sunny-slug": "ca-slug", "goldie-grizzly": "ca-grizzly", "jojo-jackrabbit": "ca-jackrabbit", "archie-sea-lion": "ca-sea-lion",
+    "poppy-quail": "ca-quail", "trail-ranger": "raccoon-ranger", "salty-gull": "ca-gull", "ruby-ladybug": "ca-ladybug",
+    "kelpie-otter": "ca-sea-otter", "penny-pelican": "ca-pelican", "amber-monarch": "ca-monarch", "coast-ranger": "raccoon-ranger-cheer",
+    "leo-mountain-lion": "ca-mountain-lion", "dusty-tortoise": "ca-tortoise", "wanda-whale": "ca-gray-whale", "finn-island-fox": "ca-island-fox",
+    "boulder-bighorn": "ca-bighorn", "canyon-ranger": "raccoon-ranger-think", "sabby-saber-tooth": "ca-saber-cub", "springy-frog": "ca-frog",
+    "casey-kitten": "ca-rail-kitten", "ash-owl": "ca-lassen-owl", "skye-condor": "ca-condor", "golden-reader": "raccoon-ranger-read",
   };
   function forFriend(f) { return (f && FRIEND[f.id]) || null; }
 
@@ -88,11 +105,11 @@
   // and cards only. Inside a maths picture the glyph must match the question text.
   // `bookId`: in the reading book the raccoon is Reading Raccoon, with his glasses.
   function glyph(emoji, cls, bookId) {
-    const own = picture(emoji), id = own === "raccoon-happy" && bookId === "reading" ? "raccoon-reading" : own;
+    const own = picture(emoji), id = own === "raccoon-happy" && /reading$/.test(bookId) ? "raccoon-reading" : own;
     return id ? img(id, { cls }) : esc(emoji);
   }
 
-  const MODULES = ["arithmetic", "measurement", "geometry", "data", "reading"];
+  const MODULES = ["arithmetic", "measurement", "geometry", "data", "reading", "ca-numbers", "ca-fractions", "ca-shapes", "ca-reading"];
   function moduleIcon(m) {
     return MODULES.includes(m.id) ? img(`icon-${m.id}`) : esc(m.emoji);
   }

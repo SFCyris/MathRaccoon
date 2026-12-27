@@ -95,7 +95,7 @@ MR.Pools.register({
       "hint":    "Think of a bee. It flies from flower to flower all day." },
 
     { "prompt": "<em>The lake was like a mirror.</em><br>What does this simile mean?",
-      "viz": {"type": "likePair", "params": {"a": {"icon": "🏞️", "text": "the lake"}, "b": {"icon": "🪞", "text": "a mirror"}}},
+      "viz": {"type": "likePair", "params": {"a": {"icon": "lake", "text": "the lake"}, "b": {"icon": "🪞", "text": "a mirror"}}},
       "options": ["The lake was very still and shiny.", "The lake was made of glass.", "The lake was on a wall.", "The lake was small."],
       "answer":  "The lake was very still and shiny.",
       "hint":    "What do you see when you look into a mirror?" },

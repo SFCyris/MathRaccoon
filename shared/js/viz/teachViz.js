@@ -435,7 +435,8 @@
   register("barModel", function ({ whole = null, parts = [], label = null, unit = "" }, ctx) {
     const W = lineW() - 40, x0 = 14, x1 = W - 22, H = 66, y = 40;
     const sum = parts.reduce((s, p) => s + (p.value || 0), 0) || 1;
-    const open = whole === "?" || whole == null;          // whole: number, "?" or left out
+    const named = typeof whole === "string" && whole !== "?";   // a letter for the number to find: "n"
+    const open = whole === "?" || whole == null || named; // whole: number, "?", a letter or left out
     const total = Math.max(sum, open ? 0 : whole), px = (x1 - x0) / total;
     const amount = (v) => unit === "$" ? `$${v}` : `${v}${unit}`;
     const out = [K.tray({ x: x0, y, w: x1 - x0, h: H })];
@@ -464,7 +465,7 @@
       out.push(`<path d="M${x0} ${by - 9}v9H${x1}v-9" fill="none" stroke="${SOFT}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`);
       const found = parts.some((p) => String(p.label).trim() === "?");
       out.push(whole != null || !found
-        ? K.chip((x0 + x1) / 2, by + 2, open ? "?" : amount(whole), { s: 20, c: open ? "#ffd5de" : COL.sun, ink: open ? "#b3204a" : INK, min: 48 }) : "");
+        ? K.chip((x0 + x1) / 2, by + 2, named ? whole : open ? "?" : amount(whole), { s: 20, c: open ? "#ffd5de" : COL.sun, ink: open ? "#b3204a" : INK, min: 48 }) : "");
     }
     return wrap("teach-barmodel teach-fraction", K.svg(W, y + H + (showWhole ? 52 : 26), out.join(""),
       `Bar model: ${parts.map((p) => p.label || p.value).join(", ")}${whole != null ? `; whole bar is ${amount(whole)}` : ""}`), label);
@@ -866,7 +867,7 @@
   // highlight: label of the bar the lesson is talking about right now.
   register("barChart", function ({ bars = [], yMax = null, label = null, highlight = null }, ctx) {
     const W = narrow() ? 420 : 600, x0 = 52, y0 = 268, top = 26, peak = yMax || Math.max(...bars.map((b) => b.value || 0), 1);
-    const step = peak > 50 ? 10 : peak > 20 ? 5 : peak > 10 ? 2 : 1, max = Math.ceil(peak / step) * step, py = (y0 - top) / max;
+    const step = peak > 200 ? 100 : peak > 50 ? 10 : peak > 20 ? 5 : peak > 10 ? 2 : 1, max = Math.ceil(peak / step) * step, py = (y0 - top) / max;
     const slot = (W - x0 - 14) / Math.max(1, bars.length), bw = Math.min(74, slot * .62), out = [K.shadow(x0 + (W - x0) / 2, y0 + 12, (W - x0) / 2, 10)];
     for (let v = 0; v <= max; v += step) {
       const y = y0 - v * py;
@@ -911,15 +912,17 @@
   });
 
   //   list, used: the measurements still to be plotted, the first `used` crossed off
-  register("linePlot", function ({ min = 1, max = 8, step = 1, marks = [], unit = "", label = null, highlight = null, list = null, used = 0 }) {
-    const ticks = [], counts = {};
-    for (let v = min; v <= max + 1e-9; v += step) ticks.push(v);
+  //   scale: { frac: true } prints 1 1/4 as a stacked fraction (grade4Viz.js)
+  register("linePlot", function ({ min = 1, max = 8, step = 1, marks = [], unit = "", label = null, highlight = null, list = null, used = 0, scale = null }) {
+    const Util = window.MR.Engines.Util, ticks = Util.steps(min, max, step), counts = {}, deep = scale && scale.frac ? 24 : 0;
     marks.forEach((m) => { counts[m] = (counts[m] || 0) + 1; });
-    const col = 66, pad = 34, rowH = 30, W = pad * 2 + ticks.length * col, y = Math.max(3, ...Object.values(counts)) * rowH + 24, out = [];
+    const col = ticks.length > 8 && narrow() ? 46 : 66, pad = 34, rowH = 30, W = pad * 2 + ticks.length * col, y = Math.max(3, ...Object.values(counts)) * rowH + 24, out = [];
+    // Many ticks on a small screen: every second label, so that they can be read.
+    const thin = ticks.length > 11 && narrow() ? 2 : 1;
     let k = 0;
     ticks.forEach((v, i) => {
       const x = pad + i * col + col / 2, lit = highlight != null && [].concat(highlight).some((q) => Number(q) === Number(v));
-      if (lit) out.push(`<rect x="${x - col / 2 + 4}" y="4" width="${col - 8}" height="${y + 44}" rx="14" fill="#fff0b3" stroke="${COL.sun}" stroke-width="3"/>`);
+      if (lit) out.push(`<rect x="${x - col / 2 + 4}" y="4" width="${col - 8}" height="${y + 44 + deep}" rx="14" fill="#fff0b3" stroke="${COL.sun}" stroke-width="3"/>`);
     });
     out.push(rail(pad + col / 2, W - pad - col / 2, y));
     ticks.forEach((v, i) => {
@@ -928,11 +931,11 @@
         const cy = y - 28 - q * rowH;
         out.push(`<g class="lp-mark" style="animation-delay:${200 + k++ * 80}ms">${K.tube(`M${x - 8} ${cy - 8}L${x + 8} ${cy + 8}M${x + 8} ${cy - 8}L${x - 8} ${cy + 8}`, COL.coral, 6)}</g>`);
       }
-      out.push(`<line x1="${x}" y1="${y - 8}" x2="${x}" y2="${y + 8}" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>` + K.text(x, y + 39, v, { s: 21 }));
+      out.push(`<line x1="${x}" y1="${y - 8}" x2="${x}" y2="${y + 8}" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>` + (i % thin ? "" : deep ? window.MR.Grade4.frac(x, y + 42, Util.onScale(scale, v), { s: 18 }) : K.text(x, y + 39, v, { s: 21 })));
     });
-    if (unit) out.push(K.text(W / 2, y + 66, unit, { s: 20, c: SOFT }));
+    if (unit) out.push(K.text(W / 2, y + 66 + deep, unit, { s: 20, c: SOFT }));
     const row = list ? `<div class="lp-list" aria-label="Numbers to plot: ${list.join(", ")}. ${used} done.">${list.map((v, i) => `<span class="${i < used ? "is-used" : ""}">${v}</span>`).join("")}</div>` : "";
-    return wrap("teach-lineplot", row + K.svg(W, y + (unit ? 78 : 54), out.join(""), `Line plot. ${ticks.filter((v) => counts[v]).map((v) => `${counts[v]} at ${v}`).join(", ") || "No marks yet"}`, { max: Math.min(640, W * 1.15) }), label);
+    return wrap("teach-lineplot", row + K.svg(W, y + (unit ? 78 : 54) + deep, out.join(""), `Line plot. ${ticks.filter((v) => counts[v]).map((v) => `${counts[v]} at ${v}`).join(", ") || "No marks yet"}`, { max: Math.min(640, W * 1.15) }), label);
   });
 
   // `label` replaces the key line. showTally:false for questions where the
@@ -964,7 +967,7 @@
   // A lesson fills a box once that step is worked out: { do: "− 9", why: "lost", now: 39 }.
   register("steps", function ({ start = "", steps = [], label = null }) {
     return wrap("teach-steps", `<div class="tv-steps"><span class="tv-step-box">${start}</span>${steps.map((s, i) =>
-      `<span class="tv-step-do"><b>${s.do}</b><small>${s.why || ""}</small><i aria-hidden="true">➜</i></span><span class="tv-step-box${s.now == null ? " is-unknown" : ""}${i === steps.length - 1 ? " is-goal" : ""}">${s.now == null ? "?" : s.now}</span>`).join("")}</div>`, label);
+      `<span class="tv-step"><span class="tv-step-do"><b>${s.do}</b><small>${s.why || ""}</small><i aria-hidden="true">➜</i></span><span class="tv-step-box${s.now == null ? " is-unknown" : ""}${i === steps.length - 1 ? " is-goal" : ""}">${s.now == null ? "?" : s.now}</span></span>`).join("")}</div>`, label);
   });
 
   // twoSides — "true or false?" equations: work out each side, then compare.
@@ -992,13 +995,13 @@
       if (r.value === small && small < big) {
         const gx = x0 + w + 9, gw = x1 - gx;
         out.push(gap === "?" ? K.well({ x: gx, y: y + 1, w: gw, h: H - 2, c: "#ffe3ea", dash: COL.coral }) + unknown(gx + gw / 2, y + H / 2, 32)
-          : K.well({ x: gx, y: y + 1, w: gw, h: H - 2, c: "#fff0b3", dash: "#d9a400" }) + K.chip(gx + gw / 2, y + H / 2, `${gap}${u}`, { s: 20, c: COL.sun, min: 40 }));
+          : K.well({ x: gx, y: y + 1, w: gw, h: H - 2, c: "#fff0b3", dash: "#d9a400" }) + (gap === null ? "" : K.chip(gx + gw / 2, y + H / 2, `${gap}${u}`, { s: 20, c: COL.sun, min: 40 })));
       }
     });
     const top = 6, bottom = 14 + 2 * H + 24 + 10, ex = x0 + small * px;
     out.push(`<path d="M${n(ex + 4)} ${top}V${bottom}" stroke="${COL.coral}" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/>`);
     return wrap("teach-comparebars", K.svg(W, bottom + 6, out.join(""),
-      `${a.name}: ${a.value}${u}. ${b.name}: ${b.value}${u}. ${gap === "?" ? "How many more?" : `Difference: ${gap}${u}`}`), label);
+      `${a.name}: ${a.value}${u}. ${b.name}: ${b.value}${u}. ${gap === "?" ? "How many more?" : gap === null ? "" : `Difference: ${gap}${u}`}`), label);
   });
 
   // clues — riddle clues as separate cards, each with a picture of what to check.

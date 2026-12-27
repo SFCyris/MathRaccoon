@@ -38,6 +38,27 @@
     { id: "baby-penguin",     name: "Baby Penguin",     caption: "Lines up in neat rows",    moduleHint: "data",        art: "baby-penguin" },
     { id: "baby-pigeon",      name: "Baby Pigeon",      caption: "Counts the flock",         moduleHint: "data",        art: "baby-pigeon" },
     { id: "baby-frog",        name: "Baby Frog",        caption: "Lily-pad plotter",         moduleHint: "data",        art: "baby-frog" },
+    // California Trail (grade 4)
+    { id: "ca-slug", name: "Banana Slug", caption: "Yellow and never in a hurry", moduleHint: "ca-numbers", art: "ca-slug" },
+    { id: "ca-grizzly", name: "Golden Grizzly", caption: "Smells every poppy", moduleHint: "ca-numbers", art: "ca-grizzly" },
+    { id: "ca-jackrabbit", name: "Jackrabbit", caption: "All ears, all the time", moduleHint: "ca-numbers", art: "ca-jackrabbit" },
+    { id: "ca-sea-lion", name: "Sea Lion Pup", caption: "Naps on the dock", moduleHint: "ca-numbers", art: "ca-sea-lion" },
+    { id: "ca-quail", name: "California Quail", caption: "The best hair in the state", moduleHint: "ca-numbers", art: "ca-quail" },
+    { id: "ca-gull", name: "Western Gull", caption: "Where is the bread?", moduleHint: "ca-fractions", art: "ca-gull" },
+    { id: "ca-sea-otter", name: "Sea Otter", caption: "Eats lunch lying down", moduleHint: "ca-fractions", art: "ca-sea-otter" },
+    { id: "ca-ladybug", name: "Berry Ladybug", caption: "Farm helper with spots", moduleHint: "ca-fractions", art: "ca-ladybug" },
+    { id: "ca-pelican", name: "Brown Pelican", caption: "Dives from high up", moduleHint: "ca-fractions", art: "ca-pelican" },
+    { id: "ca-monarch", name: "Monarch", caption: "Likes flowers and warm trees", moduleHint: "ca-fractions", art: "ca-monarch" },
+    { id: "ca-mountain-lion", name: "Mountain Lion Cub", caption: "Quiet paws", moduleHint: "ca-shapes", art: "ca-mountain-lion" },
+    { id: "ca-tortoise", name: "Desert Tortoise", caption: "Loves a cool burrow", moduleHint: "ca-shapes", art: "ca-tortoise" },
+    { id: "ca-gray-whale", name: "Gray Whale Calf", caption: "Whoosh!", moduleHint: "ca-shapes", art: "ca-gray-whale" },
+    { id: "ca-island-fox", name: "Island Fox", caption: "As small as a cat", moduleHint: "ca-shapes", art: "ca-island-fox" },
+    { id: "ca-bighorn", name: "Bighorn Lamb", caption: "Not afraid of heights", moduleHint: "ca-shapes", art: "ca-bighorn" },
+    { id: "ca-saber-cub", name: "Saber-Tooth Cub", caption: "From very long ago", moduleHint: "ca-reading", art: "ca-saber-cub" },
+    { id: "ca-frog", name: "Red-Legged Frog", caption: "Jumps first, thinks later", moduleHint: "ca-reading", art: "ca-frog" },
+    { id: "ca-rail-kitten", name: "Conductor Kitten", caption: "All aboard!", moduleHint: "ca-reading", art: "ca-rail-kitten" },
+    { id: "ca-lassen-owl", name: "Mountain Owl", caption: "Reads by moonlight", moduleHint: "ca-reading", art: "ca-lassen-owl" },
+    { id: "ca-condor", name: "California Condor", caption: "Saved, and flying again", moduleHint: "ca-reading", art: "ca-condor" },
   ];
   CATALOG.forEach((c) => C.registerCritter(c));
 })();

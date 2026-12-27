@@ -199,6 +199,15 @@
     trapezoid: [[27, 24], [73, 24], [96, 76], [4, 76]],
     "right-triangle": [[14, 8], [92, 88], [14, 88]],
     "triangle-down": [[6, 14], [94, 14], [50, 90]],
+    // Triangles by their sides and angles. Sides that differ, differ clearly.
+    equilateral: [[50, 8], [94, 84.2], [6, 84.2]],
+    isosceles: [[50, 6], [78, 92], [22, 92]],
+    scalene: [[62, 14], [84, 88], [14, 88]],
+    "obtuse-scalene": [[30, 54], [96, 80], [4, 80]],
+    "obtuse-isosceles": [[50, 52], [96, 80], [4, 80]],
+    "right-scalene": [[12, 36], [96, 84], [12, 84]],
+    "right-isosceles": [[14, 14], [86, 86], [14, 86]],
+    "right-trapezoid": [[20, 20], [62, 20], [94, 80], [20, 80]],
     kite: [[50, 5], [82, 36], [50, 95], [18, 36]],
     quadrilateral: [[20, 18], [88, 30], [74, 86], [8, 72]],
   };
@@ -221,6 +230,15 @@
     return (SHAPES[kind] || SHAPES.quadrilateral).map(([px, py]) => [x + px * size / 100, y + py * size / 100]);
   }
 
+  /** Sides of the same length get the same number of short strokes: one for the first group, two for the next. */
+  function equalMarks(p, size, scale = 1, c = "#c22a51") {
+    const k = p.length, side = (i) => { const [a, b] = [p[i], p[(i + 1) % k]]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, len: Math.hypot(b[0] - a[0], b[1] - a[1]), turn: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI }; };
+    const groups = [];
+    p.forEach((_, i) => { const s = side(i), g = groups.find((h) => Math.abs(h[0].len - s.len) < size * .012); if (g) g.push(s); else groups.push([s]); });
+    return groups.filter((g) => g.length > 1).map((g, gi) => g.map((s) => Array.from({ length: gi + 1 }, (_, t) =>
+      `<path d="M0 -10V10" transform="translate(${n(s.x)} ${n(s.y)}) rotate(${n(s.turn)}) scale(${scale}) translate(${t * 8 - gi * 4} 0)" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`).join("")).join("")).join("");
+  }
+
   /** Wrap drawing in an <svg>. `max` is the largest width it should ever show at. */
   function svg(w, h, inner, aria, o = {}) {
     const attr = String(aria || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -231,7 +249,7 @@
   window.MR = window.MR || {};
   window.MR.Solid = {
     INK, SOFT, COL, SERIES, mix, light, dark, paint, paints, n,
-    shadow, block, tile, well, tray, ball, tube, text, chip, shape, shapePoints, svg, fractionTray, machineBox,
+    shadow, block, tile, well, tray, ball, tube, text, chip, shape, shapePoints, equalMarks, svg, fractionTray, machineBox,
     has: (kind) => kind === "circle" || !!SHAPES[kind],
   };
 })();

@@ -476,6 +476,7 @@
         options: shuffle(q.options.slice()),   // pools list the right answer first
         answer:  q.answer,
         hint:    q.hint || "",
+        why:     q.why || "",
         viz:     q.viz || null,
         _learnOp: q.learn || null,
       }));

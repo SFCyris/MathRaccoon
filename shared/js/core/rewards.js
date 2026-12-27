@@ -8,7 +8,7 @@
  *   MR.Rewards.earnCritter(critter)        — ditto
  *   MR.Rewards.unlockJournal(entry)        — ditto
  *   MR.Rewards.checkAchievements(ctx)      — runs Achievements.check + toasts each
- *   MR.Rewards.dripCritter()               — picks next unearned critter if totalCorrect crossed a 5-boundary
+ *   MR.Rewards.dripCritter(moduleId)       — picks next unearned critter if totalCorrect crossed a 5-boundary
  *   MR.Rewards.onChapterPassed(chapterId)  — awards friend, maybe module mascot
  */
 (function () {
@@ -93,10 +93,12 @@
     return earned;
   }
 
-  // Pick the next unearned critter (catalog order) and award it.
-  // Used by the 1-per-5-correct drip.
-  function dripCritter() {
-    const all = C.allCritters();
+  // Pick the next unearned critter and award it: first one of the same part of
+  // the app (valley or California Trail), there first one of the book being
+  // played, else in catalog order. Used by the 1-per-5-correct drip.
+  function dripCritter(moduleId) {
+    const here = C.isTrail(moduleId), rank = (c) => (C.isTrail(c.moduleHint) !== here ? 2 : here && c.moduleHint !== moduleId ? 1 : 0);
+    const all = C.allCritters().sort((a, b) => rank(a) - rank(b));
     const owned = new Set(S.getCritters());
     for (const c of all) {
       if (!owned.has(c.id)) {
@@ -110,7 +112,7 @@
   }
 
   // Call after each answer — awards a new critter every 5th correct total.
-  function maybeDripAfterAnswer() {
+  function maybeDripAfterAnswer(moduleId) {
     const totals = S.getTotals();
     // Before/after deltas aren't tracked, but we can use modulo of totals.correct:
     if (totals.correct > 0 && totals.correct % 5 === 0) {
@@ -118,7 +120,7 @@
       // Guard: record last-drip-count in memory; if we see the same count twice, skip.
       if (maybeDripAfterAnswer._lastCount === totals.correct) return null;
       maybeDripAfterAnswer._lastCount = totals.correct;
-      return dripCritter();
+      return dripCritter(moduleId);
     }
     return null;
   }

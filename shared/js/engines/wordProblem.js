@@ -359,7 +359,9 @@
   //     answer: 42,                  // number — the correct numeric answer
   //     options?: [42, 40, 51, 37],  // optional — engine builds options if missing
   //     suffix?: "cm" | "¢" | ...,   // optional unit label
-  //     hint?: "Add both amounts." }
+  //     hint?: "Add both amounts.",  // a first step, shown when the child asks
+  //     why?: "15 + 20 = 35.",       // the explanation, shown after a wrong answer
+  //     learn?: "ari-op-addition" }  // its lesson, if not the game's own
   function planRound(cfg = {}, total = 0) {
     if (!cfg.poolId || !window.MR.Pools || !window.MR.Pools.has(cfg.poolId)) return null;
     const drawn = window.MR.Pools.sample(cfg.poolId, total);
@@ -367,9 +369,13 @@
   }
 
   // Worded choices are shuffled so the right one has no favourite place. Numbers
-  // stay in counting order and True / False stay where the child expects them.
+  // ("7", "4,500", "$3.05", "1 3/8", "5/8 inch", "between 1 and 2") stay in
+  // counting order, and < > = and True / False stay where the child expects them.
+  const NUMBER = /^\$?(\d[\d,]*(\.\d+)?|(\d+ )?\d+\/\d+|\d+ and \d+)( ?[a-z°]+)*$/;
+  const LETTER = /^[A-Z]$/;   // names of pictures: the choices stand in the order of the pictures
+  const SIGNS = /^(&lt;|&gt;|[<>=])$/;
   function orderOptions(opts) {
-    const fixed = opts.every((o) => !isNaN(Number(o))) || opts.map(String).join() === "True,False";
+    const fixed = opts.every((o) => NUMBER.test(o)) || opts.every((o) => SIGNS.test(o)) || opts.every((o) => LETTER.test(o)) || opts.map(String).join() === "True,False";
     return fixed ? opts : shuffle(opts);
   }
 
@@ -379,7 +385,8 @@
     const rawAnswer = q.answer;
     const isNumeric = typeof rawAnswer === "number"
       || (typeof rawAnswer === "string" && rawAnswer.trim() !== "" && !isNaN(Number(rawAnswer)));
-    const answer = isNumeric ? Number(rawAnswer) : rawAnswer;
+    // An answer that stands among the choices exactly as written ("4", "0.40") stays as it is.
+    const answer = isNumeric && !(q.options || []).includes(rawAnswer) ? Number(rawAnswer) : rawAnswer;
     const options = (q.options && q.options.length)
       ? orderOptions(q.options.slice())
       : (isNumeric
@@ -395,8 +402,10 @@
       answer,
       options,
       suffix: q.suffix || "",
-      fact: q.fact || "",
+      fact: q.fact || "", know: q.know,
+      why: q.why || "",         // shown after a wrong answer
       _hint: q.hint || "",
+      _learnOp: q.learn || null,
       // Preserve the viz spec so renderVisual() can show a per-question
       // visualization. Without this passthrough, the pool's viz field
       // would be silently dropped at round-build time.
@@ -443,7 +452,9 @@
     if (p && p.viz && window.MR && window.MR.Viz && window.MR.Viz.render) {
       const node = window.MR.Viz.render(p.viz, { practice: true, ask: p.answer });
       if (node) {
-        return `<div class="wp-visual wp-visual-viz" aria-hidden="true">${node.outerHTML}</div>`;
+        // The labels inside a picture can say too much ("8 rows of 6"). A screen
+        // reader gets the kind of picture only, so that a child can ask about it.
+        return `<div class="wp-visual wp-visual-viz" role="img" aria-label="${pictureName(p.viz)}"><div class="wp-visual-inner" aria-hidden="true">${node.outerHTML}</div></div>`;
       }
     }
     return `
@@ -452,6 +463,15 @@
         <div class="wp-hint-bar">Think it through slowly — read it twice.</div>
       </div>`;
   }
+
+  const PICTURE = {
+    numberLine: "a number line", trailLine: "a number line", fractionNumline: "a number line", clock: "a clock", digitalClock: "a clock", clockPair: "two clocks", timeline: "a time line",
+    coinSet: "coins", barChart: "a bar graph", linePlot: "a line plot", pictograph: "a picture graph", tally: "tally marks", tallyChart: "a tally chart", array: "rows of dots", equalGroups: "equal groups",
+    barModel: "a bar with its parts", timesBars: "two bars", compareBars: "two bars", fractionBar: "a fraction bar", fractionBarPair: "two fraction bars", fractionPairs: "fraction bars", fractionTape: "fraction bars", mixedBars: "fraction bars",
+    decimalGrid: "a square cut into equal parts", shapeGrid: "shapes", quadShape: "a shape", figures: "shapes", lineFigs: "lines and angles", angle: "an angle", mirror: "a shape", plan: "a rectangle with its sides", areaGrid: "a grid of squares", perimeterShape: "a shape with its sides",
+    placeChart: "a place value chart", placeValue: "place value blocks", columnSum: "numbers in columns", areaModel: "a box model", factorRects: "rectangles of tiles", factorRainbow: "factor pairs", multipleStrip: "a counting row", functionTable: "a table", unitTable: "a table", caMap: "a map of California", amounts: "the numbers of the story",
+  };
+  const pictureName = (viz) => `Picture: ${PICTURE[viz.type] || "it belongs to the question"}`;
 
   function hintFor(p) {
     if (p && p._hint) return p._hint;

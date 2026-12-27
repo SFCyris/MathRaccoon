@@ -25,12 +25,28 @@
     screen.appendChild(node);
   }
 
+  // The California Trail is counted on its own: a grade 3 collection that is
+  // complete stays complete ("44 of 44") when the grade 4 books are there too.
+  //   isTrail(item), lead(have, all), grid(items) → what is shown for one part
+  function parts(items, have, isTrail, lead, grid) {
+    return h("div", {}, [false, true].map((trail) => {
+      const list = items.filter((x) => isTrail(x) === trail);
+      if (!list.length) return null;
+      return h("section", { class: "gallery-part" }, [
+        trail ? box("h2", "gallery-part-title", `${Art.img("raccoon-ranger")}<span>California Trail</span>`) : null,
+        h("p", { class: "gallery-lead" }, lead(list.filter((x) => have.has(x.id)).length, list.length)),
+        grid(list),
+      ].filter(Boolean));
+    }).filter(Boolean));
+  }
+  const ofTrailBook = (x) => C.isTrail(x.moduleId);
+
   // ---------- tab panes ----------
   function renderTrophiesPane() {
     const defs = A.all();
     const earned = new Set(S.getAchievements());
-    const grid = h("div", { class: "trophy-grid" },
-      defs.map((d) => {
+    const grid = (list) => h("div", { class: "trophy-grid" },
+      list.map((d) => {
         const have = earned.has(d.id);
         return h("div", {
           class: "trophy-tile " + (have ? "earned" : "locked"),
@@ -42,11 +58,7 @@
         ]);
       })
     );
-    return h("div", {}, [
-      h("p", { class: "gallery-lead" },
-        `You've earned ${earned.size} of ${defs.length} trophies.`),
-      grid,
-    ]);
+    return parts(defs, earned, (d) => !!d.trail, (k, all) => `You've earned ${k} of ${all} trophies.`, grid);
   }
 
   function renderJournalPane() {
@@ -57,10 +69,9 @@
     const unlocked = new Set(S.getJournal().filter((id) => liveIds.has(id)));
 
     // Group by module so the grid mirrors the Friends tab's visual rhythm.
-    const modules = C.allModules();
-    const groups = modules.map((m) => {
+    const groups = (some) => C.allModules().map((m) => {
       // In reading order: the page about the whole book comes after its chapters.
-      const list = entries.filter((e) => e.moduleId === m.id).sort((a, b) => !a.chapterId - !b.chapterId);
+      const list = some.filter((e) => e.moduleId === m.id).sort((a, b) => !a.chapterId - !b.chapterId);
       if (!list.length) return null;
       return h("section", { class: "journal-group" }, [
         h("h3", { class: "journal-group-title" }, [
@@ -84,11 +95,8 @@
       ]);
     }).filter(Boolean);
 
-    return h("div", {}, [
-      h("p", { class: "gallery-lead" },
-        `You've unlocked ${unlocked.size} of ${entries.length} journal pages.`),
-      h("div", { class: "journal-groups" }, groups),
-    ]);
+    return parts(entries, unlocked, ofTrailBook, (k, all) => `You've unlocked ${k} of ${all} journal pages.`,
+      (some) => h("div", { class: "journal-groups" }, groups(some)));
   }
 
   function openJournalPage(entry) {
@@ -119,8 +127,8 @@
     const all = C.allCritters();
     const liveIds = new Set(all.map((c) => c.id));
     const earned = new Set(S.getCritters().filter((id) => liveIds.has(id)));
-    const grid = h("div", { class: "critter-grid" },
-      all.map((c) => {
+    const grid = (list) => h("div", { class: "critter-grid" },
+      list.map((c) => {
         const have = earned.has(c.id);
         // Unmet critters show their own shadow: a real shape to look forward to.
         const art = box("div", "critter-art", Art.img(c.art) + (have ? "" : `<span class="critter-q">?</span>`));
@@ -131,11 +139,8 @@
         ]);
       })
     );
-    return h("div", {}, [
-      h("p", { class: "gallery-lead" },
-        `You've met ${earned.size} of ${all.length} critters. One more appears every five correct answers.`),
-      grid,
-    ]);
+    return parts(all, earned, (c) => C.isTrail(c.moduleHint),
+      (k, n) => `You've met ${k} of ${n} critters.${k < n ? " One more appears every five correct answers." : ""}`, grid);
   }
 
   function friendSticker(f, have) {
@@ -150,9 +155,8 @@
     const liveIds = new Set(all.map((f) => f.id));
     const earned = new Set(S.getFriends().filter((id) => liveIds.has(id)));
     // Group by module
-    const modules = C.allModules();
-    const groups = modules.map((m) => {
-      const list = all.filter((f) => f.moduleId === m.id);
+    const groups = (some) => C.allModules().map((m) => {
+      const list = some.filter((f) => f.moduleId === m.id);
       if (!list.length) return null;
       return h("section", { class: "friend-group" }, [
         h("h3", { class: "friend-group-title" },
@@ -172,11 +176,9 @@
         })),
       ]);
     }).filter(Boolean);
-    return h("div", {}, [
-      h("p", { class: "gallery-lead" },
-        `You've made ${earned.size} of ${all.length} valley friends. Pass chapters to meet more.`),
-      h("div", { class: "friend-groups" }, groups),
-    ]);
+    return parts(all, earned, ofTrailBook,
+      (k, n) => `You've made ${k} of ${n} friends.${k < n ? " Pass chapters to meet more." : ""}`,
+      (some) => h("div", { class: "friend-groups" }, groups(some)));
   }
 
   function moduleLabel(id) {

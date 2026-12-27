@@ -154,8 +154,9 @@
     const SECTION_META = {
       math:    { title: "Math Raccoon",    art: "raccoon-happy",   sub: "Numbers, shapes & measurement" },
       reading: { title: "Reading Raccoon", art: "raccoon-reading", sub: "Words, stories & meaning" },
+      california: { title: "California Trail", art: "raccoon-ranger", sub: "Grade 4 math & reading" },
     };
-    const ORDER = ["math", "reading"];
+    const ORDER = ["math", "reading", "california"];
 
     const bySection = {};
     modules.forEach((m) => {
@@ -299,7 +300,7 @@
     ]);
 
     // ---- Build tab panes ----
-    const isReading = m.section === "reading";
+    const isReading = m.subject === "reading";
     // Games a parent has switched off are not shown at all.
     const games = C.gamesForModule(moduleId).filter((g) => S.isGameEnabled(g.id));
     const chapters = C.chaptersForModule(moduleId);
@@ -459,7 +460,7 @@
         box("span", "more-book-icon", Art.moduleIcon(o)),
         h("span", { class: "more-book-text" }, [
           h("b", {}, o.title),
-          h("span", {}, `${C.chaptersForModule(o.id).length} chapters`),
+          h("span", {}, `${C.isTrail(o.id) && !C.isTrail(moduleId) ? "Grade 4 · " : ""}${C.chaptersForModule(o.id).length} chapters`),
         ]),
       ]))),
     ]);

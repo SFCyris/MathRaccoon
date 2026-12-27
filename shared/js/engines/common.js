@@ -35,7 +35,28 @@
     return shuffle(Array.from(set)).slice(0, 4).map((s) => JSON.parse(s));
   }
 
+  // 1.375 → "1 3/8": halves, fourths, eighths … in lowest terms.
+  // `denom`: keep these pieces (8 → "4/8" and not "1/2").
+  function frac(v, denom) {
+    const whole = Math.floor(v + .002), rest = v - whole;
+    if (rest < .002) return String(whole);
+    const d = denom || [2, 3, 4, 5, 6, 8, 10, 12].find((k) => Math.abs(rest * k - Math.round(rest * k)) < .002) || 100;
+    return `${whole ? `${whole} ` : ""}${Math.round(rest * d)}/${d}`;
+  }
+  // 45300 → "45,300". Numbers up to 9999 of the other books stay without a comma.
+  const comma = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  // How a scale prints its numbers: { frac: true }, { frac: 8 } (always eighths), { places: 2 }, { comma: true } or plain.
+  function onScale(scale, v) {
+    if (scale && scale.frac) return frac(v, scale.frac === true ? 0 : scale.frac);
+    if (scale && scale.places != null) return Number(v).toFixed(scale.places);
+    return scale && scale.comma ? comma(v) : String(v);
+  }
+  // Every step of a scale. Counted, not added up: 0.1 + 0.2 is not 0.3 in a computer.
+  function steps(min, max, step = 1) {
+    return Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => Number((min + i * step).toFixed(6)));
+  }
+
   window.MR = window.MR || {};
   window.MR.Engines = window.MR.Engines || {};
-  window.MR.Engines.Util = { randInt, pick, shuffle, buildOptions, buildFractionOptions };
+  window.MR.Engines.Util = { randInt, pick, shuffle, buildOptions, buildFractionOptions, frac, comma, onScale, steps };
 })();

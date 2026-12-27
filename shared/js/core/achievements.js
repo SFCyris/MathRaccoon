@@ -4,6 +4,8 @@
  * Each DEF has { id, icon, name, hint, test(ctx) }. A trophy is earned when
  * test(ctx) returns true and the trophy isn't already in storage.
  *
+ * trail: true — a trophy of the California Trail, counted on its own in the gallery.
+ *
  * ctx fields passed by the runner:
  *   event        "answer" | "round_complete"
  *   gameId       id of the current chapter/arcade/teach op
@@ -80,6 +82,16 @@
       test: wholeBook("data") },
     { id: "mod_reading",    icon: "📚", name: "Library Restored",    hint: "Finish every Reading chapter",
       test: wholeBook("reading") },
+    { trail: true, id: "mod_ca_numbers",  icon: "ca-numbers",   name: "Million Master",    hint: "Finish every Big Number Trail chapter",
+      test: wholeBook("ca-numbers") },
+    { trail: true, id: "mod_ca_fractions",icon: "ca-fractions", name: "Coast Captain",     hint: "Finish every Fraction Coast chapter",
+      test: wholeBook("ca-fractions") },
+    { trail: true, id: "mod_ca_shapes",   icon: "ca-shapes",    name: "Canyon Champion",   hint: "Finish every Angle Canyon chapter",
+      test: wholeBook("ca-shapes") },
+    { trail: true, id: "mod_ca_reading",  icon: "ca-reading",   name: "Golden Reader",     hint: "Finish every Golden State Reader chapter",
+      test: wholeBook("ca-reading") },
+    { trail: true, id: "california_hero", icon: "raccoon-ranger", name: "Golden State Hero", hint: "Finish all 4 books of the California Trail",
+      test: (ctx) => ["ca-numbers", "ca-fractions", "ca-shapes", "ca-reading"].every((id) => wholeBook(id)(ctx)) },
 
     // --- Per-module first chapter ---
     { id: "first_arithmetic", icon: "🧮", name: "Arithmetic Starter",  hint: "Finish an Arithmetic chapter",
@@ -92,6 +104,14 @@
       test: (ctx) => (ctx.moduleChaptersDone.data || 0) >= 1 },
     { id: "first_reading",    icon: "📖", name: "Reading Starter",     hint: "Finish a Reading chapter",
       test: (ctx) => (ctx.moduleChaptersDone.reading || 0) >= 1 },
+    { trail: true, id: "first_ca_numbers",   icon: "🌲", name: "Trail Starter",       hint: "Finish a Big Number Trail chapter",
+      test: (ctx) => (ctx.moduleChaptersDone["ca-numbers"] || 0) >= 1 },
+    { trail: true, id: "first_ca_fractions", icon: "🌊", name: "Coast Starter",       hint: "Finish a Fraction Coast chapter",
+      test: (ctx) => (ctx.moduleChaptersDone["ca-fractions"] || 0) >= 1 },
+    { trail: true, id: "first_ca_shapes",    icon: "🌵", name: "Canyon Starter",      hint: "Finish an Angle Canyon chapter",
+      test: (ctx) => (ctx.moduleChaptersDone["ca-shapes"] || 0) >= 1 },
+    { trail: true, id: "first_ca_reading",   icon: "🦴", name: "Word Digger",         hint: "Finish a Golden State Reader chapter",
+      test: (ctx) => (ctx.moduleChaptersDone["ca-reading"] || 0) >= 1 },
 
     // --- Arcade specific ---
     { id: "arcade_first",   icon: "🎮", name: "Arcade Opener",       hint: "Pass any arcade round",

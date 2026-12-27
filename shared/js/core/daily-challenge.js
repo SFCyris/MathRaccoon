@@ -44,6 +44,11 @@
     "arc-bar-burst",
   ];
 
+  // The California Trail is grade 4. A game of it can be the game of the day
+  // only for a child who has already passed it.
+  const GRADE_4 = () => (C() ? C().allModules() : []).filter((m) => m.section === "california")
+    .flatMap((m) => m.arcadeGames).filter((id) => window.MR.Storage.hasPassed(id));
+
   const getState = () => window.MR.Storage.getChallenge();
   const saveState = (s) => window.MR.Storage.setChallenge(s);
 
@@ -63,7 +68,7 @@
   const playable = (id) => !!id && !!C() && window.MR.Progress.gameUnlocked(id);
 
   function pickGameId() {
-    const available = CHALLENGE_GAMES.filter(playable);
+    const available = CHALLENGE_GAMES.concat(GRADE_4()).filter(playable);
     if (!available.length) return null;
     return available[todaySeed() % available.length];
   }
