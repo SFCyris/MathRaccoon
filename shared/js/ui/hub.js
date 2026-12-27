@@ -20,7 +20,16 @@
   }
 
   const Art = window.MR.Art;
-  const lastTab = {};   // book id → the tab that was open there
+  // book id → the tab that was open there. An activity counts as well: after a
+  // game, "Back" leads to the games, also when it was opened from the hub.
+  const lastTab = {};
+  const TAB_OF = { teach: "learn", chapter: "adventure", arcade: "arcade" };
+  function noteTab() {
+    const at = R.parse();
+    if (TAB_OF[at.view]) lastTab[at.moduleId] = TAB_OF[at.view];
+  }
+  window.addEventListener("hashchange", noteTab);
+  noteTab();
   // <tag class="cls">html</tag> as a node — for trusted sprite markup.
   function box(tag, cls, html) {
     const el = h(tag, { class: cls });
@@ -398,14 +407,13 @@
     }
 
     const tabDefs = [
-      { key: "arcade",    emoji: "🎮", label: T("module.tab.arcade"), render: renderArcadePane    },
-      { key: "adventure", emoji: "📖", label: T("module.tab.story"),  render: renderAdventurePane },
       { key: "learn",     emoji: "📚", label: T("module.tab.learn"),  render: renderLearnPane     },
+      { key: "adventure", emoji: "📖", label: T("module.tab.story"),  render: renderAdventurePane },
+      { key: "arcade",    emoji: "🎮", label: T("module.tab.arcade"), render: renderArcadePane    },
     ];
 
-    // The tab the child was on last time. At first: arcade if there is one,
-    // otherwise adventure, otherwise learn.
-    let activeKey = lastTab[moduleId] || (games.length ? "arcade" : (chapters.length ? "adventure" : "learn"));
+    // The tab the child was on last time. At first: the first one that has something in it.
+    let activeKey = lastTab[moduleId] || (ops.length ? "learn" : (chapters.length ? "adventure" : "arcade"));
 
     const paneMount = h("div", { class: "module-pane", role: "tabpanel" });
 
