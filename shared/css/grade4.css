@@ -50,6 +50,13 @@
 .g4-table .is-in { background: #cfe0ff; box-shadow: 0 4px 0 #8fb0ee; }
 .g4-table .is-out { background: #c9f4e0; box-shadow: 0 4px 0 #7fd3ae; }
 .g4-table td.is-ask { background: #ffe3ea; box-shadow: inset 0 0 0 3px #ff7a93; }
+.g4-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; margin-top: 12px; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; color: #2f2450; }
+.g4-sum b { padding: 6px 13px 8px; border-radius: 12px; background: #cfe0ff; box-shadow: 0 4px 0 #8fb0ee; white-space: nowrap; }
+.g4-sum span { display: inline-flex; align-items: center; gap: 10px; }
+.g4-sum b span, .g4-sum b .is-found { display: inline; padding: 0; background: none; box-shadow: none; outline: 0; border: 0; color: inherit; }
+.g4-sum i { font-style: normal; font-size: 1.5rem; color: #5b3fc4; }
+.g4-sum b.is-ask { background: #ffe3ea; box-shadow: inset 0 0 0 3px #ff7a93; color: #b3204a; }
+.g4-sum b.is-ask:has(.is-found) { background: #d3f8e6; box-shadow: inset 0 0 0 3px #2fae7a; color: #0f5c3c; }
 .g4-rule { text-align: center; vertical-align: middle; padding: 0 4px; }
 .g4-rule span { display: block; padding: 5px 12px 7px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #ddd0f7; font-size: 1.1rem; font-weight: 700; white-space: nowrap; color: #5b3fc4; }
 .g4-rule i { display: block; margin-top: 6px; font-style: normal; font-size: 1.7rem; line-height: 1; color: #7c5ce0; }
@@ -61,6 +68,7 @@
 .g4-am:nth-child(3) { background: #fff0b8; box-shadow: 0 5px 0 #dcb84a; }
 .g4-am b { display: block; font-family: var(--font-display); font-size: 1.9rem; line-height: 1.15; color: #2f2450; }
 .g4-am-pic { display: block; height: 56px; font-size: 2.6rem; line-height: 56px; }
+.g4-am-pic svg { display: inline-block; width: 1.25em; height: auto; vertical-align: middle; }
 .g4-am-pic .mr-art { width: 56px; height: 56px; object-fit: contain; }
 .g4-am.is-ask { display: flex; flex-direction: column; justify-content: center; background: #ffe3ea; box-shadow: inset 0 0 0 3px #ff7a93; }
 .g4-am.is-ask b { color: #b3204a; }
@@ -134,7 +142,7 @@ body.high-contrast .g4-roof > * { position: relative; }
   .g4-post { padding-inline: 5px; font-size: 1rem; }
   .g4-roof { padding-inline: 30px; }
 }
-body.high-contrast :is(.g4-am, .g4-table td:not(.g4-rule), .g4-table th, .g4-box, .g4-post, .g4-car, .g4-fig b, .g4-grid > b, .g4-rect b) { border: 2px solid #111; background-image: none; }
+body.high-contrast :is(.g4-am, .g4-sum b, .g4-table td:not(.g4-rule), .g4-table th, .g4-box, .g4-post, .g4-car, .g4-fig b, .g4-grid > b, .g4-rect b) { border: 2px solid #111; background-image: none; }
 /* Stacked fractions are taller: the line of a plot or number line moves up. */
 .dd-lineplot.is-frac .dd-lp-board { height: 262px; }
 .dd-lineplot.is-frac .dd-lp-board::before { bottom: 65px; }

@@ -97,9 +97,9 @@
             viz: { type: "ruler", params: { length: 5, unit: "cm", item: "📌", itemLen: 1 } } },
           { text: "What's about 7 cm? A juice-box straw. A short pencil.",
             viz: { type: "ruler", params: { length: 10, unit: "cm", item: "🥤", itemLen: 7 } } },
-          { text: "Detective: which object is about 3 cm?",
+          { text: "Detective: which object is about 3 cm? Try a ladybug. It is only about 1 cm. That is too short.",
             viz: { type: "ruler", params: { length: 8, unit: "cm", item: "🐞", itemLen: 1 } } },
-          { text: "A ladybug is only about 1 cm. A paper clip is about 3 cm. It is the paper clip.",
+          { text: "Try a paper clip. It is about 3 cm. So it is the paper clip.",
             viz: { type: "ruler", params: { length: 8, unit: "cm", item: "📎", itemLen: 3 } } },
         ],
         practice: [

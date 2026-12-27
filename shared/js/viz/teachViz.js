@@ -81,7 +81,7 @@
     return `<g class="nl-hop" style="animation-delay:${delay}ms">
       ${K.tube(d, c, 5)}
       <polygon points="${n(tx - 8)},${n(y - 11)} ${n(tx + 8)},${n(y - 11)} ${n(tx)},${n(y + 2)}" fill="${K.dark(c, .22)}"/>
-      ${label ? K.text(mx, y - height - 9, label, { s: 17, c: "#c22a51", halo: true }) : ""}
+      ${label ? K.text(mx, y - height - 9, label, { s: 17, c: c === COL.coral ? "#c22a51" : K.dark(c, .45), halo: true }) : ""}
     </g>`;
   }
 
@@ -112,13 +112,15 @@
   //   marks: each value gets its own pin ("these numbers all round to 50") —
   //          no arc, because nothing is moving from one to the next.
   //   jumps: [{ from, to, text }] hops of different sizes, each with its own label.
+  //          lift: 1.4 draws it higher, back: true is a hop back (blue).
+  //   zones: what rounds down is blue, what rounds up is mint.
   //   print: only these numbers get a label, e.g. both ends and the halfway point.
   //   at:    the raccoon's number. If it stands so close to a printed number that
   //          one would hide the other, it moves to its own row underneath.
   //   In a question, a number that is the answer to "where do the hops go
   //   next?" is printed as "?", like every other unknown.
   register("numberLine", function (params = {}, ctx) {
-    const { min = 0, max = 10, at = null, hops = [], jumps = [], marks = [], visited = [], label = null, dir = "up", print = null } = params;
+    const { min = 0, max = 10, at = null, hops = [], jumps = [], marks = [], visited = [], label = null, dir = "up", print = null, zones = false } = params;
     // Hop size: given, or read from the spacing of the hops, else 1.
     let step = params.step;
     if (step == null) {
@@ -127,7 +129,7 @@
     }
     const W = lineW(), pad = 40, span = Math.max(1, max - min), px = (W - pad * 2) / span;
     const X = (v) => pad + (v - min) * px, high = (size) => Math.min(58, 22 + size * px * .42), moving = hops.length || jumps.length;
-    const hopH = hops.length ? high(step) : jumps.length ? high(Math.max(...jumps.map((j) => Math.abs(j.to - j.from)))) : 0;
+    const hopH = hops.length ? high(step) : jumps.length ? Math.max(...jumps.map((j) => high(Math.abs(j.to - j.from)) * (j.lift || 1))) : 0;
     const top = moving ? hopH + 34 : (marks.length ? 34 : 8);
     const markerRoom = at != null ? 64 : 0;
     const y = top + markerRoom + 14;
@@ -175,9 +177,11 @@
     const pins = marks.map((v, i) => `<g class="nl-hop" style="animation-delay:${200 + i * 120}ms">
       <line x1="${n(X(v))}" y1="${y - 30}" x2="${n(X(v))}" y2="${y - 6}" stroke="${K.dark(COL.coral, .3)}" stroke-width="3" stroke-linecap="round"/>
       ${K.ball({ cx: X(v), cy: y - 32, r: Math.min(9, px * .42), c: COL.coral, ground: false })}</g>`);
-    const leaps = jumps.map((j, i) => hop(X(j.from), X(j.to), y - 9, high(Math.abs(j.to - j.from)), j.text || "", 200 + i * 320));
+    const leaps = jumps.map((j, i) => hop(X(j.from), X(j.to) + (j.back && j.to === at ? 11 : 0), y - 9, high(Math.abs(j.to - j.from)) * (j.lift || 1), j.text || "", 200 + i * 320, j.back ? COL.blue : COL.coral));
     const H = y + (below ? 92 : 60);
-    return wrap("teach-numline", K.svg(W, H, `${rail(X(min), X(max), y)}${ticks.join("")}${arcs.join("")}${leaps.join("")}${pins.join("")}
+    const mid = (min + max) / 2 - .5;   // the halfway number rounds up
+    const floor = zones ? K.tile({ x: X(min) - 24, y: 4, w: X(mid) - X(min) + 23, h: y + 48, c: "#c9ecfe", t: 5, r: 16 }) + K.tile({ x: X(mid) + 1, y: 4, w: X(max) + 23 - X(mid), h: y + 48, c: "#c4f5df", t: 5, r: 16 }) : "";
+    return wrap("teach-numline", K.svg(W, H, `${floor}${rail(X(min), X(max), y)}${ticks.join("")}${arcs.join("")}${leaps.join("")}${pins.join("")}
       ${at != null ? marker(X(at), y - 9, moving ? 32 : y - 48) : ""}`,
       `Number line from ${min} to ${max}${at != null ? `, marker at ${secret(at) ? "the unknown number" : at}` : ""}${hops.length ? `, hops to ${hops.map((v) => secret(v) ? "?" : v).join(", ")}` : ""}${jumps.map((j) => `, jump ${j.text || ""} from ${j.from} to ${j.to}`).join("")}${marks.length ? `, marked: ${marks.join(", ")}` : ""}`), label);
   });
@@ -328,15 +332,17 @@
 
   // ---- array ----
   // Each row sits on its own shelf so "3 rows of 5" is visible as three things.
+  // emoji: the things that are counted. Left out, they are balls of one color.
   // rowNumbers: counts the rows down the left side. Left out of a question,
   // where the number of rows may be the answer.
-  register("array", function ({ rows = 3, cols = 4, color = COL.berry, label = null, rowNumbers = false }, ctx) {
+  register("array", function ({ rows = 3, cols = 4, color = COL.berry, emoji = "", label = null, rowNumbers = false }, ctx) {
     const c = 42, r = 15, out = [], g = rowNumbers && !(ctx && ctx.practice) ? 38 : 0;
     for (let i = 0; i < rows; i++) {
       if (g) out.push(K.chip(-20, 6 + i * (c + 6) + (c - 4) / 2, i + 1, { s: 18, c: COL.sun, min: 30, pad: 12 }));
       out.push(K.tile({ x: 6, y: 6 + i * (c + 6), w: cols * c + 10, h: c - 4, c: "#f1eaff", t: 4, r: 14 }));
       for (let j = 0; j < cols; j++) {
-        out.push(K.ball({ cx: 11 + j * c + c / 2, cy: 6 + i * (c + 6) + (c - 4) / 2, r, c: color, cls: "tv-pop", delay: 200 + (i * cols + j) * 55 }));
+        const cx = 11 + j * c + c / 2, cy = 6 + i * (c + 6) + (c - 4) / 2;
+        out.push(emoji ? `<text x="${cx}" y="${cy + 10}" text-anchor="middle" font-size="29">${emoji}</text>` : K.ball({ cx, cy, r, c: color, cls: "tv-pop", delay: 200 + (i * cols + j) * 55 }));
       }
     }
     const W = cols * c + 22 + g, H = rows * (c + 6) + 12;
@@ -634,12 +640,12 @@
   register("quadShape", function ({ kind = "square", label = null, highlight = null, lean = false }) {
     const S = 280, x = 20, y = 8, k = lean && kind === "rhombus" ? "rhombus-lean" : K.has(kind) ? kind : "quadrilateral", pts = K.shapePoints(k, x, y, S);
     const out = [K.shape(k, x, y, S, COL.lilac, { t: 9, sw: 5 })];
-    const edge = (i) => [pts[i], pts[(i + 1) % 4]];
-    if (highlight === "sides") {
+    const edge = (i) => [pts[i], pts[(i + 1) % 4]], lit = [].concat(highlight || []);   // "parallel", or ["parallel", "angles"]
+    if (lit.includes("sides")) {
       [0, 1, 2, 3].forEach((i) => { const [p, q] = edge(i); out.push(K.tube(`M${n(p[0])} ${n(p[1])}L${n(q[0])} ${n(q[1])}`, COL.coral, 9)); });
       [0, 1, 2, 3].forEach((i) => { const [p, q] = edge(i); out.push(K.chip((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, i + 1, { s: 16, min: 28 })); });
     }
-    if (highlight === "parallel") {
+    if (lit.includes("parallel")) {
       const dirOf = (i) => { const [p, q] = edge(i); return Math.atan2(q[1] - p[1], q[0] - p[0]); };
       [[0, 2, COL.blue, 1], [1, 3, COL.coral, 2]].forEach(([i, j, c, arrows]) => {
         if (Math.abs(Math.sin(dirOf(i) - dirOf(j))) > .02) return;
@@ -652,7 +658,7 @@
         });
       });
     }
-    if (highlight === "angles") pts.forEach((p, i) => {
+    if (lit.includes("angles")) pts.forEach((p, i) => {
       const u = (q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / L, (q[1] - p[1]) / L]; };
       const a = u(pts[(i + 3) % 4]), b = u(pts[(i + 1) % 4]), right = Math.abs(a[0] * b[0] + a[1] * b[1]) < .02, r = right ? 30 : 36;
       const A = [p[0] + a[0] * r, p[1] + a[1] * r], B = [p[0] + b[0] * r, p[1] + b[1] * r];
@@ -729,7 +735,7 @@
     const hand = (cls, deg, len, w, c) => `<g class="${cls}" style="--hand-deg:${deg}deg;transform-origin:120px 120px;transform:rotate(${deg}deg)">
       <line x1="120" y1="126" x2="120" y2="${120 - len}" stroke="${K.dark(c, .3)}" stroke-width="${w + 3}" stroke-linecap="round"/>
       <line x1="120" y1="126" x2="120" y2="${120 - len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/></g>`;
-    return hand("clock-hour-hand", hd, 38, 10, "#4b3a78") + (shortOnly ? "" : hand("clock-min-hand", md, 61, 6.5, "#8f6df2")) +
+    return (shortOnly ? "" : hand("clock-min-hand", md, 61, 6.5, "#8f6df2")) + hand("clock-hour-hand", hd, 38, 10, "#4b3a78") +
       `<circle cx="120" cy="120" r="9" fill="${K.paint("ball", COL.sun)}" stroke="${INK}" stroke-width="2"/>`;
   }
   //   sweep:      shade the part of the hour the long hand travels, in minutes
@@ -1156,7 +1162,7 @@
   // interactiveGroups — division by making groups: each tap takes `size` things
   // out of the pile and puts them on their own plate. Nothing says beforehand how
   // many plates there will be; that is what the child finds out.
-  //   { count: 18, size: 6, emoji: "🫐", into: "bowl" | "group" }
+  //   { count: 18, size: 6, emoji: "🍓", into: "bowl" | "group" }
   register("interactiveGroups", function ({ count = 12, size = 3, emoji = "🔵", into = "group", label = null }) {
     const most = Math.floor(count / size), Word = into === "bowl" ? "Bowls" : "Groups", cols = size <= 4 ? 2 : size <= 9 ? 3 : 4;
     const ui = handsOn("teach-igr", `<div class="tv-tray igr-pile"></div><div class="igr-plates"></div>

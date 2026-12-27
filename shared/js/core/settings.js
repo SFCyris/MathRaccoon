@@ -24,7 +24,7 @@
     const next = S.setSettings(patch);
     apply();
     if ("musicOn" in patch) { if (next.musicOn) Audio.startMusic(); else Audio.stopMusic(); }
-    if ("voiceOn" in patch) { if (next.voiceOn) Audio.readScreen(); else Audio.stopLine(); }
+    if ("voiceOn" in patch) { if (next.voiceOn) Audio.readScreen(); else Audio.stopVoice(); }
     if ("volume"  in patch) Audio.setVolume(next.volume);
     listeners.forEach((fn) => fn(next));
     return next;

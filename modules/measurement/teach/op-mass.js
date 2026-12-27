@@ -103,12 +103,12 @@
         },
         watchMe: [
           { text: "A melon is 3 kg. A bag of nuts is 1500 g. Which is heavier? The units are different.",
-            viz: { type: "balance", params: { left: { icon: "🍈", name: "melon", amount: "3 kg" }, right: { icon: "🥜", name: "nuts", amount: "1500 g" }, tilt: "even", locked: true } } },
+            viz: { type: "balance", params: { left: { icon: "🍈", name: "melon", amount: "3 kg" }, right: { icon: "nuts", name: "nuts", amount: "1500 g" }, tilt: "even", locked: true } } },
           { text: "Make the units match. 1 kg is 1000 g, so 3 kg is 3000 g.",
-            viz: { type: "balance", params: { left: { icon: "🍈", name: "melon", amount: "3000 g" }, right: { icon: "🥜", name: "nuts", amount: "1500 g" }, tilt: "even", locked: true } },
+            viz: { type: "balance", params: { left: { icon: "🍈", name: "melon", amount: "3000 g" }, right: { icon: "nuts", name: "nuts", amount: "1500 g" }, tilt: "even", locked: true } },
             equation: "3 × 1000 = 3000" },
           { text: "Now compare grams with grams. 3000 g is more, so the melon is heavier.",
-            viz: { type: "balance", params: { left: { icon: "🍈", name: "melon", amount: "3000 g" }, right: { icon: "🥜", name: "nuts", amount: "1500 g" }, tilt: "left" } },
+            viz: { type: "balance", params: { left: { icon: "🍈", name: "melon", amount: "3000 g" }, right: { icon: "nuts", name: "nuts", amount: "1500 g" }, tilt: "left" } },
             equation: "3000 > 1500" },
         ],
         practice: [
@@ -130,7 +130,7 @@
           },
           {
             prompt: "A bag of rice is 2 kg. A bag of sugar is 2000 g. Which is heavier?",
-            viz: { type: "balance", params: { left: { icon: "🍚", name: "rice", amount: "2 kg" }, right: { icon: "bag", name: "sugar", amount: "2000 g" }, tilt: "even", label: "Change both to grams first." } },
+            viz: { type: "balance", params: { left: { icon: "rice", name: "rice", amount: "2 kg" }, right: { icon: "bag", name: "sugar", amount: "2000 g" }, tilt: "even", label: "Change both to grams first." } },
             options: ["rice", "sugar", "equal"],
             answer: "equal",
             hint: "First change 2 kg to grams. Then compare.",

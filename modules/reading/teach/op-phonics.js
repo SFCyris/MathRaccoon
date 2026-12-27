@@ -127,7 +127,7 @@
           { text: "Tip: when two consonants sit between two vowels, split <strong>between</strong> them.",
             viz: { type: "sentence", params: { text: "na[p]•[k]in" } } },
           { text: "One consonant between two vowels? Try to split <strong>before</strong> it: ro•bot. If the word sounds wrong, split after it: cab•in.",
-            viz: { type: "sentence", params: { text: ["r[o]•[b]ot", "ca[b]•[i]n"] } } },
+            viz: { type: "sentence", params: { text: ["ro•[b]ot", "ca[b]•in"] } } },
           { text: "Try it on long words. Read one beat at a time, then put the beats together.",
             viz: { type: "sentence", params: { text: "[el] [e] [phant]" } } },
         ],

@@ -181,15 +181,21 @@
   // ==========================================================================
   // Mass
   // ==========================================================================
-  // icon: an emoji, or "weight" | "bag" | "pillow" | "grape", which are drawn here.
+  // icon: an emoji, or "weight" | "bag" (sugar) | "rice" | "nuts" | "pillow" | "grape", which are drawn here.
   // Things stand on the plate at y (their lowest edge) around x.
+  // What is printed on a bag: sugar cubes, rice or nuts.
+  const PRINT = {
+    bag: (x, y) => `<rect x="${x - 18}" y="${y - 44}" width="20" height="20" rx="4" fill="#fff" stroke="#c9b8a2" stroke-width="2"/><rect x="${x - 2}" y="${y - 30}" width="20" height="20" rx="4" fill="#fff" stroke="#c9b8a2" stroke-width="2"/>`,
+    rice: (x, y) => [[-14, -44, 30], [2, -48, -20], [15, -38, 60], [-8, -30, -40], [8, -26, 15], [-16, -18, 70], [16, -16, -30], [0, -13, 40]].map(([a, b, t]) => `<ellipse cx="${x + a}" cy="${y + b}" rx="7" ry="3.2" transform="rotate(${t} ${x + a} ${y + b})" fill="#fff" stroke="#c9b8a2" stroke-width="1.6"/>`).join(""),
+    nuts: (x, y) => [[-11, -40], [12, -36], [0, -18]].map(([a, b]) => `<ellipse cx="${x + a}" cy="${y + b}" rx="9.5" ry="8" fill="#c98a4b" stroke="#7a4a1e" stroke-width="2"/><path d="M${x + a - 9} ${y + b - 2}q9 -11 18 0" fill="#8a5526"/>`).join(""),
+  };
   function onPlate(side, x, y) {
     if (side.icon === "weight") return `${K.tube(`M${x - 13} ${y - 60}a13 13 0 0 1 26 0`, "#8a93a8", 7)}
       <path d="M${x - 36} ${y - 56}H${x + 36}L${x + 47} ${y - 4}Q${x + 47} ${y} ${x + 42} ${y}H${x - 42}Q${x - 47} ${y} ${x - 47} ${y - 4}Z" fill="${K.paint("face", "#8a93a8")}" stroke="#4d556b" stroke-width="3" stroke-linejoin="round"/>
       <rect x="${x - 38}" y="${y - 46}" width="76" height="32" rx="8" fill="#fff"/>${K.text(x, y - 22, side.amount || "", { s: String(side.amount || "").length > 5 ? 20 : 24 })}`;
-    if (side.icon === "bag") return `<path d="M${x - 32} ${y - 70}H${x + 32}L${x + 36} ${y - 6}Q${x + 36} ${y} ${x + 30} ${y}H${x - 30}Q${x - 36} ${y} ${x - 36} ${y - 6}Z" fill="${K.paint("face", "#fff3dc")}" stroke="#b98a5b" stroke-width="3" stroke-linejoin="round"/>
+    if (/^(bag|rice|nuts)$/.test(side.icon)) return `<path d="M${x - 32} ${y - 70}H${x + 32}L${x + 36} ${y - 6}Q${x + 36} ${y} ${x + 30} ${y}H${x - 30}Q${x - 36} ${y} ${x - 36} ${y - 6}Z" fill="${K.paint("face", "#fff3dc")}" stroke="#b98a5b" stroke-width="3" stroke-linejoin="round"/>
       <path d="M${x - 34} ${y - 82}l8.5 7 8.5 -7 8.5 7 8.5 -7 8.5 7 8.5 -7 8.5 7 8.5 -7V${y - 64}H${x - 34}Z" fill="${COL.coral}" stroke="${K.dark(COL.coral, .3)}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="${x - 18}" y="${y - 44}" width="20" height="20" rx="4" fill="#fff" stroke="#c9b8a2" stroke-width="2"/><rect x="${x - 2}" y="${y - 30}" width="20" height="20" rx="4" fill="#fff" stroke="#c9b8a2" stroke-width="2"/>`;
+      ${PRINT[side.icon](x, y)}`;
     if (side.icon === "pillow") return `<path d="M${x - 62} ${y - 48}Q${x} ${y - 66} ${x + 62} ${y - 48}Q${x + 52} ${y - 26} ${x + 62} ${y - 3}Q${x} ${y + 3} ${x - 62} ${y - 3}Q${x - 52} ${y - 26} ${x - 62} ${y - 48}Z" fill="${K.paint("face", "#cdeafe")}" stroke="#7fb4d6" stroke-width="3" stroke-linejoin="round"/>
       <path d="M${x - 34} ${y - 40}q12 12 4 26M${x + 34} ${y - 40}q-12 12 -4 26" fill="none" stroke="#7fb4d6" stroke-width="2.6" stroke-linecap="round"/>`;
     if (side.icon === "grape") return K.ball({ cx: x, cy: y - 17, r: 17, c: "#a04fd0", ground: false }) + K.tube(`M${x} ${y - 34}q2 -8 9 -11`, "#7bb661", 4);
@@ -197,32 +203,33 @@
     return `<text x="${x}" y="${n(y - s * .12)}" text-anchor="middle" font-size="${n(s)}">${side.icon || ""}</text>`;
   }
   // tilt: the side that is heavier ("left" | "right" | "even"). In a question,
-  // and when `locked`, the beam is held level with a "?" on it: the picture
-  // must not weigh the two things for the child.
+  // and when `locked`, nothing is on the scale yet: the two things stand under
+  // the empty plates. A level beam with both on it would say "equal".
   register("balance", function ({ left = {}, right = {}, tilt = "even", locked = false, label = null }, ctx) {
     const held = locked || !!(ctx && ctx.practice), dir = held || tilt === "even" ? 0 : tilt === "left" ? -1 : 1;
     const narrow = !!window.MR.Viz.onPaper || matchMedia("(max-width: 560px), (max-height: 480px)").matches;   // on a phone the words must not shrink with the drawing
-    const cx = 280, py = 176, arm = 162, deg = dir * 10, drop = Math.sin(deg * Math.PI / 180) * arm, out = [];
-    out.push(K.shadow(cx, 292, 120, 12),
-      `<path d="M${cx - 13} ${py}H${cx + 13}L${cx + 40} 274H${cx - 40}Z" fill="${K.paint("face", COL.berry)}" stroke="${K.dark(COL.berry, .34)}" stroke-width="3" stroke-linejoin="round"/>`,
-      K.tile({ x: cx - 70, y: 270, w: 140, h: 15, c: COL.berry, t: 6, r: 8 }));
+    const cx = 280, py = held ? 60 : 176, floor = py + 108, arm = 162,   // empty plates need no room above them
+      deg = dir * 10, drop = Math.sin(deg * Math.PI / 180) * arm, out = [];
+    out.push(K.shadow(cx, py + 116, 120, 12),
+      `<path d="M${cx - 13} ${py}H${cx + 13}L${cx + 40} ${py + 98}H${cx - 40}Z" fill="${K.paint("face", COL.berry)}" stroke="${K.dark(COL.berry, .34)}" stroke-width="3" stroke-linejoin="round"/>`,
+      K.tile({ x: cx - 70, y: py + 94, w: 140, h: 15, c: COL.berry, t: 6, r: 8 }));
     out.push(`<g class="bal-beam" style="--deg:${deg}deg">${K.block({ x: cx - arm - 6, y: py - 8, w: arm * 2 + 12, h: 16, c: COL.sun, d: 6, r: 8 })}</g>`);
     [[left, -1], [right, 1]].forEach(([s, k]) => {
       const x = cx + k * arm, plate = py - 40, heavy = dir === k;
-      const amount = s.icon === "weight" ? "" : s.amount;
+      const amount = s.icon === "weight" ? "" : s.amount, y0 = held ? floor + 34 : py + 34;
       out.push(`<g class="bal-side" style="--drop:${n(drop * k)}px">
         <rect x="${x - 6}" y="${plate}" width="12" height="42" rx="4" fill="${K.paint("rod", "#b9c0cf")}"/><circle cx="${x}" cy="${py}" r="8" fill="${K.paint("ball", "#8a93a8")}"/>
         ${K.shadow(x, plate + 2, 62, 7)}<path d="M${x - 84} ${plate - 7}H${x + 84}Q${x + 72} ${plate + 13} ${x + 46} ${plate + 13}H${x - 46}Q${x - 72} ${plate + 13} ${x - 84} ${plate - 7}Z" fill="${K.paint("face", COL.slate)}" stroke="${K.dark(COL.slate, .34)}" stroke-width="2.5" stroke-linejoin="round"/>
-        ${onPlate(s, x, plate - 7)}
-        ${amount ? K.chip(x, py + 34, amount, { s: narrow ? 26 : 21, c: heavy ? COL.sun : "#ffffff" }) : ""}
-        ${s.name ? K.text(x, py + (amount ? 72 : 38), s.name, { s: narrow ? 24 : 20 }) : ""}
+        ${held ? K.shadow(x, floor, 58, 8) : ""}${onPlate(s, x, held ? floor : plate - 7)}
+        ${amount ? K.chip(x, y0, amount, { s: narrow ? 26 : 21, c: heavy ? COL.sun : "#ffffff" }) : ""}
+        ${s.name ? K.text(x, y0 + (amount ? 38 : 4), s.name, { s: narrow ? 24 : 20 }) : ""}
         ${heavy ? `<path d="M${x + k * 104} ${plate - 40}v44m-13 -14l13 15l13 -15" fill="none" stroke="#d6335a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` : ""}</g>`);
     });
     out.push(held ? `<circle cx="${cx}" cy="${py}" r="25" fill="#ffd5de" stroke="${COL.coral}" stroke-width="4"/>` + unknown(cx, py, 32)
       : K.ball({ cx, cy: py, r: 13, c: COL.sun, ground: false }) + (dir ? "" : K.chip(cx, py - 40, "level", { s: narrow ? 24 : 18, c: COL.mint })));
     const nm = (s) => [s.name, s.amount].filter(Boolean).join(", ") || "one side";
-    return wrap("teach-balance", K.svg(560, 304, out.join(""),
-      `Balance scale. Left: ${nm(left)}. Right: ${nm(right)}. ${held ? "Which side is heavier is not shown." : dir ? `The ${tilt} side is lower, so it is heavier.` : "Both sides are level."}`, { max: 600 }), label);
+    return wrap("teach-balance", K.svg(560, held && [left, right].some((q) => q.name || q.icon !== "weight") ? py + 192 : py + 128, out.join(""),
+      `Balance scale. Left: ${nm(left)}. Right: ${nm(right)}. ${held ? "They are not on the scale yet." : dir ? `The ${tilt} side is lower, so it is heavier.` : "Both sides are level."}`, { max: 600 }), label);
   });
 
   // ==========================================================================
@@ -249,8 +256,9 @@
     if (whole) for (let k = 1; k < cap; k++) out.push(side(k / cap, `${k} ${unit}`));
     return out.join("");
   }
-  register("capacityJug", function ({ capacity = 1, fill = .5, unit = "L", label = null }) {
-    return wrap("teach-jug", K.svg(360, 268, jug(122, 236, 132, 206, { capacity, fill, unit }), `Jug that holds ${capacity} ${unit}, ${Math.round(fill * 100)} percent full`), label);
+  // of: size of the biggest jug of the lesson, so that a smaller one is drawn smaller.
+  register("capacityJug", function ({ capacity = 1, fill = .5, unit = "L", of = capacity, label = null }) {
+    return wrap("teach-jug", K.svg(360, 268, jug(122, 236, 132, 206 * capacity / of, { capacity, fill, unit }), `Jug that holds ${capacity} ${unit}, ${Math.round(fill * 100)} percent full`), label);
   });
   // Both jugs share one scale: a 1 L jug is half as tall as a 2 L jug. When the
   // lesson is about jugs of different SHAPES, each brings its own size (w, h).

@@ -144,7 +144,7 @@
         emoji: "✂️",
         idea: {
           hook: "A tricky multiplication like 7 × 6 can split into two easier ones. Break the 7 rows into a 5-row piece and a 2-row piece — the pieces add to the whole.",
-          viz: { type: "array", params: { rows: 7, cols: 6, label: "7 × 6 = ?" } },
+          viz: { type: "breakApartArray", params: { rows: 7, cols: 6, splitAxis: "row", splitTarget: 5, showSum: false } },
           caption: "Cut the array after row 5. You get a 5×6 and a 2×6.",
         },
         watchMe: [

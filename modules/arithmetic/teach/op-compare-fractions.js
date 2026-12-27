@@ -33,11 +33,11 @@
         },
         watchMe: [
           { text: "Compare 3/8 and 5/8. Both are out of 8.",
-            viz: { type: "fractionBar", params: { denom: 8, num: 3, label: "3/8" } } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 3, denom: 8 }, bottom: { numer: 5, denom: 8 } } } },
           { text: "5/8 shades more pieces.",
-            viz: { type: "fractionBar", params: { denom: 8, num: 5, label: "5/8" } } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 3, denom: 8 }, bottom: { numer: 5, denom: 8 } } } },
           { text: "So 5/8 > 3/8. The pieces are the same size, 5 beats 3.",
-            viz: { type: "fractionBarPair", params: { top: { numer: 5, denom: 8 }, bottom: { numer: 3, denom: 8 } } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 3, denom: 8 }, bottom: { numer: 5, denom: 8 } } },
             equation: "5/8 > 3/8" },
         ],
         practice: [

@@ -67,7 +67,7 @@
         },
         watchMe: [
           { text: "A RECTANGLE has 2 pairs of parallel sides AND 4 right angles. Parallel sides go the same direction — like train tracks.",
-            viz: { type: "quadShape", params: { kind: "rectangle", label: "Parallel sides — like train tracks", highlight: "parallel" } } },
+            viz: { type: "quadShape", params: { kind: "rectangle", label: "2 pairs of parallel sides, 4 right angles", highlight: ["parallel", "angles"] } } },
           { text: "A PARALLELOGRAM has 2 pairs of parallel sides. Its corners do not have to be right angles.",
             viz: { type: "quadShape", params: { kind: "parallelogram", label: "Parallelogram: 2 pairs parallel", highlight: "parallel" } } },
           { text: "A TRAPEZOID has only 1 pair of parallel sides.",
@@ -99,7 +99,7 @@
         emoji: "🎯",
         idea: {
           hook: "A square has 4 right angles. It also has 2 pairs of parallel sides. AND it has 4 equal sides. So it passes every test: rectangle, rhombus, parallelogram, quadrilateral. A square is all of those — it just has the most specific name.",
-          viz: { type: "quadShape", params: { kind: "square", label: "A square fits in every group" } },
+          viz: { type: "quadShape", params: { kind: "square", highlight: ["parallel", "angles"], label: "A square fits in every group" } },
         },
         watchMe: [
           { text: "Every rectangle has 2 pairs of parallel sides — so every rectangle is a PARALLELOGRAM.",

@@ -108,12 +108,12 @@ MR.Pools.register({
 
     // --- figurative ---
     { "learn": "rd-op-figurative", "prompt": "<em>Pip is a shining star on stage.</em><br>What does this metaphor mean?",
-      "viz": {"type": "likePair", "params": {"a": {"icon": "🐿️", "text": "Pip on stage"}, "b": {"icon": "⭐", "text": "a shining star"}}},
+      "viz": {"type": "likePair", "params": {"a": {"icon": "🐿️", "text": "Pip on stage"}, "b": {"icon": "⭐", "text": "a shining star"}, "metaphor": true}},
       "options": ["Pip is excellent at performing.", "Pip lives in the sky.", "Pip glows at night.", "Pip is far away."],
       "answer":  "Pip is excellent at performing.",
       "hint":    "Pip is a squirrel, not a star in the sky. We also call someone a star who does something very well. What is Pip doing on the stage?" },
     { "learn": "rd-op-figurative", "prompt": "<em>The classroom was a zoo.</em><br>What does this metaphor mean?",
-      "viz": {"type": "likePair", "params": {"a": {"icon": "🏫", "text": "the classroom"}, "b": {"icon": "🐘", "text": "a zoo"}}},
+      "viz": {"type": "likePair", "params": {"a": {"icon": "🏫", "text": "the classroom"}, "b": {"icon": "🐘", "text": "a zoo"}, "metaphor": true}},
       "options": ["The classroom was noisy and wild.", "The classroom had lions.", "The classroom was green.", "The classroom was outside."],
       "answer":  "The classroom was noisy and wild.",
       "hint":    "It is not a real zoo. What does it sound like when many animals are together?" },
@@ -144,7 +144,7 @@ MR.Pools.register({
 
     { "learn": "rd-op-comprehension", "passage": "Reading Raccoon took off his glasses and sighed. Pages from every book lay scattered on the floor. 'The wind must have rushed in,' he said. He wiped his glasses, picked up a page, and began to sort them back into their books.",
       "prompt": "What caused the pages to scatter?",
-      "viz": {"type": "scene", "params": {"pics": ["🦝", "📄", "📚"]}},
+      "viz": {"type": "scene", "params": {"pics": ["📄", "📚"]}},
       "options": ["The wind rushed in.", "Reading Raccoon threw them.", "A mouse knocked them.", "They fell by themselves."],
       "answer":  "The wind rushed in.",
       "hint":    "Read the words that Reading Raccoon says." },

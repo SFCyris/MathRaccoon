@@ -67,7 +67,7 @@
         practice: [
           {
             prompt: "18 berries, 6 in each bowl. How many bowls?",
-            viz: { type: "interactiveGroups", params: { count: 18, size: 6, emoji: "🫐", into: "bowl", label: "Tap the button to put 6 in a bowl." } },
+            viz: { type: "interactiveGroups", params: { count: 18, size: 6, emoji: "🍓", into: "bowl", label: "Tap the button to put 6 in a bowl." } },
             options: [2, 3, 4],
             answer: 3,
             hint: "Keep putting 6 in a bowl until no berries are left. Then count the bowls.",

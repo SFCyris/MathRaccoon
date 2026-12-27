@@ -151,7 +151,7 @@
   //   { cards: [["🚐", 3, "vans"], ["🧒", 12, "children in each van"]], ask: "children stay" }
   //   For questions where the child has to find the plan: no signs, no order of steps.
   register("amounts", function ({ cards = [], ask = null, label = null }) {
-    const pic = (i) => (i ? `<span class="g4-am-pic" aria-hidden="true">${window.MR.Art.glyph(i)}</span>` : "");
+    const pic = (i) => (i ? `<span class="g4-am-pic" aria-hidden="true">${/^[a-z-]+$/.test(i) ? window.MR.Viz.picture(i) : window.MR.Art.glyph(i)}</span>` : "");   // "bad-apple": a drawing of the app
     return wrap("teach-amounts", `<div class="g4-amounts">${cards.map(([i, v, t]) => `<div class="g4-am">${pic(i)}<b>${typeof v === "number" ? U.comma(v) : v}</b><span>${t}</span></div>`).join("")}${ask ? `<div class="g4-am is-ask"><b>?</b><span>${ask}</span></div>` : ""}</div>`, label);
   });
 
@@ -202,7 +202,10 @@
   //   target: a flag at its true place: on a tile, or between two of them
   //   count:  1st, 2nd … under the tiles, so the strip can be used to divide
   //   more:   "…" after the last tile: the row goes on
-  register("multipleStrip", function ({ of = 6, upto = 10, from = 1, target = null, count = false, more = false, lit = [], label = null }) {
+  //   also:   a second row on top that counts by this number, as far as the first one
+  //           (no target, count or "?" in the two rows)
+  register("multipleStrip", function ({ of = 6, upto = 10, from = 1, target = null, count = false, more = false, lit = [], also = 0, label = null }) {
+    if (also) return wrap("teach-strip is-two", [also, of].map((o) => window.MR.Viz.render({ type: "multipleStrip", params: { of: o, upto: Math.floor(of * upto / o), lit } }).innerHTML).join(""), label);
     const list = Array.from({ length: upto - from + 1 }, (_, i) => (from + i) * of), perRow = narrow() ? Math.min(6, list.length) : list.length, cw = Math.min(62, (lineW() - 24) / perRow), rowH = 60 + (count ? 26 : 0) + (target != null ? 44 : 0), out = [];
     list.forEach((v, i) => {
       const x = 10 + (i % perRow) * cw, y = (target != null ? 46 : 6) + Math.floor(i / perRow) * rowH, on = lit.includes(v) || v === target;
@@ -296,7 +299,7 @@
   // ---- fractionTape: wholes cut into equal pieces, filled part by part ----
   //   { denom: 8, parts: [3, 2] }                   3/8 and 2/8 in one whole
   //   { denom: 4, parts: [11], take: 6, wholes: 3 } 11/4, six pieces taken away
-  //   units: true  writes "1/8" on every piece that has room
+  //   units: true  writes "1/8" on every piece that has room; units: "?" when that name is the question
   register("fractionTape", function ({ denom = 4, parts = [], take = 0, wholes = null, units = false, label = null }) {
     const total = parts.reduce((a, b) => a + b, 0), rows = Math.max(1, wholes || Math.ceil(total / denom)), w = Math.min(560, lineW() - 40), x0 = 14, H = rows > 2 ? 46 : 58, gap = 20, pw = w / denom, out = [];
     let i = 0;
@@ -306,7 +309,7 @@
       out.push(K.tray({ x: x0, y, w, h: H }));
       for (let k = 0; k < denom; k++, i++) {
         const x = x0 + k * pw, gone = i >= total - take && i < total, name = units && pw > 34 && i < total;
-        out.push(i < total && !gone ? K.block({ x: x + 1.5, y: y + 3, w: pw - 3, h: H - 6, c: colorOf[i], d: 6, r: 6, cls: "fb-shade", delay: 160 + i * 70, extra: name ? frac(x + pw / 2, y + H / 2, `1/${denom}`, { s: H > 50 ? 17 : 15 }) : "" })
+        out.push(i < total && !gone ? K.block({ x: x + 1.5, y: y + 3, w: pw - 3, h: H - 6, c: colorOf[i], d: 6, r: 6, cls: "fb-shade", delay: 160 + i * 70, extra: name ? (units === "?" ? unknown(x + pw / 2, y + H / 2, 26) : frac(x + pw / 2, y + H / 2, `1/${denom}`, { s: H > 50 ? 17 : 15 })) : "" })
           : K.well({ x: x + 1.5, y: y + 2, w: pw - 3, h: H - 4, r: 6, ...(gone ? { c: "#ffe3ea", dash: COL.coral } : {}) }));
         if (gone) out.push(K.tube(`M${n(x + pw / 2 - 7)} ${y + H / 2 - 7}l14 14m0 -14l-14 14`, COL.coral, 4));
       }
@@ -317,18 +320,19 @@
 
   // ---- fractionPairs: same-size wholes under each other --------------------
   //   { bars: ["2/3", "8/12"], names: ["2/3", "?"], half: true, guide: true }
-  //   "0/12" is an empty bar cut into 12. sizes: [.5, 1] = wholes that are NOT the same size
+  //   "0/12" is an empty bar cut into 12: only for the fraction that is asked (name "?/12"). sizes: [.5, 1] = wholes that are NOT the same size
   register("fractionPairs", function ({ bars = [], names = null, half = false, guide = true, sizes = null, label = null }) {
     const W = lineW() - 20, x0 = 84, full = W - x0 - 22, H = 56, top = half ? 46 : 14, out = [], end = [];
     const yEnd = top + bars.length * (H + 26) - 26;
     bars.forEach((f, q) => {
       const [k, d] = f.split("/").map(Number), y = top + q * (H + 26), t = names ? names[q] : f, c = SERIES[[1, 4, 2][q % 3]], w = full * (sizes ? sizes[q] : 1);
       out.push(t === "?" || t === "?/?" ? askChip(40, y + H / 2) : frac(40, y + H / 2, t, { s: isFrac(t) || textW(t, 25) < 74 ? 25 : 19 }), K.fractionTray(x0, y, w, H, k, d, c, 200 + q * 500));
-      if (k) end.push([x0 + w * k / d, c]); // an empty bar is there to be filled in the head
+      if (k) end.push([x0 + w * k / d, c]); // an empty bar is the one that is asked: its cuts must be seen
+      else for (let i = 1; i < d; i++) out.push(`<line x1="${n(x0 + w * i / d)}" y1="${y + 1}" x2="${n(x0 + w * i / d)}" y2="${y + H - 1}" stroke="${SOFT}" stroke-width="5"/>`);
     });
     if (half) out.push(`<line x1="${x0 + full / 2}" y1="${top - 10}" x2="${x0 + full / 2}" y2="${yEnd + 14}" stroke="#fff" stroke-width="10" stroke-linecap="round"/><line x1="${x0 + full / 2}" y1="${top - 10}" x2="${x0 + full / 2}" y2="${yEnd + 14}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`, K.chip(x0 + full / 2, 18, "half", { s: 19, c: COL.sun }));
     else if (guide) end.forEach(([x, c]) => out.push(`<line x1="${n(x)}" y1="${top - 8}" x2="${n(x)}" y2="${yEnd + 14}" stroke="${K.dark(c, .4)}" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>`));
-    return wrap("teach-fraction teach-fraction-pair", K.svg(W, yEnd + 24, out.join(""), `Bars of the same length: ${(names || bars).join(" and ")}${half ? ", with a line at one half" : ""}`), label);
+    return wrap("teach-fraction teach-fraction-pair", K.svg(W, yEnd + 24, out.join(""), `${sizes ? "Two whole bars, one longer than the other" : "Bars cut into equal pieces"}: ${(names || bars).join(" and ")}${half ? ", with a line at one half" : ""}`), label);
   });
 
   // ---- mixedBars: mixed numbers, wholes in one piece and the rest cut ------
@@ -413,10 +417,12 @@
   //   { parts: [{ deg: 35, text: "35°" }, { deg: 55, text: "?" }], whole: "90°" }
   //   { deg: 90, circle: true }     the part of a full turn
   //   square: true marks a right angle with the small square
-  register("angle", function ({ deg = 60, from = 0, text = "", protractor: tool = false, both = false, circle = false, parts = null, whole = null, square = false, label = null }) {
+  register("angle", function ({ deg = 60, from = 0, text = "", protractor: tool = false, both = false, circle = false, cuts = 0, parts = null, whole = null, square = false, label = null }) {
     const list = parts || [{ deg, text }], sum = list.reduce((a, p) => a + p.deg, 0), end = from + sum, R = tool ? (both ? 126 : 146) : circle ? 118 : parts ? 146 : 168, W = 420, cx = 210;
     const low = circle ? 1 : Math.max(0, -Math.min(0, ...[from, end].map((a) => Math.sin(a * D)))), cy = circle ? 142 : tool ? 214 : parts ? 206 : 186, H = circle ? 284 : tool ? 244 : cy + 24 + low * R, out = [];
     if (circle) out.push(K.ball({ cx, cy, r: 124, c: "#f3edff", ground: false }), `<circle cx="${cx}" cy="${cy}" r="124" fill="#f6f1ff" stroke="${SOFT}" stroke-width="4"/>`, [0, 90, 180, 270].map((a) => { const [x1, y1] = at(cx, cy, 112, a), [x2, y2] = at(cx, cy, 124, a); return `<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`; }).join(""));
+    // cuts: 6   all 6 slices of the pizza are drawn, one of them is colored
+    for (let i = 0; i < cuts; i++) { const [x2, y2] = at(cx, cy, 122, from + i * 360 / cuts); out.push(`<line x1="${cx}" y1="${cy}" x2="${n(x2)}" y2="${n(y2)}" stroke="${SOFT}" stroke-width="3.5"/>`); }
     if (tool) out.push(protractor(cx, cy, 200, { both }), [from, end].map((a) => { const [x1, y1] = at(cx, cy, 180, a), [x2, y2] = at(cx, cy, 208, a); return `<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${COL.berry}" stroke-width="6" stroke-linecap="round"/>`; }).join(""));
     let a = from; const tones = [COL.sun, COL.mint, COL.coral, COL.blue], rays = [];
     list.forEach((p, i) => {
@@ -429,12 +435,13 @@
     a = from; out.push(ray(cx, cy, R, a, COL.berry, !circle));
     list.forEach((p) => { a += p.deg; if (a - from < 359.9) out.push(ray(cx, cy, R, a, COL.berry, !circle)); });
     out.push(`<circle cx="${cx}" cy="${cy}" r="9" fill="${INK}"/>`, ...rays);
-    if (whole) { const r = 172, [ax, ay] = at(cx, cy, r, from + 4), [bx, by] = at(cx, cy, r, end - 4), [mx, my] = at(cx, cy, r, from + sum / 2);
+    if (whole) { const r = 172, [ax, ay] = at(cx, cy, r, from + 4), [bx, by] = at(cx, cy, r, end - 4), inner = list.slice(0, -1).map((p, i) => from + list.slice(0, i + 1).reduce((q, z) => q + z.deg, 0)),
+      free = [0, 9, -9, 16, -16, 23, -23, 30, -30].map((v) => from + sum / 2 + v).find((v) => v > from + 8 && v < end - 8 && inner.every((z) => Math.abs(z - v) >= 15)), [mx, my] = at(cx, cy, r, free != null ? free : from + sum / 2);
       out.push(`<path d="M${n(ax)} ${n(ay)}A${r} ${r} 0 ${sum > 188 ? 1 : 0} 0 ${n(bx)} ${n(by)}" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>`, whole === "?" ? askChip(mx, my, 21) : K.chip(mx, my, whole, { s: 20, c: COL.lilac })); }
     // A narrow angle needs only the right half of the sheet.
     const left = !circle && !tool && from >= 0 && end <= 100 ? 140 : 0;
     // What stands far from the middle is cut off the sheet, not the drawing.
-    return wrap("teach-angle", K.svg(W - left, H, out.join(""), `${parts ? `Angle made of ${parts.length} parts` : circle ? "Part of a full turn" : tool ? "Angle on a protractor" : "Angle"}${whole && whole !== "?" ? `, together ${whole}` : ""}`, { x: left, max: tool ? 520 : left ? 330 : 400 }), label);
+    return wrap("teach-angle", K.svg(W - left, H, out.join(""), `${parts ? `Angle made of ${parts.length} parts` : circle ? cuts ? `Circle cut into ${cuts} equal slices, one of them colored` : "Part of a full turn" : tool ? "Angle on a protractor" : "Angle"}${whole && whole !== "?" ? `, together ${whole}` : ""}`, { x: left, max: tool ? 520 : left ? 330 : 400 }), label);
   });
   // ---- oneDegree: 1 of 360 equal slices, and the same slice under a lens ---
   register("oneDegree", function ({ label = null }) {
@@ -567,10 +574,11 @@
   // Measures: the two-column table
   // ==========================================================================
   //   { from: "feet", to: "inches", rows: [[1, 12], [2, 24], [3, "?"]], rule: "× 12" }
-  register("unitTable", function ({ from = "", to = "", rows = [], rule = "", label = null }) {
+  // sum: ["4 pounds", "+", "8 ounces", "ounces"]  what else the story says; only the end is asked
+  register("unitTable", function ({ from = "", to = "", rows = [], rule = "", sum = null, label = null }) {
     const cell = (v, c) => `<td class="${String(v) === "?" ? "is-ask" : c}">${String(v) === "?" ? "<span>?</span>" : typeof v === "number" ? U.comma(v) : stack(v)}</td>`;
     return wrap("teach-unittable", `<table class="g4-table"><tbody><tr><th>${from}</th>${rule ? `<td class="g4-rule" rowspan="${rows.length + 1}"><span>${rule}</span><i aria-hidden="true">➜</i></td>` : ""}<th>${to}</th></tr>
-      ${rows.map(([a, b]) => `<tr>${cell(a, "is-in")}${cell(b, "is-out")}</tr>`).join("")}</tbody></table>`, label);
+      ${rows.map(([a, b]) => `<tr>${cell(a, "is-in")}${cell(b, "is-out")}</tr>`).join("")}</tbody></table>${sum ? `<div class="g4-sum"><b>${sum[0]}</b><i>${sum[1]}</i><b>${sum[2]}</b><span><i>=</i><b class="is-ask"><span>?</span> ${sum[3]}</b></span></div>` : ""}`, label);
   });
 
   // ==========================================================================

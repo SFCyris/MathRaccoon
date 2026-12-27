@@ -21,7 +21,7 @@
   // `pics` of a sentence or passage: what it is about, as pictures.
   const scene = (x) => x.pics ? { type: "scene", params: { pics: x.pics } } : null;
   // `like` of a simile or metaphor: the two things it compares, [picture, words].
-  const likePair = ([a, b]) => ({ type: "likePair", params: { a: { icon: a[0], text: a[1] }, b: { icon: b[0], text: b[1] } } });
+  const likePair = ([a, b], metaphor = false) => ({ type: "likePair", params: { a: { icon: a[0], text: a[1] }, b: { icon: b[0], text: b[1] }, metaphor } });
 
   // ---------- BANKS ----------
 
@@ -186,7 +186,7 @@
     { sentence: "Her smile was as bright as the sun.", like: [["😊", "her smile"], ["☀️", "the sun"]], hint: "Look at the word between 'as' and 'as'. It tells how her smile was.",    meaning: "Her smile was very bright.",     distractors: ["Her smile was yellow.", "Her smile was hot.", "Her smile was round."] },
     { sentence: "The runner moved like a cheetah.", like: [["🏃", "the runner"], ["🐆", "a cheetah"]], hint: "Think about how a cheetah moves. The runner moves the same way.",        meaning: "The runner moved very fast.",    distractors: ["The runner had spots.", "The runner had fur.", "The runner ate meat."] },
     { sentence: "The library was as quiet as a mouse.", like: [["📚", "the library"], ["🐭", "a mouse"]], hint: "Look at the word between 'as' and 'as'. It tells how the library was.",    meaning: "The library was very quiet.",    distractors: ["The library had mice.", "The library was small.", "The library was gray."] },
-    { sentence: "The blanket felt as soft as a cloud.", like: [["blanket", "the blanket"], ["☁️", "a cloud"]], hint: "Look at the word between 'as' and 'as'. It tells how the blanket felt.",    meaning: "The blanket was very soft.",     distractors: ["The blanket was white.", "The blanket was up high.", "The blanket was wet."] },
+    { sentence: "The blanket felt as soft as a cloud.", like: [["pink-blanket", "the blanket"], ["☁️", "a cloud"]], hint: "Look at the word between 'as' and 'as'. It tells how the blanket felt.",    meaning: "The blanket was very soft.",     distractors: ["The blanket was white.", "The blanket was up high.", "The blanket was wet."] },
   ];
 
   const METAPHORS = [
@@ -223,7 +223,7 @@
       ],
     },
     {
-      id: "pass-library", pics: ["🦝", "📄", "📚"],
+      id: "pass-library", pics: ["📄", "📚"],
       text: "Reading Raccoon took off his glasses and sighed. Pages from every book lay scattered on the floor. 'The wind must have rushed in,' he said. He wiped his glasses, picked up a page, and began to sort them back into their books.",
       questions: [
         { kind: "mainIdea",  prompt: "What is this paragraph mostly about?", hint: "Which answer fits the whole story, not only one sentence?",
@@ -422,7 +422,7 @@
       prompt: `<em>${x.sentence}</em><br>What does this metaphor mean?`,
       options, answer: x.meaning,
       hint: x.hint,
-      viz: likePair(x.like),
+      viz: likePair(x.like, true),
     };
   }
 
