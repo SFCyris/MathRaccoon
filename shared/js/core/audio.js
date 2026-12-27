@@ -591,6 +591,35 @@
   let waiting = null;
   function stopWaiting() { if (waiting) { synth.removeEventListener("voiceschanged", waiting); waiting = null; } }
 
+  // The voice is often the only sound. About two seconds after it ends, the
+  // browser closes the sound output, and speakers or headphones can click when
+  // that happens. So while "Read" is in use, a tone far too quiet and too low to
+  // hear keeps the output open. (Plain silence would not: browsers stop that.)
+  // It ends three minutes after the newest line began, so a computer that was
+  // left alone can go to sleep.
+  const HOLD_MS = 180000;
+  let hold = null, holdTimer = 0;
+  function holdOutput() {
+    const Ctor = window.AudioContext || window.webkitAudioContext, touched = navigator.userActivation;
+    if (!Ctor || (touched && !touched.hasBeenActive)) return;   // no sound is allowed before the first tap
+    try {
+      if (!hold) {
+        const ctx = new Ctor(), tone = ctx.createOscillator(), quiet = ctx.createGain();
+        tone.frequency.value = 20;
+        quiet.gain.value = 0.0005;   // -66 dB
+        tone.connect(quiet); quiet.connect(ctx.destination); tone.start();
+        hold = ctx;
+      }
+      if (hold.state !== "running") hold.resume().catch(() => {});
+    } catch (e) { return; }   // without it there may be a click, but the voice still reads
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(releaseOutput, HOLD_MS);
+  }
+  function releaseOutput() {
+    clearTimeout(holdTimer);
+    if (hold) hold.suspend().catch(() => {});
+  }
+
   /** Say a string or the words of an element, if reading aloud is on. */
   function speak(what) {
     const words = sayable(what instanceof Element ? wordsOf(what) : what);
@@ -605,6 +634,7 @@
       u.voice = voice; u.lang = voice.lang;
       u.rate = 0.9;
       u.volume = S.getSettings().volume > 0 ? 1 : 0;
+      holdOutput();
       synth.speak(u);
     };
     // Some browsers load their voices late, on the first request.
@@ -665,6 +695,12 @@
     },
 
     stopLine() { if (synth) { stopWaiting(); synth.cancel(); } },
+
+    /** Is a line being read right now? */
+    isReading() { return !!synth && S.getSettings().voiceOn && (synth.speaking || synth.pending); },
+
+    /** "Read" was switched off. */
+    stopVoice() { Audio.stopLine(); releaseOutput(); },
   };
 
   window.MR = window.MR || {};

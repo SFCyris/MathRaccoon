@@ -47,7 +47,7 @@
   const part = ([a, b, whole]) => q(`The two angles together make ${whole}°. How big is the angle with the <strong>?</strong>`, angle({ parts: [{ deg: a, text: deg(a) }, { deg: b, text: "?" }], whole: deg(whole) }), degs(b, whole, b + 10, b - 10, whole + a), deg(b),
     `Take ${a}° away from ${whole}°.`, `${whole}° − ${a}° = ${b}°`);
   const both = ([a, b]) => q("How big is the <strong>whole</strong> angle?", angle({ parts: [{ deg: a, text: deg(a) }, { deg: b, text: deg(b) }], whole: "?" }), degs(a + b, Math.abs(a - b), a + b + 10, a + b - 10), deg(a + b), "Put the two parts together.", `${a}° + ${b}° = ${a + b}°`);
-  const turn = ([d, text, ...wrong]) => q(text, angle({ deg: d, circle: true }), degs(d, ...wrong), deg(d), "How many equal parts make the full turn? Divide 360° by that number.", `360° ÷ ${360 / d} = ${d}°`, { fact: "A full turn is 360 degrees." });
+  const turn = ([d, text, ...wrong]) => q(text, angle({ deg: d, circle: true, ...(/slices/.test(text) && { cuts: 360 / d }) }), degs(d, ...wrong), deg(d), "How many equal parts make the full turn? Divide 360° by that number.", `360° ÷ ${360 / d} = ${d}°`, { fact: "A full turn is 360 degrees." });
   pool("ca-geo-angles", "Angle Reader", 6, [
     ...[[40, 0], [90, 0], [125, 0], [180, 0], [65, 30], [150, 15]].map(kind),
     ...[[40], [110], [70], [135], [60, true], [120, true], [70, true, true], [140, true, true]].map(read),
@@ -124,11 +124,11 @@
   ]);
 
   // ==== Unit Table — bigger units into smaller ones (4.MD.1, 4.MD.2) =======
-  const table = (from, to, k, rows, rule = true) => v("unitTable", { from, to, rows, ...(rule && { rule: `× ${comma(k)}` }) });
+  const table = (from, to, k, rows, sum) => v("unitTable", { from, to, rows, rule: `× ${comma(k)}`, ...(sum && { sum: [...sum, to] }) });
   const convert = ([from, to, k, n]) => q(`How many ${to} are in <strong>${n} ${from}</strong>?`, table(from, to, k, [[1, k], [2, 2 * k], [n, "?"]]), near(n * k, k + n, (n + 1) * k, (n - 1) * k, n * k * 10), comma(n * k),
     `1 ${ONE[from]} is ${comma(k)} ${to}. Take that ${n} times.`, `${n} × ${comma(k)} = ${comma(n * k)}`);
   const ONE = { feet: "foot", yards: "yard", meters: "meter", kilometers: "kilometer", pounds: "pound", kilograms: "kilogram", hours: "hour", minutes: "minute", liters: "liter" };
-  const plus = ([from, to, k, n, m, text]) => q(text, table(from, to, k, [[1, k], [n, "?"]]), near(n * k + m, n * k, k + n + m, (n + 1) * k + m, n * k * 10 + m), comma(n * k + m),
+  const plus = ([from, to, k, n, m, text]) => q(text, table(from, to, k, [[1, k]], [`${n} ${from}`, "+", `${m} ${to}`]), near(n * k + m, n * k, k + n + m, (n + 1) * k + m, n * k * 10 + m), comma(n * k + m),
     `First turn the ${from} into ${to}. Then add ${m}.`, `${n} × ${comma(k)} = ${comma(n * k)}. Then ${comma(n * k)} + ${m} = ${comma(n * k + m)}.`);
   const which = ([ask, from, to, k, n, m]) => { const a = `${n} ${from}`, b = `${comma(m)} ${to}`; return q(`Which is <strong>${ask}</strong>?`, table(from, to, k, [[1, k], [n, "?"]]), [a, b], n * k > m ? a : b, `First turn ${a} into ${to}.`, `${n} × ${comma(k)} = ${comma(n * k)}. So ${a} is ${comma(n * k)} ${to}, and that is ${n * k > m ? "more" : "less"} than ${comma(m)}.`); };
   pool("ca-geo-units", "Unit Table", 6, [
@@ -140,9 +140,9 @@
       "First go to 10:00. How many of the 45 minutes are left?", "From 9:40 to 10:00 is 20 minutes. 45 − 20 = 25. So the boat arrives 25 minutes after 10:00, at 10:25."),
     q("A hike starts at <strong>1:15</strong> and ends at <strong>3:00</strong>. How long does it take?", v("clockPair", { start: { hour: 1, minute: 15 }, end: { hour: 3, minute: 0 }, arrowText: "?" }), ["1 hour 15 minutes", "1 hour 45 minutes", "2 hours 15 minutes", "2 hours 45 minutes"], "1 hour 45 minutes",
       "First go from 1:15 to 2:00. Then go on to 3:00.", "From 1:15 to 2:00 is 45 minutes. From 2:00 to 3:00 is 1 hour. Together: 1 hour 45 minutes."),
-    q("A jug holds <strong>2 liters</strong> of water. Raccoon pours out <strong>750 milliliters</strong>. How many milliliters are left?", table("liters", "milliliters", 1000, [[1, 1000], [2, "?"]]), near(1250, 2750, 1350, 250, 748), "1,250",
+    q("A jug holds <strong>2 liters</strong> of water. Raccoon pours out <strong>750 milliliters</strong>. How many milliliters are left?", table("liters", "milliliters", 1000, [[1, 1000]], ["2 liters", "−", "750 milliliters"]), near(1250, 2750, 1350, 250, 748), "1,250",
       "First turn the 2 liters into milliliters.", "2 × 1,000 = 2,000. Then 2,000 − 750 = 1,250.", { suffix: "mL" }),
-    q("A sack holds <strong>3 kilograms</strong> of walnuts. The cooks use <strong>1,200 grams</strong>. How many grams are left?", table("kilograms", "grams", 1000, [[1, 1000], [3, "?"]]), near(1800, 4200, 2800, 900, 1197), "1,800",
+    q("A sack holds <strong>3 kilograms</strong> of walnuts. The cooks use <strong>1,200 grams</strong>. How many grams are left?", table("kilograms", "grams", 1000, [[1, 1000]], ["3 kilograms", "−", "1,200 grams"]), near(1800, 4200, 2800, 900, 1197), "1,800",
       "First turn the 3 kilograms into grams.", "3 × 1,000 = 3,000. Then 3,000 − 1,200 = 1,800.", { suffix: "g" }),
   ]);
 })();

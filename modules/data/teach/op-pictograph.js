@@ -26,13 +26,13 @@
           hook: "The easiest pictograph is when every little picture stands for exactly one thing. If there are 4 apples in the row, that's 4 apples. Easy.",
           viz: { type: "pictograph", params: {
             rows: [
-              { label: "Mon", count: 3, icon: "🍎" },
+              { label: "Mon", count: 4, icon: "🍎" },
               { label: "Tue", count: 5, icon: "🍎" },
               { label: "Wed", count: 2, icon: "🍎" },
             ],
             label: "Apples picked each day",
           } },
-          caption: "Each apple icon means one real apple.",
+          caption: "Look at Monday: 4 apple icons mean 4 real apples.",
         },
         watchMe: [
           { text: "Here's a chart of acorns raccoon collected. Each 🌰 means 1 acorn.",

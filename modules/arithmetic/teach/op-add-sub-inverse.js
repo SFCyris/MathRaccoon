@@ -28,7 +28,7 @@
         emoji: "↩️",
         idea: {
           hook: "If you hop 3 forward, then 3 back, you end up right where you started. Plus and minus are like that — one undoes the other.",
-          viz: { type: "numberLine", params: { min: 0, max: 12, at: 6, hops: [4, 5, 6], visited: [3] } },
+          viz: { type: "numberLine", params: { min: 0, max: 12, at: 3, jumps: [{ from: 3, to: 6, text: "+3", lift: 1.6 }, { from: 6, to: 3, text: "−3", lift: .7, back: true }] } },
           caption: "Raccoon starts on 3 and hops 3 forward, to 6. To undo, hop 3 back and land on 3 again.",
         },
         watchMe: [
@@ -122,7 +122,7 @@
             equation: "4 + ? = 9" },
           { text: "4, 5, 6, 7, 8, 9 — that's five hops. The missing number is 5.",
             equation: "9 − 5 = 4",
-            viz: { type: "barModel", params: { whole: 9, parts: [{ value: 4, label: "4" }, { value: 5, label: "5" }] } } },
+            viz: { type: "numberLine", params: { min: 0, max: 12, at: 9, hops: [5, 6, 7, 8, 9], visited: [4, 5, 6, 7, 8] } } },
         ],
         practice: [
           {

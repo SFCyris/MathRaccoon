@@ -41,7 +41,7 @@ MR.Pools.register({
       "hint":    "Look at the word between “as” and “as”. What do you hear when a mouse walks by?" },
 
     { "prompt": "<em>The blanket felt as soft as a cloud.</em><br>What does this simile mean?",
-      "viz": {"type": "likePair", "params": {"a": {"icon": "🛏️", "text": "the blanket"}, "b": {"icon": "☁️", "text": "a cloud"}}},
+      "viz": {"type": "likePair", "params": {"a": {"icon": "pink-blanket", "text": "the blanket"}, "b": {"icon": "☁️", "text": "a cloud"}}},
       "options": ["The blanket was very soft.", "The blanket was white.", "The blanket was up high.", "The blanket was wet."],
       "answer":  "The blanket was very soft.",
       "hint":    "Look at the word between “as” and “as”. Think of a cloud. It looks soft and fluffy." },
@@ -125,7 +125,7 @@ MR.Pools.register({
       "hint":    "Look at the word between “as” and “as”. In stories, a lion is not afraid." },
 
     { "prompt": "<em>The pillow was like a rock.</em><br>What does this simile mean?",
-      "viz": {"type": "likePair", "params": {"a": {"icon": "🛌", "text": "the pillow"}, "b": {"icon": "🪨", "text": "a rock"}}},
+      "viz": {"type": "likePair", "params": {"a": {"icon": "pillow", "text": "the pillow"}, "b": {"icon": "🪨", "text": "a rock"}}},
       "options": ["The pillow was very hard.", "The pillow weighed a ton.", "The pillow was outside.", "The pillow was gray."],
       "answer":  "The pillow was very hard.",
       "hint":    "How does it feel to lay your head on a rock?" },

@@ -30,7 +30,7 @@
           viz: { type: "capacityJug", params: { capacity: 1, fill: 0.8, unit: "L", label: "1 liter jug, almost full" } },
         },
         watchMe: [
-          { text: "This is a 1-liter bottle. Imagine holding it — it's about 4 cups of water.",
+          { text: "This jug holds 1 liter. That is about 4 cups of water.",
             viz: { type: "capacityJug", params: { capacity: 1, fill: 1, unit: "L", label: "1 L: about a big drink bottle" } } },
           { text: "This is about 250 milliliters — a small cup of juice.",
             viz: { type: "capacityJug", params: { capacity: 1000, fill: 0.25, unit: "mL", label: "250 mL: about 1 cup" } } },
@@ -77,9 +77,9 @@
         },
         watchMe: [
           { text: "Jug A holds 2 L, half full.",
-            viz: { type: "capacityJug", params: { capacity: 2, fill: 0.5, unit: "L", label: "2 L jug, half full: 1 L inside" } } },
+            viz: { type: "capacityJug", params: { capacity: 2, of: 2, fill: 0.5, unit: "L", label: "2 L jug, half full: 1 L inside" } } },
           { text: "Jug B holds 1 L, totally full.",
-            viz: { type: "capacityJug", params: { capacity: 1, fill: 1, unit: "L", label: "1 L jug, full: 1 L inside" } } },
+            viz: { type: "capacityJug", params: { capacity: 1, of: 2, fill: 1, unit: "L", label: "1 L jug, full: 1 L inside" } } },
           { text: "Both have 1 liter inside! Same amount, different-looking jugs.",
             viz: { type: "capacityJugPair", params: { left: { capacity: 2, fill: 0.5, unit: "L" }, right: { capacity: 1, fill: 1, unit: "L" } } },
             equation: "Both jugs: 1 L" },

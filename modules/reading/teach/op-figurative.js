@@ -44,7 +44,7 @@
         practice: [
           {
             prompt: "What does this simile mean?",
-            viz: { type: "sentence", params: { text: "The library was as quiet as a mouse.", pics: ["📚", "🐭"] } },
+            viz: { type: "sentence", params: { text: "The library was as quiet as a mouse.", pics: ["📚"] } },
             options: ["The library was very quiet.", "The library had mice.", "The library was small."],
             answer: "The library was very quiet.",
             hint: "Think of a mouse. How much noise does it make?",
@@ -52,7 +52,7 @@
           },
           {
             prompt: "What does this simile mean?",
-            viz: { type: "sentence", params: { text: "The blanket felt as soft as a cloud.", pics: ["🛏️", "☁️"] } },
+            viz: { type: "sentence", params: { text: "The blanket felt as soft as a cloud.", pics: ["pink-blanket", "☁️"] } },
             options: ["The blanket was very soft.", "The blanket was white.", "The blanket was in the sky."],
             answer: "The blanket was very soft.",
             hint: "Think of a cloud. How do you think it would feel?",
@@ -94,7 +94,7 @@
         practice: [
           {
             prompt: "What does this metaphor mean?",
-            viz: { type: "sentence", params: { text: "The snow was a soft white blanket.", pics: ["❄️", "🛏️"] } },
+            viz: { type: "sentence", params: { text: "The snow was a soft white blanket.", pics: ["❄️", "blanket"] } },
             options: ["The snow was a real blanket.", "The snow covered everything gently.", "The snow was in bed."],
             answer: "The snow covered everything gently.",
             hint: "Think of a blanket on a bed. What does it do?",
@@ -102,7 +102,7 @@
           },
           {
             prompt: "What does this metaphor mean?",
-            viz: { type: "sentence", params: { text: "Grandpa's voice is music to my ears.", pics: ["🎵"] } },
+            viz: { type: "sentence", params: { text: "Grandpa's voice is music to my ears.", pics: ["👴"] } },
             options: ["Grandpa sings all day.", "Grandpa is very loud.", "Grandpa's voice is very pleasant."],
             answer: "Grandpa's voice is very pleasant.",
             hint: "How do you feel when you hear music that you like?",

@@ -92,11 +92,11 @@
         },
         watchMe: [
           { text: "Compare 2/6 and 4/6. Both are out of 6.",
-            viz: { type: "fractionBar", params: { denom: 6, num: 2, label: "2/6" } } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 2, denom: 6 }, bottom: { numer: 4, denom: 6 } } } },
           { text: "4/6 has more shaded parts.",
-            viz: { type: "fractionBar", params: { denom: 6, num: 4, label: "4/6" } } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 2, denom: 6 }, bottom: { numer: 4, denom: 6 } } } },
           { text: "So 4/6 > 2/6.",
-            viz: { type: "fractionBarPair", params: { top: { numer: 4, denom: 6 }, bottom: { numer: 2, denom: 6 } } },
+            viz: { type: "fractionBarPair", params: { top: { numer: 2, denom: 6 }, bottom: { numer: 4, denom: 6 } } },
             equation: "4/6 > 2/6" },
         ],
         practice: [

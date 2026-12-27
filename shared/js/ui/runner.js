@@ -573,7 +573,13 @@
       // Only if this round is still on the screen: the child may have left it.
       if (isEq) {
         state.moveOn = true;
-        setTimeout(() => { if (state.moveOn && !state.paused && shell.isConnected) advance(); }, 1200);
+        // The next question would cut the voice off, so wait up to 3 seconds more for it.
+        const next = (waits) => {
+          if (!state.moveOn || state.paused || !shell.isConnected) return;
+          if (waits > 0 && window.MR.Audio.isReading()) setTimeout(next, 200, waits - 1);
+          else advance();
+        };
+        setTimeout(next, 1200, 15);
       }
     }
 

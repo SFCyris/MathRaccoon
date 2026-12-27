@@ -33,7 +33,7 @@ The hub: a greeting, the Daily Visit (one quick question), the Daily Challenge (
 
 ![Arithmetic module](docs/screenshots/module-arithmetic.png)
 
-Each module has three tabs: **Arcade** (quick question rounds), **Adventure** (story chapters), and **Learn** (Teaching Corner). Cards show what is done and the best-round score. In a round the hint stays closed, so children try first: it opens with **💡 Need a hint?**. After a wrong answer it is shown next to the right answer.
+Each module has three tabs: **Learn** (Teaching Corner, open at first), **Adventure** (story chapters), and **Arcade** (quick question rounds). Cards show what is done and the best-round score. In a round the hint stays closed, so children try first: it opens with **💡 Need a hint?**. After a wrong answer it is shown next to the right answer.
 
 ![Reading Raccoon module](docs/screenshots/module-reading.png)
 

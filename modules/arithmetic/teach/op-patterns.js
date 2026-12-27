@@ -244,12 +244,13 @@
                 rows: [
                   { in: 2, out: 10 },
                   { in: 3, out: 15 },
-                  { in: 4, out: 20 },
-                  { in: 6, out: 30 },
+                  { in: 4, out: null },
+                  { in: null, out: 30 },
                 ],
                 caption: "Same machine, every row.",
               },
             },
+            equation: "4 × 5 = 20 and 30 ÷ 5 = 6",
           },
         ],
         // --- YOUR TURN: B (forward), C (reverse), D (detective), E (gaps) ---

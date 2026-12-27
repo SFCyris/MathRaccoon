@@ -11,7 +11,7 @@
   const shapes = (marks, ...list) => v("figures", { marks: marks ? [marks] : [], figs: list.map((f) => Array.isArray(f) ? { shape: f[0], name: f[1] } : { shape: f }) });
   const mirror = (shape, lines, fold) => v("mirror", { shape, lines, fold });
   const plan = (w, h, unit, more) => v("plan", { w, h, unit, ...more });
-  const table = (from, to, rows, rule) => v("unitTable", { from, to, rows, rule });
+  const table = (from, to, rows, rule, sum) => v("unitTable", { from, to, rows, rule, sum });
 
   // ==== Lines (4.G.1) ======================================================
   op("ca-geo-op-lines", "Lines and Rays", "🛣️", "Look at the ends. Look where they meet.", "#7dd3fc", [
@@ -22,7 +22,7 @@
         ["A <strong>ray</strong> starts at a point and goes on forever on one side. Think of a flashlight.", figs(["ray", "ray AB"])],
         ["A <strong>line</strong> goes on forever on both sides.", figs(["line", "line AB"])]],
       [q("What is this?", figs("ray"), ["line", "ray", "line segment"], "ray", "How many ends have an arrow?", "It has one starting point and one arrow. That is a ray."),
-        q("Which one <strong>stops</strong> at both ends?", figs(["line", "A"], ["segment", "B"], ["ray", "C"]), ["A", "B", "C"], "B", "Look for the picture with no arrows.", "Picture B has two end points and no arrows. It is a line segment."),
+        q("Which one <strong>stops</strong> at both ends?", figs(["line", "1"], ["segment", "2"], ["ray", "3"]), ["1", "2", "3"], "2", "Look for the picture with no arrows.", "Picture 2 has two end points and no arrows. It is a line segment."),
         q("A beam of light starts at a lamp and goes on and on. What is it like?", figs(["segment", "line segment"], ["ray", "ray"], ["line", "line"]), ["line segment", "ray", "line"], "ray", "It has a start. Does it have an end?", "It starts at one point and does not stop. That is like a ray.")]),
     lesson("meet", "Do They Meet?", "Parallel and perpendicular.", "✳️",
       ["Two lines can <strong>never meet</strong>, or they can <strong>cross</strong>.", figs(["parallel", "parallel"], ["perpendicular", "perpendicular"]), "Parallel lines never meet. Perpendicular lines cross in a square corner."],
@@ -198,9 +198,9 @@
       [["Which is longer, <strong>2 meters</strong> or <strong>180 centimeters</strong>? 180 looks bigger. But the units are different.", table("meters", "centimeters", [[1, 100], [2, "?"]], "× 100")],
         ["Change the meters into centimeters.", table("meters", "centimeters", [[1, 100], [2, 200]], "× 100"), "2 × 100 = 200"],
         ["Now compare: 200 centimeters are more than 180 centimeters. <strong>2 meters</strong> is longer.", null, "200 &gt; 180"]],
-      [q("How many inches are <strong>3 feet and 4 inches</strong>?", table("feet", "inches", [[1, 12], [3, 36]], "× 12"), ["34", "36", "40"], "40", "3 feet are 36 inches. Now add the 4 inches.", "36 + 4 = 40"),
+      [q("How many inches are <strong>3 feet and 4 inches</strong>?", table("feet", "inches", [[1, 12], [3, 36]], "× 12", ["3 feet", "+", "4 inches", "inches"]), ["34", "36", "40"], "40", "3 feet are 36 inches. Now add the 4 inches.", "36 + 4 = 40"),
         q("Which is <strong>heavier</strong>?", table("kilograms", "grams", [[1, 1000], [2, "?"]], "× 1,000"), ["2 kilograms", "1,500 grams"], "2 kilograms", "Change 2 kilograms into grams first.", "2 kilograms are 2,000 grams. That is more than 1,500.",
           { after: table("kilograms", "grams", [[1, 1000], [2, 2000]], "× 1,000") }),
-        q("A movie takes <strong>1 hour and 40 minutes</strong>. How many minutes is that?", table("hours", "minutes", [[1, 60]], "× 60"), ["41", "100", "140"], "100", "1 hour is 60 minutes. Now add 40.", "60 + 40 = 100")]),
+        q("A movie takes <strong>1 hour and 40 minutes</strong>. How many minutes is that?", table("hours", "minutes", [[1, 60]], "× 60", ["1 hour", "+", "40 minutes", "minutes"]), ["41", "100", "140"], "100", "1 hour is 60 minutes. Now add 40.", "60 + 40 = 100")]),
   ]);
 })();

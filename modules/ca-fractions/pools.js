@@ -51,16 +51,16 @@
   ]);
 
   // ==== Fraction Duel — which is bigger, and why (4.NF.2) ==================
-  // The bars are empty: they show the cuts, and the child fills them in the head.
-  const empty = (list, more) => pair(list.map((f) => `0/${f.split("/")[1]}`), { names: list, ...more });
+  // The bars show both fractions. No dotted line at their ends: comparing is the child's part.
+  const shown = (list) => pair(list, { guide: false });
   const same = (f, D) => { const [k, d] = f.split("/").map(Number); return d === D ? f : `${f} = ${k * D / d}/${D}`; };
   const over = (a, b, D) => { const x = [a, b].map((f) => { const [k, d] = f.split("/").map(Number); return k * D / d; }); return x[0] === x[1] ? `Both are ${x[0]}/${D}.` : `${Math.max(...x)}/${D} is more than ${Math.min(...x)}/${D}.`; };
   const both = (a, b, D) => [a, b].filter((f) => Number(f.split("/")[1]) !== D).map((f) => same(f, D)).join(" and ");
-  const bigger = ([a, b, D]) => q("Which fraction is <strong>bigger</strong>?", empty([a, b]), [a, b], worth(a) > worth(b) ? a : b,
+  const bigger = ([a, b, D]) => q("Which fraction is <strong>bigger</strong>?", shown([a, b]), [a, b], worth(a) > worth(b) ? a : b,
     `Cut both into ${plural(D)}. Then you can compare the top numbers.`, `${both(a, b, D)}. ${over(a, b, D)}`);
-  const sign = ([a, b, D]) => q(`Which sign is right? ${a} ___ ${b}`, empty([a, b]), ["&lt;", "&gt;", "="], Math.abs(worth(a) - worth(b)) < 1e-9 ? "=" : worth(a) < worth(b) ? "&lt;" : "&gt;",
+  const sign = ([a, b, D]) => q(`Which sign is right? ${a} ___ ${b}`, shown([a, b]), ["&lt;", "&gt;", "="], Math.abs(worth(a) - worth(b)) < 1e-9 ? "=" : worth(a) < worth(b) ? "&lt;" : "&gt;",
     `Cut both into ${plural(D)}. The open side of the sign shows the bigger fraction. The same amount? Then it is =.`, `${both(a, b, D)}. ${over(a, b, D)}`);
-  const cuts = ([a, b, D, ...wrong]) => q(`You want to compare ${a} and ${b}. Into which pieces can you cut <strong>both</strong>?`, empty([a, b]), choose(plural(D), ...wrong.map(plural)), plural(D),
+  const cuts = ([a, b, D, ...wrong]) => q(`You want to compare ${a} and ${b}. Into which pieces can you cut <strong>both</strong>?`, shown([a, b]), choose(plural(D), ...wrong.map(plural)), plural(D),
     "Count by both bottom numbers. Which number do they share?", `${D} is a multiple of ${a.split("/")[1]} and of ${b.split("/")[1]}. So both can be cut into ${plural(D)}.`);
   pool("ca-frac-duel", "Fraction Duel", 6, [
     ...[["5/8", "3/4", 8], ["7/12", "2/3", 12], ["2/5", "3/10", 10], ["3/4", "5/6", 12], ["4/10", "3/5", 10]].map(bigger),
@@ -107,7 +107,7 @@
     hops: Array.from({ length: n }, (_, i) => ({ from: i * k / d, to: (i + 1) * k / d, text: `${k}/${d}` })), ...more });
   const again = ([n, k, d, text]) => q(text || `What is ${n} × ${k}/${d}?`, hops(n, k, d), fracs(`${n * k}/${d}`, `${n * k}/${n * d}`, `${n + k}/${d}`, `${n * k + 1}/${d}`, `${n * k - 1}/${d}`), `${n * k}/${d}`,
     `Count the ${plural(d)} in all the hops.`, `${n} hops of ${parts(k, d)} are ${parts(n * k, d)}: {${n} × ${k}}/${d} = ${n * k}/${d}.`);
-  const units = ([k, d]) => q(`${k}/${d} = ${k} × ?`, tape(d, [k], { units: true }), fracs(`1/${d}`, `${k}/${d}`, `1/${k}`, `${k + 1}/${d}`), `1/${d}`,
+  const units = ([k, d]) => q(`${k}/${d} = ${k} × ?`, tape(d, [k], { units: "?" }), fracs(`1/${d}`, `${k}/${d}`, `1/${k}`, `${k + 1}/${d}`), `1/${d}`,
     "Look at one single piece. What is its name?", `${k}/${d} is ${k} pieces. Each piece is 1/${d}.`);
   const between = ([n, k, d, text]) => { const w = Math.floor(n * k / d), pairOf = (a) => `${a} and ${a + 1}`; return q(text, hops(n, k, d), choose(pairOf(w), pairOf(w + 1), pairOf(Math.max(0, w - 1)), pairOf(w + 2)).sort(), pairOf(w),
     "Where does the last hop end? Which whole number comes before it? Which one comes after it?", `${n} × ${k}/${d} = ${n * k}/${d}. That is ${frac(n * k / d, d)}, so it is between ${w} and ${w + 1}.`); };
@@ -143,8 +143,8 @@
   const h100 = (t) => `${Math.round(t * 100)}/100`;
   const bigDecimal = ([a, b]) => q("Which number is <strong>bigger</strong>?", grid(show(a), show(b)), [a, b], Number(a) > Number(b) ? a : b, "Which grid has more color?",
     `${a} is ${h100(a)} and ${b} is ${h100(b)}. The tenths decide first, not the number of digits.`);
-  const signDecimal = ([a, b]) => q(`Which sign is right? ${a} ___ ${b}`, v("trailLine", { min: 0, max: 1, step: .1, scale: { places: 1 } }), ["&lt;", "&gt;", "="], Number(a) === Number(b) ? "=" : Number(a) < Number(b) ? "&lt;" : "&gt;",
-    "Find both numbers on the line. Are they at the same spot? If not, which one is farther right?", `${a} is ${h100(a)} and ${b} is ${h100(b)}.`);
+  const signDecimal = ([a, b]) => q(`Which sign is right? ${a} ___ ${b}`, grid(show(a), show(b)), ["&lt;", "&gt;", "="], Number(a) === Number(b) ? "=" : Number(a) < Number(b) ? "&lt;" : "&gt;",
+    "Look at both squares. Do they have the same amount of color? If not, which one has more?", `${a} is ${h100(a)} and ${b} is ${h100(b)}.`);
   const pay = (start, ...list) => v("steps", { start, steps: list.map(([d, why]) => ({ do: d, why })) });
   pool("ca-frac-decimal-duel", "Decimal Duel", 6, [
     ...[[3, 4, "3.4", "0.43", "0.7"], [6, 2, "6.2", "0.26", "0.8"], [0, 7, "0.7", "0.17", "7.0"], [4, 0, "0.04", "4.0", "0.14"]].map(read),

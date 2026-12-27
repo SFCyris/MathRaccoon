@@ -38,7 +38,7 @@
           },
           {
             prompt: "3 × 6 = ?",
-            viz: { type: "equalGroups", params: { groups: 3, size: 6, emoji: "🍇" } },
+            viz: { type: "equalGroups", params: { groups: 3, size: 6, emoji: "🍎" } },
             options: [15, 18, 21],
             answer: 18,
             hint: "3 groups of 6. Count by 6, three times.",
