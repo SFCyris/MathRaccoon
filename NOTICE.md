@@ -1,6 +1,6 @@
 # Notice
 
-**Last updated: 2026-12-24**
+**Last updated: 2026-12-28**
 
 **Project:** Math Raccoon Arcade
 **Source:** https://github.com/SFCyris/MathRaccoon
@@ -29,6 +29,7 @@ this repository:
 - **Art Raccoon™**
 - **Painter Raccoon™**
 - **Ava's Hidden Valley™**
+- **Hidden Valley Ta-Da Circus™**
 
 These names, and confusingly similar names, are claimed for use in educational software,
 games, interactive media, books, toys, merchandise, and related goods and services. The
